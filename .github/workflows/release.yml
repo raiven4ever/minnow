@@ -33,7 +33,7 @@ jobs:
       - name: Prepare Android and engines
         run: |
           python3 tools/engines.py
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
       - run: ./gradlew testDebugUnitTest lintDebug assembleRelease
       - name: Sign and verify phone APK
         env:
