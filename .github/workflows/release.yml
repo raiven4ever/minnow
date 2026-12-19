@@ -33,7 +33,7 @@ jobs:
       - name: Prepare Android and engines
         run: |
           python3 tools/engines.py
-          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0"
       - run: ./gradlew testDebugUnitTest lintDebug assembleRelease
       - name: Sign and verify phone APK
         env:
@@ -44,7 +44,7 @@ jobs:
           trap 'rm -f "$key"' EXIT
           umask 077
           printf '%s' "$KEYSTORE" | base64 -d > "$key"
-          signer="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           "$signer" sign --ks "$key" --ks-key-alias minnow --ks-pass env:PASSWORD \
             --out Minnow.apk app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
           "$signer" verify --verbose --print-certs Minnow.apk

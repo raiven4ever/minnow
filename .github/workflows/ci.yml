@@ -24,7 +24,7 @@ jobs:
       - name: Prepare Android and engines
         run: |
           python3 tools/engines.py
-          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0"
       - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
         with:
