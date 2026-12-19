@@ -1,0 +1,75 @@
+package io.github.raiven4ever.minnow;
+
+import ai.onnxruntime.*;
+import java.nio.FloatBuffer;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+// Maia 3 5M. Mirrors CSSLab/maia3 1e13597, history enabled, temperature=1, top_p=1.
+final class Maia implements AutoCloseable {
+    private final OrtEnvironment env = OrtEnvironment.getEnvironment();
+    private final OrtSession session;
+    private final Random random = new Random();
+
+    Maia(String model) throws OrtException {
+        try (OrtSession.SessionOptions options = new OrtSession.SessionOptions()) {
+            options.setIntraOpNumThreads(2);
+            session = env.createSession(model, options);
+        }
+    }
+
+    static float[] encode(Chess current) {
+        float[] tokens = new float[64 * 96];
+        for (int slot = 7; slot >= 0; slot--) {
+            String channels = current.white ? "PNBRQKpnbrqk" : "pnbrqkPNBRQK";
+            for (int i = 0; i < 64; i++) {
+                int piece = channels.indexOf(current.board.charAt(i));
+                int square = current.white ? i ^ 56 : i;
+                if (piece >= 0) tokens[square * 96 + slot * 12 + piece] = 1;
+            }
+            if (current.previous != null) current = current.previous;
+        }
+        return tokens;
+    }
+
+    static int index(Chess.Move move, boolean white) {
+        int mirror = white ? 56 : 0;
+        if (move.promotion() == '.') return (move.from() ^ mirror) * 64 + (move.to() ^ mirror);
+        return 4096 + 32 * (move.from() % 8) + 4 * (move.to() % 8)
+                + "qrbn".indexOf(Character.toLowerCase(move.promotion()));
+    }
+
+    float[] policy(Chess c) throws OrtException {
+        try (OnnxTensor tokens = OnnxTensor.createTensor(env, FloatBuffer.wrap(encode(c)), new long[]{1,64,96});
+             OnnxTensor elo = OnnxTensor.createTensor(env, new long[]{2000})) {
+            Map<String, OnnxTensor> inputs = new HashMap<>();
+            inputs.put("tokens", tokens);
+            inputs.put("self_elo", elo);
+            inputs.put("oppo_elo", elo);
+            try (OrtSession.Result result = session.run(inputs)) {
+                return ((float[][]) result.get("logits_move").get().getValue())[0];
+            }
+        }
+    }
+
+    Chess.Move reply(Chess c) throws OrtException {
+        float[] logits = policy(c);
+        List<Chess.Move> legal = c.legal();
+        double max = Double.NEGATIVE_INFINITY;
+        for (Chess.Move move : legal) max = Math.max(max, logits[index(move, c.white)]);
+        double total = 0;
+        double[] cumulative = new double[legal.size()];
+        for (int i = 0; i < legal.size(); i++) {
+            total += Math.exp(logits[index(legal.get(i), c.white)] - max);
+            cumulative[i] = total;
+        }
+        double draw = random.nextDouble() * total;
+        for (int i = 0; i < legal.size(); i++)
+            if (draw < cumulative[i]) return legal.get(i);
+        throw new IllegalStateException("Maia returned no legal move");
+    }
+
+    @Override public void close() throws OrtException { session.close(); }
+}

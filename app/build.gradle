@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+dependencies {
+    implementation 'com.caverock:androidsvg-aar:1.4'
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.23.2'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+android {
+    namespace = 'io.github.raiven4ever.minnow'
+    compileSdk = 37
+    packaging.jniLibs {
+        useLegacyPackaging = true
+        keepDebugSymbols += '**/libstockfish.so'
+    }
+
+    defaultConfig {
+        applicationId = 'io.github.raiven4ever.minnow'
+        minSdk = 24
+        targetSdk = 37
+        versionCode = (System.getenv('MINNOW_CODE') ?: '1').toInteger()
+        versionName = System.getenv('MINNOW_VERSION') ?: '0.1.0'
+    }
+
+    splits {
+        abi {
+            enable = true
+            reset()
+            include 'arm64-v8a'
+            if (file('src/main/jniLibs/x86_64/libstockfish.so').exists()) include 'x86_64'
+            universalApk = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}

@@ -1,0 +1,22 @@
+# Minnow
+
+Practice positions from your own chess games on Android. Share a PGN or choose a file, select your username and start Survival. Stockfish 19 finds blunders and grades moves at depth 18 during training. Maia 3 plays the opponent at 2000. Everything runs locally.
+
+[Download the latest ARM64 APK](https://github.com/raiven4ever/minnow/releases/latest/download/Minnow.apk) · Android 7 or newer
+
+## Development
+
+Use JDK 25, Android SDK 37, Python 3 and curl. From the project root run
+
+```sh
+python3 tools/engines.py
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+The setup script verifies the two downloads against pinned SHA-256 checksums. For optional x86-64 emulator support see [engine build notes](ENGINES.md). Branch pushes and pull requests produce seven-day debug artifacts.
+
+## Releases
+
+Push a new version tag such as `v0.1.1` or run `gh workflow run release.yml --ref main -f version=v0.1.1`. The release workflow uses its run number as the Android version code. Keep the signing key and password backed up outside Git. The Actions secrets are MINNOW_KEYSTORE (base64 PKCS12, alias minnow) and MINNOW_PASSWORD.
+
+The Unlicense covers original Minnow code. Third-party software and assets retain their respective licenses. See [credits](app/src/main/assets/CREDITS.txt) and [engine sources](ENGINES.md).

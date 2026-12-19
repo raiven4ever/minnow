@@ -1,0 +1,58 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version tag, e.g. v0.1.1
+        required: true
+permissions:
+  contents: write
+concurrency: minnow-release
+jobs:
+  release:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.version || github.ref_name }}
+      MINNOW_CODE: ${{ github.run_number }}
+    steps:
+      - name: Validate version
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          echo "MINNOW_VERSION=${TAG#v}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Prepare Android and engines
+        run: |
+          python3 tools/engines.py
+          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - run: ./gradlew testDebugUnitTest lintDebug assembleRelease
+      - name: Sign and verify phone APK
+        env:
+          KEYSTORE: ${{ secrets.MINNOW_KEYSTORE }}
+          PASSWORD: ${{ secrets.MINNOW_PASSWORD }}
+        run: |
+          key="$RUNNER_TEMP/minnow.p12"
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 -d > "$key"
+          signer="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          "$signer" sign --ks "$key" --ks-key-alias minnow --ks-pass env:PASSWORD \
+            --out Minnow.apk app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
+          "$signer" verify --verbose --print-certs Minnow.apk
+          sha256sum Minnow.apk > Minnow.apk.sha256
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" Minnow.apk Minnow.apk.sha256 --target "$GITHUB_SHA" \
+            --title "Minnow $TAG" --generate-notes \
+            --notes "Android 7+ ARM64. Download Minnow.apk. Engine sources and build instructions are linked in ENGINES.md."

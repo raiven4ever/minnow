@@ -1,0 +1,25 @@
+Stockfish 19 by the Stockfish developers, GPL v3. See Stockfish-GPL.txt.
+https://github.com/official-stockfish/Stockfish/releases/tag/sf_19
+https://github.com/official-stockfish/Stockfish/tree/sf_19
+Embedded network nn-1a298aa575a0.nnue
+https://github.com/official-stockfish/networks
+
+Maia 3 by Daniel Monroe, George Eilender, Philip Chalmers, Zhenwei Tang
+and Ashton Anderson. Chessformer, ICLR 2026.
+https://huggingface.co/UofTCSSLab/Maia3-5M
+https://github.com/CSSLab/maia3 (reference code, see Maia-AGPL.txt)
+ONNX export from maia3-js 0.2.0 by Cem Unuvar, see maia3-js-LICENSE.txt.
+https://registry.npmjs.org/maia3-js/-/maia3-js-0.2.0.tgz
+ONNX Runtime 1.23.2 by Microsoft, see ONNXRuntime-LICENSE.txt.
+
+Material Symbols Sharp by Google, Apache License 2.0, see Material-LICENSE.txt.
+https://fonts.google.com/icons
+Filled weight 500 glyphs, tinted with contrasting edges for chess pieces.
+The launcher icon adds a green background to the knight.
+
+Original prototype assets retained in the project
+Kaneo chess pieces and green chessboard by Kadagaden (Ka-hu)
+https://github.com/Kadagaden/chess-pieces/tree/master/chess_kaneo
+https://github.com/Kadagaden/chess-pieces/blob/master/boards/8x8_green.svg
+Original SVG artwork used unchanged under Creative Commons Attribution 4.0.
+https://creativecommons.org/licenses/by/4.0/
