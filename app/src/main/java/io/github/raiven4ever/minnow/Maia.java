@@ -41,21 +41,33 @@ final class Maia implements AutoCloseable {
                 + "qrbn".indexOf(Character.toLowerCase(move.promotion()));
     }
 
-    float[] policy(Chess c) throws OrtException {
+    private float[] policy(Chess c, int selfRating, int opponentRating) throws OrtException {
         try (OnnxTensor tokens = OnnxTensor.createTensor(env, FloatBuffer.wrap(encode(c)), new long[]{1,64,96});
-             OnnxTensor elo = OnnxTensor.createTensor(env, new long[]{2000})) {
+             OnnxTensor self = OnnxTensor.createTensor(env, new long[]{selfRating});
+             OnnxTensor opponent = OnnxTensor.createTensor(env, new long[]{opponentRating})) {
             Map<String, OnnxTensor> inputs = new HashMap<>();
             inputs.put("tokens", tokens);
-            inputs.put("self_elo", elo);
-            inputs.put("oppo_elo", elo);
+            inputs.put("self_elo", self);
+            inputs.put("oppo_elo", opponent);
             try (OrtSession.Result result = session.run(inputs)) {
                 return ((float[][]) result.get("logits_move").get().getValue())[0];
             }
         }
     }
 
+    List<Chess.Move> predict(Chess c) throws OrtException {
+        return ranked(c, policy(c, 1600, 2000));
+    }
+
+    static List<Chess.Move> ranked(Chess c, float[] logits) {
+        List<Chess.Move> moves = c.legal();
+        // Softmax preserves logit ordering.
+        moves.sort((a, b) -> Float.compare(logits[index(b, c.white)], logits[index(a, c.white)]));
+        return moves;
+    }
+
     Chess.Move reply(Chess c) throws OrtException {
-        float[] logits = policy(c);
+        float[] logits = policy(c, 2000, 2000);
         List<Chess.Move> legal = c.legal();
         double max = Double.NEGATIVE_INFINITY;
         for (Chess.Move move : legal) max = Math.max(max, logits[index(move, c.white)]);

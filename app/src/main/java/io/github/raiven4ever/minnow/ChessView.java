@@ -126,6 +126,8 @@ public final class ChessView extends FrameLayout {
     }
 
     public void showPosition(String next, int selection, int start, int end, long legal, Chess.Move suggestion) {
+        // Finalizing an accepted move can happen before its preview slide ends.
+        if (moving && next.equals(board) && start == from && end == to && suggestion == null) return;
         finishMove();
         String old = board;
         board = next;

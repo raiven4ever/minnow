@@ -18,12 +18,17 @@ import java.util.function.Consumer;
 
 public class MainActivity extends Activity {
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
+    private static final ExecutorService PREDICTION = Executors.newSingleThreadExecutor();
     private static final int LIMIT = 512 * 1024;
     private Store store;
     private Engines engines;
     private volatile int generation;
     private boolean home, busy;
     private Survival session;
+    private Analysis analysis;
+    private Chess.Move pending;
+    private boolean foreground;
+    private long slideEnd;
     private Screen screen;
     private ChessView board;
     private TextView status, progress, feedback, action, more;
@@ -41,7 +46,7 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         store = new Store(getApplicationContext());
         engines = new Engines(getApplicationContext());
-        if (saved != null && saved.getBoolean("playing")) start();
+        if (saved != null && saved.getBoolean("playing")) start(saved);
         else if (saved == null && hasShare(getIntent())) read(getIntent());
         else home("");
     }
@@ -63,9 +68,32 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putBoolean("playing", session != null && session.outcome() == null);
+        if (pending != null) {
+            state.putLong("exercise", session.id());
+            state.putString("line", session.line());
+            state.putString("move", pending.uci());
+        }
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        foreground = true;
+        resumeTurn();
+    }
+
+    @Override protected void onStop() {
+        foreground = false;
+        stopAnalysis();
+        super.onStop();
+    }
+
+    private void stopAnalysis() {
+        if (analysis != null) analysis.cancel();
+        analysis = null;
     }
 
     @Override protected void onDestroy() {
+        stopAnalysis();
         generation++;
         WORK.execute(() -> { engines.close(); store.close(); });
         super.onDestroy();
@@ -78,6 +106,9 @@ public class MainActivity extends Activity {
     }
 
     private Screen page() {
+        stopAnalysis();
+        pending = null;
+        slideEnd = 0;
         generation++;
         if (promotion != null) promotion.dismiss();
         home = busy = false;
@@ -111,9 +142,15 @@ public class MainActivity extends Activity {
                     if (e instanceof SecurityException || e instanceof FileNotFoundException)
                         message = "Cannot open this file. Choose the PGN again.";
                     if (session != null) {
+                        if (pending != null && e instanceof CancellationException) {
+                            resumeTurn();
+                            return;
+                        }
                         render();
                         status.setText(message);
-                        if (session.phase() == Survival.Phase.OPPONENT)
+                        if (pending != null)
+                            button("Retry analysis", null, () -> submit(pending));
+                        else if (session.phase() == Survival.Phase.OPPONENT)
                             button("Retry Maia", null, this::opponent);
                     } else {
                         Screen ui = page();
@@ -255,11 +292,16 @@ public class MainActivity extends Activity {
         }, this::home);
     }
 
-    private void start() {
+    private void start() { start(null); }
+
+    private void start(Bundle saved) {
         page().heading("Survival");
         work(ticket -> store.resume(), active -> {
             if (active == null) { home(""); return; }
             session = active;
+            if (saved != null && active.phase() == Survival.Phase.PLAYER
+                    && saved.getLong("exercise") == active.id() && active.line().equals(saved.getString("line")))
+                pending = active.board().resolve(saved.getString("move"));
             progress = screen.header(() -> home(""));
             status = screen.text("",16,MUTED,500,4);
             status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -273,7 +315,7 @@ public class MainActivity extends Activity {
             screen.space();
             action = screen.action("",null,true,() -> {});
             render();
-            if (session.phase() == Survival.Phase.OPPONENT) opponent();
+            resumeTurn();
         });
     }
 
@@ -285,7 +327,7 @@ public class MainActivity extends Activity {
     }
 
     private void tap(int square) {
-        if (busy || session == null || session.phase() != Survival.Phase.PLAYER) return;
+        if (busy || pending != null || session == null || session.phase() != Survival.Phase.PLAYER) return;
         Chess c = session.board();
         for (Chess.Move m : c.legal()) {
             if (m.from() != selected || m.to() != square) continue;
@@ -303,12 +345,49 @@ public class MainActivity extends Activity {
         showBoard();
     }
 
+    private void resumeTurn() {
+        if (!foreground || busy || session == null) return;
+        if (session.phase() == Survival.Phase.PLAYER && analysis == null) {
+            if (pending != null) submit(pending);
+            else {
+                analysis = new Analysis(session.board(), engines, Stockfish.SURVIVAL_DEPTH);
+                analysis.start(WORK, PREDICTION);
+            }
+        } else if (session.phase() == Survival.Phase.OPPONENT) {
+            int ticket = generation;
+            board.postDelayed(() -> {
+                if (ticket == generation && foreground && !busy) opponent();
+            }, Math.max(0, slideEnd - android.os.SystemClock.uptimeMillis()));
+        }
+    }
+
     private void submit(Chess.Move move) {
         Survival before = session;
+        long start = android.os.SystemClock.uptimeMillis();
+        boolean retry = pending != null && analysis != null;
+        if (pending == null) slideEnd = start + ChessView.SLIDE_MS;
+        if (analysis == null) analysis = new Analysis(before.board(), engines, Stockfish.SURVIVAL_DEPTH);
+        Analysis turn = analysis;
+        boolean ready = !retry && turn.submit(move);
+        pending = move;
         selected = -1;
+        action.setVisibility(View.GONE);
+        feedback.setText("");
+        feedback.setContentDescription(null);
+        screen.icon(feedback, null, INK);
         showBoard();
-        status.setText(getString(R.string.checking, before.board().san(move)));
-        update(() -> before.submit(move, engines.evaluate(before.board(),move,Stockfish.Mode.SURVIVAL)));
+        status.setText(before.board().san(move));
+        update(() -> {
+            Evaluation grade = turn.grade();
+            android.util.Log.d("Minnow", "Grade readyAtSubmit=" + ready + " latency="
+                    + (android.os.SystemClock.uptimeMillis() - start) + " ms");
+            return before.submit(move, grade);
+        });
+        int ticket = generation;
+        board.postDelayed(() -> {
+            if (ticket == generation && busy && analysis == turn && pending != null)
+                status.setText(getString(R.string.checking, before.board().san(move)));
+        }, 250);
     }
 
     private void opponent() {
@@ -324,20 +403,17 @@ public class MainActivity extends Activity {
             if (ticket == generation) store.save(next);
             return next;
         }, next -> {
+            stopAnalysis();
+            pending = null;
             session = next;
             render();
-            // A warm model can reply in milliseconds. Finish the player's slide first.
-            if (next.phase() == Survival.Phase.OPPONENT) {
-                int ticket = generation;
-                board.postDelayed(() -> {
-                    if (generation == ticket && session == next) opponent();
-                }, ChessView.SLIDE_MS);
-            }
+            resumeTurn();
         });
     }
 
     private void showBoard() {
         Chess c = session.board();
+        if (pending != null) c = c.play(pending);
         long targets = 0;
         if (selected >= 0) for (Chess.Move m : c.legal())
             if (m.from() == selected) targets |= 1L << m.to();
@@ -348,11 +424,14 @@ public class MainActivity extends Activity {
 
     private void render() {
         Survival s = session;
-        showBoard();
+        long remaining = slideEnd - android.os.SystemClock.uptimeMillis();
+        if (s.phase() == Survival.Phase.REVIEW && remaining > 0) {
+            board.postDelayed(() -> { if (session == s) showBoard(); }, remaining);
+        } else showBoard();
         progress.setText(getString(R.string.progress, s.streak(), s.target()));
         more.setText("");
         action.setVisibility(View.GONE);
-        Evaluation.Grade grade = s.grade();
+        Evaluation.Grade grade = pending == null ? s.grade() : null;
         feedback.setText(grade == null ? "" : String.format(Locale.getDefault(),
                 "%s   ·   %s   ·   %.1f%%",s.attempted(),grade,s.accuracy()));
         feedback.setTextColor(grade == null ? INK : grade.color);

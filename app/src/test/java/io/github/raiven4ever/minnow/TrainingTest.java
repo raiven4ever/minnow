@@ -7,13 +7,13 @@ import org.junit.Test;
 import java.util.Map;
 
 public class TrainingTest {
-    @Test public void survivalRequiresCompletedDepth18() throws Exception {
-        String partial = "info depth 17 score cp 430 nodes 400000 pv c4c5\n"
-                + "info depth 18 score cp 440 lowerbound nodes 500000 pv b3a2\n";
+    @Test public void survivalRequiresCompletedDepth16() throws Exception {
+        String partial = "info depth 15 score cp 430 nodes 400000 pv c4c5\n"
+                + "info depth 16 score cp 440 lowerbound nodes 500000 pv b3a2\n";
         String done = "bestmove b3a2\n";
         assertThrows(java.io.IOException.class, () -> Stockfish.result(new java.io.BufferedReader(
                 new java.io.StringReader(partial + done)), null, Stockfish.Mode.SURVIVAL));
-        String exact = "info depth 18 score cp 444 nodes 777369 pv b3a2 e8g8\n";
+        String exact = "info depth 16 score cp 444 nodes 777369 pv b3a2 e8g8\n";
         assertEquals(cp(444), Stockfish.result(new java.io.BufferedReader(
                 new java.io.StringReader(partial + exact + done)), null, Stockfish.Mode.SURVIVAL).score());
     }
