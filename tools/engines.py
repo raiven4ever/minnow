@@ -1,4 +1,5 @@
-"""Fetch pinned offline inference assets. Run before Gradle on a fresh checkout."""
+"""Fetch pinned offline inference assets for Gradle's prepareEngines task."""
+import argparse
 import hashlib
 from pathlib import Path
 import subprocess
@@ -6,12 +7,18 @@ import tarfile
 import tempfile
 
 root = Path(__file__).resolve().parents[1] / "app/src/main"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--offline", action="store_true", help="Only verify local files")
+args = parser.parse_args()
 
 
 def fetch(url, member, target, digest):
     destination = root / target
     if destination.exists() and hashlib.sha256(destination.read_bytes()).hexdigest() == digest:
         return
+    if args.offline:
+        raise SystemExit(f"{target} is missing or failed verification. Run Gradle without --offline to download it.")
+    print(f"Downloading {target}", flush=True)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         archive = Path(tmp) / "archive"

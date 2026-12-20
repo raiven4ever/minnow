@@ -2,6 +2,29 @@ plugins {
     id 'com.android.application'
 }
 
+def prepareEngines = tasks.register('prepareEngines', Exec) {
+    description = 'Fetch and verify the pinned Stockfish and Maia files.'
+    def script = rootProject.file('tools/engines.py')
+    inputs.file(script)
+    outputs.files('src/main/jniLibs/arm64-v8a/libstockfish.so', 'src/main/assets/maia3_5m.onnx')
+
+    def python = providers.gradleProperty('pythonExecutable').orNull
+    if (python) {
+        commandLine python, script
+    } else if (System.getProperty('os.name').startsWith('Windows')) {
+        commandLine 'py', '-3', script
+    } else {
+        commandLine 'python3', script
+    }
+    if (gradle.startParameter.offline) {
+        args '--offline'
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn prepareEngines
+}
+
 dependencies {
     implementation 'com.caverock:androidsvg-aar:1.4'
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.23.2'

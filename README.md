@@ -9,11 +9,14 @@ Practice positions from your own chess games on Android. Share a PGN or choose a
 Use JDK 25, Android SDK 37, Python 3 and curl. From the project root run
 
 ```sh
-python3 tools/engines.py
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
-The setup script verifies the two downloads against pinned SHA-256 checksums. For optional x86-64 emulator support see [engine build notes](ENGINES.md). Branch pushes and pull requests produce seven-day debug artifacts.
+Android Studio and command-line builds run Gradle's `prepareEngines` task automatically. The first build needs internet access to download Stockfish for ARM64 and the Maia model. Gradle reuses verified files and fetches replacements if they are missing or fail the pinned SHA-256 checks in [tools/engines.py](tools/engines.py). With `--offline`, missing or invalid files stop the build.
+
+Gradle uses `py -3` on Windows and `python3` elsewhere. To select another Python 3 executable, set `pythonExecutable` in your user Gradle properties (`~/.gradle/gradle.properties`). On Windows use `gradlew.bat` in place of `./gradlew`.
+
+For optional x86-64 emulator support see [engine build notes](ENGINES.md). Branch pushes and pull requests produce seven-day debug artifacts.
 
 ## Releases
 

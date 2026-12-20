@@ -21,9 +21,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Prepare Android and engines
+      - name: Prepare Android SDK
         run: |
-          python3 tools/engines.py
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
       - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
