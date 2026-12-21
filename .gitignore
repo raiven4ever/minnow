@@ -3,6 +3,7 @@
 *.iml
 local.properties
 build/
+/audit/bin/
 *.jks
 *.keystore
 *.p12

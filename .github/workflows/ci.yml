@@ -24,7 +24,7 @@ jobs:
       - name: Prepare Android SDK
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
-      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
+      - run: ./gradlew :audit:test testDebugUnitTest lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: minnow-debug-${{ github.sha }}

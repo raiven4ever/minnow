@@ -1,5 +1,6 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose'
 }
 
 def prepareEngines = tasks.register('prepareEngines', Exec) {
@@ -26,12 +27,20 @@ tasks.named('preBuild') {
 }
 
 dependencies {
+    lintChecks project(':audit')
+    implementation platform('androidx.compose:compose-bom:2026.02.01')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.activity:activity-compose:1.12.4'
+    // Older transitive lifecycle versions bundle lint rules incompatible with AGP 9.
+    implementation 'androidx.lifecycle:lifecycle-runtime:2.10.0'
     implementation 'com.caverock:androidsvg-aar:1.4'
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.23.2'
     testImplementation 'junit:junit:4.13.2'
 }
 
 android {
+    buildFeatures { compose = true }
+    lint { checkTestSources = true }
     namespace = 'io.github.raiven4ever.minnow'
     compileSdk = 37
     packaging.jniLibs {

@@ -9,7 +9,7 @@ Practice positions from your own chess games on Android. Share a PGN or choose a
 Use JDK 25, Android SDK 37, Python 3 and curl. From the project root run
 
 ```sh
-./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew :audit:test testDebugUnitTest lintDebug assembleDebug
 ```
 
 Android Studio and command-line builds run Gradle's `prepareEngines` task automatically. The first build needs internet access to download Stockfish for ARM64 and the Maia model. Gradle reuses verified files and fetches replacements if they are missing or fail the pinned SHA-256 checks in [tools/engines.py](tools/engines.py). With `--offline`, missing or invalid files stop the build.
@@ -17,6 +17,18 @@ Android Studio and command-line builds run Gradle's `prepareEngines` task automa
 Gradle uses `py -3` on Windows and `python3` elsewhere. To select another Python 3 executable, set `pythonExecutable` in your user Gradle properties (`~/.gradle/gradle.properties`). On Windows use `gradlew.bat` in place of `./gradlew`.
 
 For optional x86-64 emulator support see [engine build notes](ENGINES.md). Branch pushes and pull requests produce seven-day debug artifacts.
+
+## Android UI and language audit
+
+Use Java for game rules, engine coordination, persistence and other non-Compose work. The Java `TrainingController` sends screen state to the Kotlin activity. The Android screens and chessboard live in `app/src/main/kotlin` and use Jetpack Compose.
+
+The `audit` module adds fatal Android Lint checks to `lintDebug`, `check` and release lint. CI runs the detector tests and app lint before publishing artifacts. Run `./gradlew :audit:test lintDebug` for the audit alone.
+
+- `KotlinRequiresCompose` requires direct Compose use in each Kotlin source file, including tests. Resolved annotations, types and API calls count. Comments, string literals and unused imports do not.
+- `JavaForbidsCompose` keeps Compose references out of Java, including tests.
+- `BackendForbidsUI` rejects Android view, widget and AlertDialog references in production Java.
+
+The audit checks file boundaries. Keep business logic out of composables during code review. When upgrading the Android Gradle plugin, update the matching lint dependencies in `audit/build.gradle`.
 
 ## Releases
 
