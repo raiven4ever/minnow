@@ -32,9 +32,12 @@ public final class LanguageDetector extends Detector implements SourceCodeScanne
                 if (!kotlin && !context.file.getName().endsWith(".java")) return;
                 Usage usage = new Usage();
                 file.accept(usage);
-                if (kotlin && !usage.compose) report(KOTLIN);
-                if (!kotlin && usage.compose) report(JAVA);
-                if (!kotlin && !context.isTestSource() && usage.views) report(UI);
+                if (kotlin) {
+                    if (!usage.compose) report(KOTLIN);
+                    return;
+                }
+                if (usage.compose) report(JAVA);
+                if (!context.isTestSource() && usage.views) report(UI);
             }
 
             private void report(Issue issue) {

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="Minnow" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+    <description>Java correctness, concurrency, performance and maintainability.</description>
+    <rule ref="category/java/errorprone.xml">
+        <!-- Minnow uses JUnit 4. This rule assumes JUnit Jupiter. -->
+        <exclude name="WrongTestAnnotation"/>
+    </rule>
+    <rule ref="category/java/multithreading.xml">
+        <!-- This rule targets J2EE containers. -->
+        <exclude name="DoNotUseThreads"/>
+    </rule>
+    <rule ref="category/java/performance.xml"/>
+    <rule ref="category/java/design.xml/CyclomaticComplexity"/>
+    <rule ref="category/java/design.xml/CognitiveComplexity"/>
+    <rule ref="category/java/design.xml/ExcessiveParameterList"/>
+    <rule ref="category/java/design.xml/TooManyMethods"/>
+    <rule ref="category/java/bestpractices.xml/UnusedPrivateMethod"/>
+    <rule ref="category/java/bestpractices.xml/UnusedPrivateField"/>
+    <rule ref="category/java/bestpractices.xml/UnusedLocalVariable"/>
+</ruleset>

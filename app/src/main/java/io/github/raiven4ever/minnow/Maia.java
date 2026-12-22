@@ -2,9 +2,9 @@ package io.github.raiven4ever.minnow;
 
 import ai.onnxruntime.*;
 import java.nio.FloatBuffer;
-import java.util.HashMap;
+import java.util.TreeMap;
 import java.util.List;
-import java.util.Map;
+import java.util.SortedMap;
 import java.util.Random;
 
 // Maia 3 5M. Mirrors CSSLab/maia3 1e13597, history enabled, temperature=1, top_p=1.
@@ -36,7 +36,7 @@ final class Maia implements AutoCloseable {
 
     static int index(Chess.Move move, boolean white) {
         int mirror = white ? 56 : 0;
-        if (move.promotion() == '.') return (move.from() ^ mirror) * 64 + (move.to() ^ mirror);
+        if (move.promotion() == Chess.EMPTY) return (move.from() ^ mirror) * 64 + (move.to() ^ mirror);
         return 4096 + 32 * (move.from() % 8) + 4 * (move.to() % 8)
                 + "qrbn".indexOf(Character.toLowerCase(move.promotion()));
     }
@@ -45,7 +45,7 @@ final class Maia implements AutoCloseable {
         try (OnnxTensor tokens = OnnxTensor.createTensor(env, FloatBuffer.wrap(encode(c)), new long[]{1,64,96});
              OnnxTensor self = OnnxTensor.createTensor(env, new long[]{selfRating});
              OnnxTensor opponent = OnnxTensor.createTensor(env, new long[]{opponentRating})) {
-            Map<String, OnnxTensor> inputs = new HashMap<>();
+            SortedMap<String, OnnxTensor> inputs = new TreeMap<>();
             inputs.put("tokens", tokens);
             inputs.put("self_elo", self);
             inputs.put("oppo_elo", opponent);

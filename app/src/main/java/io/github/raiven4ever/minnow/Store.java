@@ -8,9 +8,12 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
 import java.util.Map;
+import java.util.function.Consumer;
 
 // Accessed on the single training worker. The first unfinished row owns the active attempt.
 final class Store extends SQLiteOpenHelper {
+    private static final int SINGLE_EXERCISE = 1;
+
     Store(Context context) { super(context, "minnow.db", null, 1); }
 
     @Override public void onCreate(SQLiteDatabase db) {
@@ -44,22 +47,38 @@ final class Store extends SQLiteOpenHelper {
         return DatabaseUtils.queryNumEntries(getReadableDatabase(), "games", "identity=?", new String[]{key}) > 0;
     }
 
+    // SQLiteOpenHelper owns the connection until the controller closes this store.
+    private void transaction(Consumer<SQLiteDatabase> write) {
+        Transaction.run(getWritableDatabase(), write);
+    }
+
+    private static final class Transaction {
+        static void run(SQLiteDatabase db, Consumer<SQLiteDatabase> write) {
+            db.beginTransaction();
+            try {
+                write.accept(db);
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+        }
+    }
+
     void add(Pgn pgn, boolean white, Map<Integer,Evaluation> found) {
-        SQLiteDatabase db = getWritableDatabase();
-        db.beginTransaction();
-        try {
+        transaction(db -> {
             ContentValues game = new ContentValues();
             game.put("identity", pgn.key(white));
             game.put("pgn", pgn.raw);
             game.put("white", white);
             game.put("imported", System.currentTimeMillis());
             long id = db.insertOrThrow("games", null, game);
+            ContentValues row = new ContentValues();
             for (Map.Entry<Integer,Evaluation> item : found.entrySet()) {
                 int ply = item.getKey();
                 Chess root = pgn.positions.get(ply);
                 Chess.Move move = pgn.positions.get(ply+1).last;
                 Evaluation e = item.getValue();
-                ContentValues row = new ContentValues();
+                row.clear();
                 row.put("game", id);
                 row.put("ply", ply);
                 row.put("fen", root.fen());
@@ -71,8 +90,7 @@ final class Store extends SQLiteOpenHelper {
                 row.put("originalAccuracy", e.accuracy());
                 db.insertOrThrow("exercises", null, row);
             }
-            db.setTransactionSuccessful();
-        } finally { db.endTransaction(); }
+        });
     }
 
     Survival resume() {
@@ -101,9 +119,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     void save(Survival s) {
-        SQLiteDatabase db = getWritableDatabase();
-        db.beginTransaction();
-        try {
+        transaction(db -> {
             ContentValues v = new ContentValues();
             v.put("target", s.target());
             v.put("streak", s.streak());
@@ -113,10 +129,10 @@ final class Store extends SQLiteOpenHelper {
             v.put("accuracy", s.accuracy());
             v.put("recommendation", s.recommendation() == null ? null : s.recommendation().uci());
             v.put("outcome", s.outcome());
-            if (db.update("exercises", v, "id=? AND outcome IS NULL", new String[]{Long.toString(s.id())}) != 1)
+            int changed = db.update("exercises", v, "id=? AND outcome IS NULL", new String[]{Long.toString(s.id())});
+            if (changed != SINGLE_EXERCISE)
                 throw new IllegalStateException("Exercise has already ended");
             db.execSQL("UPDATE player SET effective=? WHERE id=1", new Object[]{s.window()});
-            db.setTransactionSuccessful();
-        } finally { db.endTransaction(); }
+        });
     }
 }

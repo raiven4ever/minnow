@@ -6,12 +6,13 @@ import com.android.tools.lint.detector.api.Detector;
 import com.android.tools.lint.detector.api.Issue;
 
 import java.util.List;
+import org.junit.Test;
 
 public class LanguageDetectorTest extends LintDetectorTest {
     @Override protected Detector getDetector() { return new LanguageDetector(); }
     @Override protected List<Issue> getIssues() { return new Registry().getIssues(); }
 
-    public void testKotlinRequiresUsage() {
+    @Test public void testKotlinRequiresUsage() {
         lint().allowMissingSdk().testModes(TestMode.DEFAULT).files(
                 java("package androidx.compose.runtime; public @interface Composable {}"),
                 kotlin("src/example/Bad.kt", """
@@ -24,7 +25,7 @@ public class LanguageDetectorTest extends LintDetectorTest {
         ).run().expectErrorCount(2).expectContains("KotlinRequiresCompose");
     }
 
-    public void testComposeSymbols() {
+    @Test public void testComposeSymbols() {
         lint().allowMissingSdk().testModes(TestMode.DEFAULT).files(
                 java("package androidx.compose.runtime; public @interface Composable {}"),
                 java("package androidx.compose.ui; public interface Modifier {}"),
@@ -39,7 +40,7 @@ public class LanguageDetectorTest extends LintDetectorTest {
         ).run().expectClean();
     }
 
-    public void testJavaBoundary() {
+    @Test public void testJavaBoundary() {
         lint().allowMissingSdk().testModes(TestMode.DEFAULT).files(
                 java("package androidx.compose.ui; public interface Modifier {}"),
                 java("package android.widget; public class Button {}"),

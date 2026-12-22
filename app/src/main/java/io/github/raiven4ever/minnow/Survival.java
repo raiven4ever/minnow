@@ -5,9 +5,11 @@ record Survival(long id, Chess start, Chess board, long target, long streak, dou
                 Chess.Move recommendation, String outcome) {
     enum Phase { PLAYER, OPPONENT, REVIEW, COMPLETE }
 
+    private static final int MIN_WINDOW = 10;
+
     static long target(double window) {
-        if (!Double.isFinite(window) || window < 10) throw new IllegalArgumentException("Invalid window");
-        if (window == 10) return 1;
+        if (!Double.isFinite(window) || window < MIN_WINDOW) throw new IllegalArgumentException("Invalid window");
+        if (window == MIN_WINDOW) return 1;
         double n = Math.ceil(Math.log(.5) / Math.log1p(-10 / window));
         if (!Double.isFinite(n) || n >= Long.MAX_VALUE) throw new IllegalArgumentException("Target too large");
         return Math.max(1, (long)n);
@@ -24,22 +26,29 @@ record Survival(long id, Chess start, Chess board, long target, long streak, dou
     }
 
     Survival submit(Chess.Move move, Evaluation evaluation) {
-        if (phase() != Phase.PLAYER || !board.legal().contains(move))
-            throw new IllegalStateException("Move unavailable");
+        requireMove(move, Phase.PLAYER);
         boolean ok = evaluation.grade().accepted();
-        double updated = Math.max(10, window + 1 - (ok ? 0 : window / 10));
+        double updated = Math.max(MIN_WINDOW, window + 1 - (ok ? 0 : window / 10));
         Chess next = ok ? board.play(move) : board;
         long count = ok ? streak + 1 : streak;
-        String result = ok ? next.outcome() : null;
-        if (count >= target && result == null) result = "Target reached";
+        String result = ok ? completion(next, count) : null;
         return new Survival(id, start, next, target, count, updated, ok ? append(move) : line,
                 board.san(move), evaluation.grade(), evaluation.accuracy(),
                 ok ? null : evaluation.best(), result);
     }
 
+    private String completion(Chess next, long count) {
+        String result = next.outcome();
+        return count >= target && result == null ? "Target reached" : result;
+    }
+
+    private void requireMove(Chess.Move move, Phase expected) {
+        if (phase() != expected || !board.legal().contains(move))
+            throw new IllegalStateException(expected == Phase.PLAYER ? "Move unavailable" : "Unexpected Maia move");
+    }
+
     Survival reply(Chess.Move move) {
-        if (phase() != Phase.OPPONENT || !board.legal().contains(move))
-            throw new IllegalStateException("Unexpected Maia move");
+        requireMove(move, Phase.OPPONENT);
         Chess next = board.play(move);
         return new Survival(id, start, next, target, streak, window, append(move),
                 attempted, grade, accuracy, null, next.outcome());

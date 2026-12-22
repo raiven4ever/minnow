@@ -9,7 +9,7 @@ Practice positions from your own chess games on Android. Share a PGN or choose a
 Use JDK 25, Android SDK 37, Python 3 and curl. From the project root run
 
 ```sh
-./gradlew :audit:test testDebugUnitTest lintDebug assembleDebug
+./gradlew check assembleDebug
 ```
 
 Android Studio and command-line builds run Gradle's `prepareEngines` task automatically. The first build needs internet access to download Stockfish for ARM64 and the Maia model. Gradle reuses verified files and fetches replacements if they are missing or fail the pinned SHA-256 checks in [tools/engines.py](tools/engines.py). With `--offline`, missing or invalid files stop the build.
@@ -29,6 +29,18 @@ The `audit` module adds fatal Android Lint checks to `lintDebug`, `check` and re
 - `BackendForbidsUI` rejects Android view, widget and AlertDialog references in production Java.
 
 The audit checks file boundaries. Keep business logic out of composables during code review. When upgrading the Android Gradle plugin, update the matching lint dependencies in `audit/build.gradle`.
+
+## Static analysis
+
+Run `./gradlew staticAnalysis` from the repository root to generate HTML and XML reports in `build/reports/quality/`. The root `check` task and both GitHub workflows run the same analysis. Android CI keeps the reports as a separate artifact for seven days.
+
+| Task | Scope |
+| --- | --- |
+| `pmdJava` | Java source and tests in the app and audit modules, using `gradle/pmd.xml` |
+| `spotbugs` | Production Java bytecode from the debug app and audit module, at medium or higher confidence |
+| `detekt` | Kotlin source and tests under `app/src`, using Detekt defaults with Compose exceptions in `gradle/detekt.yml` |
+
+Strict mode is on by default. The root `check` and `staticAnalysis` tasks fail on any finding after all three reports are generated. Both CI and release builds run this check. For a local advisory run, use `./gradlew staticAnalysis -PqualityStrict=false`. Analyzer failures still block verification, and the Android lint rules remain fatal.
 
 ## Releases
 

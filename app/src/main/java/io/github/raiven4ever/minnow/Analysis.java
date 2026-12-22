@@ -1,7 +1,10 @@
 package io.github.raiven4ever.minnow;
 
 import java.io.IOException;
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.Optional;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
@@ -21,12 +24,13 @@ final class Analysis {
     private final Chess board;
     private final Source source;
     private final int depth;
-    private final Map<Chess.Move, Evaluation.Score> scores = new HashMap<>();
+    private final Map<Chess.Move, Evaluation.Score> scores = new ConcurrentHashMap<>();
     private Chess.Move best;
-    private Stockfish.Control active;
+    private final Guard guard = new Guard();
+    private Optional<Stockfish.Control> active = Optional.empty();
     private Chess.Move candidate;
-    private volatile Chess.Move submitted;
-    private volatile boolean cancelled;
+    private final AtomicReference<Chess.Move> submitted = new AtomicReference<>();
+    private final AtomicBoolean cancelled = new AtomicBoolean();
     private long deadline;
 
     Analysis(Chess board, Source source, int depth) {
@@ -35,27 +39,26 @@ final class Analysis {
         this.depth = depth;
     }
 
-    synchronized boolean submit(Chess.Move move) {
-        if (cancelled || submitted != null) throw new IllegalStateException("Turn closed");
-        submitted = move;
-        if (active != null) {
-            if (candidate == null || candidate.equals(move)) active.require();
-            else active.cancel();
-        }
-        return scores.containsKey(move);
+    boolean submit(Chess.Move move) {
+        return guard.get(() -> {
+            if (cancelled.get() || !submitted.compareAndSet(null, move)) throw new IllegalStateException("Turn closed");
+            active.ifPresent(control -> {
+                if (candidate == null || candidate.equals(move)) control.require();
+                else control.cancel();
+            });
+            return scores.containsKey(move);
+        });
     }
 
-    synchronized void cancel() {
-        cancelled = true;
-        if (active != null) active.cancel();
-    }
-
-    private long remaining() {
-        return TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+    void cancel() {
+        guard.run(() -> {
+            cancelled.set(true);
+            active.ifPresent(Stockfish.Control::cancel);
+        });
     }
 
     private boolean thinking() {
-        return !cancelled && submitted == null && remaining() > 0;
+        return !cancelled.get() && submitted.get() == null && deadline - System.nanoTime() > 0;
     }
 
     void start(Executor worker, Executor prediction) {
@@ -63,21 +66,25 @@ final class Analysis {
         worker.execute(() -> {
             if (!thinking() || !prepare(null) || !thinking()) return;
             // A cold ONNX session must not delay a required Stockfish search.
-            prediction.execute(() -> {
-                if (!thinking()) return;
-                try {
-                    List<Chess.Move> ranked = source.predict(board);
-                    worker.execute(() -> {
-                        for (Chess.Move move : ranked) {
-                            if (!thinking()) return;
-                            if (!move.equals(best) && !prepare(move)) return;
-                        }
-                    });
-                } catch (IOException ignored) {
-                    // Prediction is optional. Keep the unrestricted score.
-                }
-            });
+            prediction.execute(() -> predict(worker));
         });
+    }
+
+    private void predict(Executor worker) {
+        if (!thinking()) return;
+        try {
+            List<Chess.Move> ranked = source.predict(board);
+            worker.execute(() -> prepareRanked(ranked));
+        } catch (IOException ignored) {
+            // Prediction is optional. Keep the unrestricted score.
+        }
+    }
+
+    private void prepareRanked(List<Chess.Move> ranked) {
+        for (Chess.Move move : ranked) {
+            if (!thinking()) return;
+            if (!move.equals(best) && !prepare(move)) return;
+        }
     }
 
     private boolean prepare(Chess.Move move) {
@@ -91,15 +98,20 @@ final class Analysis {
         }
     }
 
-    private void search(Chess.Move move, boolean required) throws IOException {
-        Stockfish.Control control;
-        synchronized (this) {
-            if (cancelled || (!required && !thinking())) throw new CancellationException();
+    private Stockfish.Control begin(Chess.Move move, boolean required) {
+        return guard.get(() -> {
+            if (cancelled.get() || (!required && !thinking())) throw new CancellationException();
             candidate = move;
-            control = new Stockfish.Control(depth, required ? 0 : Math.min(SEARCH_MS, remaining()));
-            active = control;
+            long remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+            Stockfish.Control control = new Stockfish.Control(depth, required ? 0 : Math.min(SEARCH_MS, remaining));
+            active = Optional.of(control);
             if (required) control.require();
-        }
+            return control;
+        });
+    }
+
+    private void search(Chess.Move move, boolean required) throws IOException {
+        Stockfish.Control control = begin(move, required);
         try {
             Stockfish.Search result = source.search(Stockfish.position(board), move, control);
             Chess.Move resolved;
@@ -108,22 +120,22 @@ final class Analysis {
             } catch (IllegalArgumentException invalid) {
                 throw new IOException("Stockfish returned an illegal move. Please retry.", invalid);
             }
-            synchronized (this) {
-                if (cancelled) throw new CancellationException();
+            guard.run(() -> {
+                if (cancelled.get()) throw new CancellationException();
                 if (move == null) best = resolved;
                 scores.put(resolved, result.score());
-            }
+            });
         } finally {
-            synchronized (this) { active = null; }
+            guard.run(() -> active = Optional.empty());
         }
     }
 
     Evaluation grade() throws IOException {
-        Chess.Move move = submitted;
-        if (cancelled || move == null) throw new CancellationException();
+        Chess.Move move = submitted.get();
+        if (cancelled.get() || move == null) throw new CancellationException();
         if (best == null) search(null, true);
         if (!scores.containsKey(move)) search(move, true);
-        if (cancelled) throw new CancellationException();
+        if (cancelled.get()) throw new CancellationException();
         return Evaluation.judge(best, scores.get(best), move, scores.get(move));
     }
 }

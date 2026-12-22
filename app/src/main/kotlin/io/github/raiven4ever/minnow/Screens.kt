@@ -1,11 +1,41 @@
 package io.github.raiven4ever.minnow
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -14,19 +44,30 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.*
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.raiven4ever.minnow.TrainingController.*
+import io.github.raiven4ever.minnow.TrainingController.Choose
+import io.github.raiven4ever.minnow.TrainingController.Failure
+import io.github.raiven4ever.minnow.TrainingController.Home
+import io.github.raiven4ever.minnow.TrainingController.Importing
+import io.github.raiven4ever.minnow.TrainingController.Loading
+import io.github.raiven4ever.minnow.TrainingController.Playing
 
-private val green = Color(0xff395f3b)
-private val ink = Color(0xff20291f)
-private val muted = Color(0xff586457)
+private const val GREEN_ARGB = 0xff395f3b
+private const val INK_ARGB = 0xff20291f
+private const val MUTED_ARGB = 0xff586457
+private const val TONAL_ARGB = 0xffe8ede4
+private const val PAPER_ARGB = 0xfff8f8f4
+
+internal val green = Color(GREEN_ARGB)
+internal val ink = Color(INK_ARGB)
+internal val muted = Color(MUTED_ARGB)
 private val palette = lightColorScheme(
-    primary = green, onPrimary = Color.White, secondaryContainer = Color(0xffe8ede4),
-    onSecondaryContainer = green, surface = Color(0xfff8f8f4), onSurface = ink
+    primary = green, onPrimary = Color.White, secondaryContainer = Color(TONAL_ARGB),
+    onSecondaryContainer = green, surface = Color(PAPER_ARGB), onSurface = ink
 )
 
 @Composable
@@ -44,23 +85,7 @@ internal fun MinnowScreen(state: TrainingController.State, controller: TrainingC
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         when (state) {
-                            is Home -> {
-                                Heading("minnow")
-                                Space()
-                                Title("Your training")
-                                Text(if (state.count < 0) "…" else state.count.toString(),
-                                    color = green, fontSize = 36.sp, fontWeight = FontWeight.Black)
-                                Copy(if (state.count == 1) stringResource(R.string.position) else "Positions to train", ink)
-                                if (state.message.isNotEmpty()) Copy(state.message)
-                                else if (state.count == 0) Copy(stringResource(R.string.empty_queue))
-                                Space()
-                                Copy("You can also share a PGN from Chess.com.", size = 14)
-                                Command("Survive", primary = state.count > 0, enabled = state.count > 0) {
-                                    controller.start()
-                                }
-                                Command("Import PGN", "upload_file", state.count == 0,
-                                    enabled = state.count >= 0, click = pick)
-                            }
+                            is Home -> TrainingHome(state, controller, pick)
                             is Loading -> {
                                 Heading(state.title)
                                 Space()
@@ -73,24 +98,10 @@ internal fun MinnowScreen(state: TrainingController.State, controller: TrainingC
                                 Copy(state.message, ink)
                                 Space()
                                 Command("Import PGN", "upload_file", true, click = pick)
-                                Command("Home") { controller.home() }
+                                Command("Home") { controller.home("") }
                             }
                             is Choose -> ChoosePlayer(state, controller)
-                            is Importing -> {
-                                Heading("Import PGN")
-                                Space()
-                                Title("Analyzing game")
-                                Copy("Stockfish is checking your moves for blunders.")
-                                Copy(state.player, green, 14)
-                                Title(if (state.total == 0) "…" else stringResource(R.string.progress, state.done, state.total))
-                                val bar = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
-                                if (state.total == 0) LinearProgressIndicator(bar)
-                                else LinearProgressIndicator({ state.done.toFloat() / state.total }, bar)
-                                Copy("Your moves analyzed", size = 14)
-                                Space()
-                                Copy("This runs on your device.", size = 14)
-                                Command("Cancel import") { controller.home() }
-                            }
+                            is Importing -> ImportProgress(state, controller)
                             is Playing -> Game(state, controller, Modifier.sizeIn(maxWidth = minOf(520.dp, height)))
                         }
                     }
@@ -101,7 +112,43 @@ internal fun MinnowScreen(state: TrainingController.State, controller: TrainingC
 }
 
 @Composable
-private fun ColumnScope.Space() = Spacer(Modifier.weight(1f))
+private fun ColumnScope.TrainingHome(state: Home, controller: TrainingController, pick: () -> Unit) {
+    Heading("minnow")
+    Space()
+    Title("Your training")
+    Text(if (state.count < 0) "…" else state.count.toString(),
+        color = green, fontSize = 36.sp, fontWeight = FontWeight.Black)
+    Copy(if (state.count == 1) stringResource(R.string.position) else "Positions to train", ink)
+    if (state.message.isNotEmpty()) Copy(state.message)
+    else if (state.count == 0) Copy(stringResource(R.string.empty_queue))
+    Space()
+    Copy("You can also share a PGN from Chess.com.", size = 14)
+    Command("Survive", primary = state.count > 0, enabled = state.count > 0) {
+        controller.start(null)
+    }
+    Command("Import PGN", "upload_file", state.count == 0,
+        enabled = state.count >= 0, click = pick)
+}
+
+@Composable
+private fun ColumnScope.ImportProgress(state: Importing, controller: TrainingController) {
+    Heading("Import PGN")
+    Space()
+    Title("Analyzing game")
+    Copy("Stockfish is checking your moves for blunders.")
+    Copy(state.player, green, 14)
+    Title(if (state.total == 0) "…" else stringResource(R.string.progress, state.done, state.total))
+    val bar = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+    if (state.total == 0) LinearProgressIndicator(bar)
+    else LinearProgressIndicator({ state.done.toFloat() / state.total }, bar)
+    Copy("Your moves analyzed", size = 14)
+    Space()
+    Copy("This runs on your device.", size = 14)
+    Command("Cancel import") { controller.home("") }
+}
+
+@Composable
+internal fun ColumnScope.Space() = Spacer(Modifier.weight(1f))
 
 @Composable
 private fun Heading(value: String) {
@@ -116,13 +163,13 @@ private fun Title(value: String) {
 }
 
 @Composable
-private fun Copy(value: String, color: Color = muted, size: Int = 18) {
+internal fun Copy(value: String, color: Color = muted, size: Int = 18) {
     Text(value, Modifier.padding(horizontal = 20.dp), color,
         fontSize = size.sp, textAlign = TextAlign.Center)
 }
 
 @Composable
-private fun Symbol(name: String, tint: Color, label: String? = null) {
+internal fun Symbol(name: String, tint: Color, label: String? = null) {
     val assets = LocalContext.current.assets
     val px = with(LocalDensity.current) { 24.dp.roundToPx() }
     val icon = remember(name, px) { artwork(assets, name, px) }
@@ -130,7 +177,7 @@ private fun Symbol(name: String, tint: Color, label: String? = null) {
 }
 
 @Composable
-private fun Command(
+internal fun Command(
     title: String, icon: String? = null, primary: Boolean = false,
     enabled: Boolean = true, click: () -> Unit
 ) {
@@ -163,66 +210,8 @@ private fun ColumnScope.ChoosePlayer(state: Choose, controller: TrainingControll
         }
     }
     Space()
-    Command("White   ·   ${state.game.white}") { controller.analyze(state.game, true, save) }
-    Command("Black   ·   ${state.game.black}") { controller.analyze(state.game, false, save) }
+    Command("White   ·   ${state.game.white}") { controller.imports.analyze(state.game, true, save) }
+    Command("Black   ·   ${state.game.black}") { controller.imports.analyze(state.game, false, save) }
     Space()
-    Command("Cancel") { controller.home() }
-}
-
-@Composable
-private fun ColumnScope.Game(state: Playing, controller: TrainingController, modifier: Modifier) {
-    val session = state.session
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { controller.home() }) { Symbol("arrow_back", ink, "Home") }
-        Text("Maia · 2000", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.progress, session.streak, session.target),
-            color = green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-    }
-    Text(state.status, Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        color = muted, textAlign = TextAlign.Center)
-    ChessBoard(state.position, modifier, controller::tap)
-    val grade = session.grade
-    if (!state.grading && grade != null) {
-        val feedback = "%.1f%%".format(session.accuracy)
-        val label = "${session.attempted}   ·   $grade   ·   $feedback"
-        Row(Modifier.padding(horizontal = 12.dp).clearAndSetSemantics {
-            contentDescription = "$label accuracy"
-            liveRegion = LiveRegionMode.Polite
-        }, verticalAlignment = Alignment.CenterVertically) {
-            Symbol(grade.symbol, Color(grade.color))
-            Text(label, Modifier.padding(start = 8.dp), color = Color(grade.color),
-                fontWeight = FontWeight.Black, fontSize = 18.sp)
-        }
-    }
-    session.recommendation?.let { Copy(stringResource(R.string.recommendation, session.board.san(it)), ink) }
-    session.outcome?.let {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Symbol("task_alt", green)
-            Copy(it, ink)
-        }
-    }
-    Space()
-    state.action?.let { action ->
-        val title = when (action) {
-            Action.RESTART -> "Restart"
-            Action.NEXT -> "Next position"
-            Action.HOME -> "Home"
-            Action.RETRY_ANALYSIS -> "Retry analysis"
-            Action.RETRY_MAIA -> "Retry Maia"
-        }
-        Command(title, if (action == Action.RESTART) "restart_alt" else null, true) {
-            controller.perform(action)
-        }
-    }
-    if (state.promoting) {
-        AlertDialog(onDismissRequest = { controller.promote(-1) }, title = { Text("Promote pawn") },
-            text = {
-                Column {
-                    listOf("Queen", "Rook", "Bishop", "Knight").forEachIndexed { index, piece ->
-                        TextButton(onClick = { controller.promote(index) }, Modifier.fillMaxWidth()) { Text(piece) }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { controller.promote(-1) }) { Text("Cancel") } })
-    }
+    Command("Cancel") { controller.home("") }
 }

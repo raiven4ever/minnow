@@ -15,7 +15,7 @@ public class StockfishTest {
         final List<String> commands = new ArrayList<>();
         final PipedInputStream output = new PipedInputStream();
         final PipedOutputStream replies = new PipedOutputStream(output);
-        Runnable onGo;
+        final Queue<Runnable> onGo = new ArrayDeque<>();
         boolean waiting;
 
         Script() throws IOException {}
@@ -35,10 +35,9 @@ public class StockfishTest {
             } else if (line.equals("uci")) reply("uciok");
             else if (line.equals("isready")) reply("readyok");
             else if (line.startsWith("go ")) {
-                if (onGo != null) {
+                if (!onGo.isEmpty()) {
                     waiting = true;
-                    onGo.run();
-                    onGo = null;
+                    onGo.remove().run();
                 } else {
                     reply("info depth 16 score cp 40 nodes 123 pv d2d4 d7d5\nbestmove d2d4");
                 }
@@ -69,7 +68,7 @@ public class StockfishTest {
         Chess board = new Chess();
         String root = Stockfish.position(board);
         Stockfish.Control control = new Stockfish.Control(16, 2000);
-        script.onGo = control::cancel;
+        script.onGo.add(control::cancel);
         try (Stockfish engine = new Stockfish(script)) {
             assertThrows(CancellationException.class, () -> engine.search(root, board.resolve("e4"), control));
             assertEquals(0, script.output.available());
@@ -84,7 +83,7 @@ public class StockfishTest {
 
     @Test(timeout=5000) public void timeoutRejectsPartialScoreAndAllowsRestart() throws Exception {
         Script script = new Script();
-        script.onGo = () -> {};
+        script.onGo.add(() -> {});
         String root = Stockfish.position(new Chess());
         try (Stockfish engine = new Stockfish(script)) {
             Stockfish.Control required = new Stockfish.Control(16, 5, 20);
@@ -101,7 +100,7 @@ public class StockfishTest {
 
     @Test(timeout=5000) public void speculativeBudgetEndsNormallyAndReusesEngine() throws Exception {
         Script script = new Script();
-        script.onGo = () -> {};
+        script.onGo.add(() -> {});
         String root = Stockfish.position(new Chess());
         try (Stockfish engine = new Stockfish(script)) {
             assertThrows(CancellationException.class,

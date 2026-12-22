@@ -23,10 +23,12 @@ record Evaluation(Chess.Move best, Score optimal, Score played, Grade grade, dou
         }
     }
 
+    private static final int BLUNDER_LOSS = 15, MISTAKE_LOSS = 10, INACCURACY_LOSS = 5;
+
     static Grade ordinary(double loss) {
-        if (loss >= 15) return Grade.Blunder;
-        if (loss >= 10) return Grade.Mistake;
-        if (loss >= 5) return Grade.Inaccuracy;
+        if (loss >= BLUNDER_LOSS) return Grade.Blunder;
+        if (loss >= MISTAKE_LOSS) return Grade.Mistake;
+        if (loss >= INACCURACY_LOSS) return Grade.Inaccuracy;
         return loss <= 2 ? Grade.Excellent : Grade.Good;
     }
 
@@ -35,14 +37,18 @@ record Evaluation(Chess.Move best, Score optimal, Score played, Grade grade, dou
         double loss = Math.max(0, a.percent() - b.percent());
         double accuracy = loss == 0 ? 100 : Math.max(0, Math.min(100,
                 103.1668100711649 * Math.exp(-0.04354415386753951 * loss) - 3.166924740191411 + 1));
-        Grade grade;
-        if (best.equals(move)) grade = Grade.Best;
-        else if (!a.mate && !b.mate) grade = ordinary(loss);
-        else if (!a.mate && b.value <= 0) grade = mateError(-a.value);
-        else if (a.mate && a.value > 0 && (!b.mate || b.value <= 0))
-            grade = mateError(b.mate ? 0 : b.value);
-        else grade = Grade.Excellent;
+        Grade grade = best.equals(move) ? Grade.Best : classify(a, b, loss);
         return new Evaluation(best, a, b, grade, accuracy);
+    }
+
+    private static Grade classify(Score a, Score b, double loss) {
+        if (!a.mate) {
+            if (!b.mate) return ordinary(loss);
+            return b.value <= 0 ? mateError(-a.value) : Grade.Excellent;
+        }
+        if (a.value > 0 && (!b.mate || b.value <= 0))
+            return mateError(b.mate ? 0 : b.value);
+        return Grade.Excellent;
     }
 
     private static Grade mateError(int advantage) {

@@ -1,0 +1,119 @@
+import groovy.xml.XmlSlurper
+
+// Keep analyzer dependencies off the Android and lint-detector classpaths.
+configurations {
+    spotbugsCli { canBeConsumed = false }
+    detektCli { canBeConsumed = false }
+}
+
+dependencies {
+    spotbugsCli 'com.github.spotbugs:spotbugs:4.10.5'
+    detektCli('io.gitlab.arturbosch.detekt:detekt-cli:1.23.8:all') { transitive = false }
+}
+
+def reportsDir = layout.buildDirectory.dir('reports/quality').get().asFile
+// Require an explicit opt-out. A typo must not silently disable verification.
+def strict = providers.gradleProperty('qualityStrict').map { !it.equalsIgnoreCase('false') }.orElse(true)
+
+pmd {
+    toolVersion = '7.30.0'
+    ruleSets = []
+    ruleSetFiles = files('gradle/pmd.xml')
+}
+
+tasks.register('pmdJava', Pmd) {
+    group = 'verification'
+    description = 'Check handwritten Java in both modules, including tests.'
+    source fileTree('app/src'), fileTree('audit/src')
+    include '**/*.java'
+    classpath = files(
+        javaLauncher.map { it.metadata.installationPath.file('lib/jrt-fs.jar') },
+        project(':app').tasks.named('compileDebugUnitTestJavaWithJavac', JavaCompile).map { it.classpath },
+        project(':audit').tasks.named('compileTestJava', JavaCompile).map { it.classpath }
+    )
+    ignoreFailures = true
+    reports {
+        html.outputLocation = new File(reportsDir, 'pmd.html')
+        xml.outputLocation = new File(reportsDir, 'pmd.xml')
+    }
+}
+
+tasks.register('detekt', JavaExec) {
+    group = 'verification'
+    description = 'Inspect Kotlin source and tests with Detekt.'
+    classpath = configurations.detektCli
+    mainClass = 'io.gitlab.arturbosch.detekt.cli.Main'
+    inputs.files(fileTree('app/src') { include '**/*.kt' })
+    inputs.file('gradle/detekt.yml')
+    def html = new File(reportsDir, 'detekt.html')
+    def xml = new File(reportsDir, 'detekt.xml')
+    outputs.files(html, xml)
+    args '--input', 'app/src', '--build-upon-default-config', '--config', 'gradle/detekt.yml',
+         '--report', "html:${html}", '--report', "xml:${xml}"
+    args '--max-issues', Integer.MAX_VALUE.toString()
+}
+
+def spotbugsXml = new File(reportsDir, 'spotbugs.xml')
+tasks.register('spotbugsXml', JavaExec) {
+    group = 'verification'
+    description = 'Inspect compiled production Java in the debug app and lint module.'
+    classpath = configurations.spotbugsCli
+    mainClass = 'edu.umd.cs.findbugs.LaunchAppropriateUI'
+    def compilers = [project(':app').tasks.named('compileDebugJavaWithJavac', JavaCompile),
+                     project(':audit').tasks.named('compileJava', JavaCompile)]
+    def classes = files(compilers.collect { it.flatMap { compiler -> compiler.destinationDirectory } })
+    def libraries = files(compilers.collect { it.map { compiler -> compiler.classpath } })
+    inputs.files(classes, libraries)
+    outputs.file(spotbugsXml)
+    args '-textui', '-effort:max', '-medium', "-xml:withMessages=${spotbugsXml}"
+    doFirst {
+        // A full Android classpath can exceed the Windows command-line limit.
+        def aux = new File(temporaryDir, 'classpath.txt')
+        // Android's boot classpath contains java.lang.Object, so SpotBugs needs
+        // the JDK runtime image explicitly to resolve non-Android JVM types.
+        def runtime = javaLauncher.get().metadata.installationPath.file('lib/jrt-fs.jar').asFile
+        aux.setText(([runtime] + libraries.files).join(System.lineSeparator()), 'UTF-8')
+        args '-auxclasspathFromFile', aux
+        args classes.files
+    }
+    doLast {
+        def errors = new XmlSlurper().parse(spotbugsXml).Errors
+        if (errors.@errors.text() != '0' || errors.@missingClasses.text() != '0') {
+            throw new GradleException("SpotBugs analysis incomplete. See $spotbugsXml")
+        }
+    }
+}
+
+// Requesting both formats directly leaves the second report with zero class metrics.
+tasks.register('spotbugs', JavaExec) {
+    group = 'verification'
+    description = 'Analyze Java bytecode and render the SpotBugs report.'
+    dependsOn 'spotbugsXml'
+    classpath = configurations.spotbugsCli
+    mainClass = 'edu.umd.cs.findbugs.PrintingBugReporter'
+    def html = new File(reportsDir, 'spotbugs.html')
+    inputs.file(spotbugsXml)
+    outputs.file(html)
+    args '-html', spotbugsXml, html
+}
+
+tasks.register('staticAnalysis') {
+    group = 'verification'
+    description = 'Run PMD, SpotBugs and Detekt.'
+    dependsOn 'pmdJava', 'spotbugs', 'detekt'
+    doLast {
+        def report = { name -> new XmlSlurper().parse(new File(reportsDir, "${name}.xml")) }
+        def pmdReport = report('pmd')
+        if (pmdReport.error.size() || pmdReport.configerror.size()) {
+            throw new GradleException("PMD analysis incomplete. See $reportsDir/pmd.xml")
+        }
+        def counts = [PMD: pmdReport.file.violation.size(),
+                      SpotBugs: report('spotbugs').BugInstance.size(),
+                      Detekt: report('detekt').file.error.size()]
+        logger.lifecycle("Static analysis findings $counts (strict=${strict.get()}). Reports in $reportsDir")
+        if (strict.get() && counts.values().sum() > 0) {
+            throw new GradleException('Strict code quality check failed. Review the analyzer reports.')
+        }
+    }
+}
+tasks.named('check') { dependsOn 'staticAnalysis' }

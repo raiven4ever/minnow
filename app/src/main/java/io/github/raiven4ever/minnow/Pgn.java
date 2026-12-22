@@ -1,12 +1,16 @@
 package io.github.raiven4ever.minnow;
 
+import java.io.IOException;
 import java.util.*;
 import java.util.regex.*;
 
 final class Pgn {
     private static final Pattern TAG = Pattern.compile("\\[([\\w]+)\\s+\"((?:[^\"\\\\]++|\\\\.)*+)\"\\s*]");
     private static final Pattern TOKEN = Pattern.compile("\\s+|\\{[^}]*\\}|;[^\\n\\r]*|\\(|\\)|\\d+\\.+|\\$\\d+|[^\\s{}();$]+");
-    final Map<String,String> tags = new LinkedHashMap<>();
+    private static final char OPEN = '(', CLOSE = ')';
+    private static final int MAX_TOKEN = 20, MAX_PLIES = 2048, MAX_NAME = 128;
+    private static final int MIN_POSITIONS = 2;
+    final SortedMap<String,String> tags = new TreeMap<>();
     final List<Chess> positions = new ArrayList<>();
     final String raw, white, black, result;
 
@@ -15,46 +19,77 @@ final class Pgn {
         String data = text.replace("\ufeff", "").trim();
         int start = data.indexOf('[');
         if (start < 0) throw new IllegalArgumentException("Share a PGN with player names, or open a .pgn file.");
-        Matcher tagsMatcher = TAG.matcher(data);
-        while (start < data.length() && data.charAt(start) == '[') {
-            if (!tagsMatcher.region(start, data.length()).lookingAt()) throw invalid();
-            String key = tagsMatcher.group(1);
-            String value = tagsMatcher.group(2).replace("\\\"", "\"").replace("\\\\", "\\");
-            if (tags.put(key, value) != null) throw invalid();
-            start = tagsMatcher.end();
-            while (start < data.length() && Character.isWhitespace(data.charAt(start))) start++;
-        }
+        start = readTags(data, start);
         white = name("White");
         black = name("Black");
         if ("1".equals(tags.get("SetUp")) && !tags.containsKey("FEN")) throw invalid();
         Chess c = tags.containsKey("FEN") ? Chess.parse(tags.get("FEN")) : new Chess();
         positions.add(c);
+        result = readMoves(data, start);
+    }
+
+    private int readTags(String data, int start) {
+        Matcher tagsMatcher = TAG.matcher(data);
+        while (start < data.length() && data.charAt(start) == '[') {
+            if (!tagsMatcher.region(start, data.length()).lookingAt()) throw invalid();
+            String key = tagsMatcher.group(1);
+            String value = tagsMatcher.group(2).replace("\\\"", "\"").replace("\\\\", "\\");
+            if (tags.containsKey(key)) throw invalid();
+            tags.put(key, value);
+            start = tagsMatcher.end();
+            while (start < data.length() && Character.isWhitespace(data.charAt(start))) start++;
+        }
+        return start;
+    }
+
+    private String readMoves(String data, int start) {
+        String end = null;
+        for (String token : mainLine(data, start)) {
+            if (end != null) throw new IllegalArgumentException("Import one game at a time.");
+            if (token.matches("1-0|0-1|1/2-1/2|\\*")) end = token;
+            else if (!token.matches("\\d+\\.+|\\.{3}|[?!]+|e\\.p\\.")) addMove(token);
+        }
+        if (positions.size() < MIN_POSITIONS) throw invalid();
+        return end == null ? tags.getOrDefault("Result", "*") : end;
+    }
+
+    private static List<String> mainLine(String data, int start) {
+        List<String> line = new ArrayList<>();
         Matcher tokens = TOKEN.matcher(data);
         int depth = 0;
-        String end = null;
         while (start < data.length()) {
             if (!tokens.region(start, data.length()).lookingAt()) throw invalid();
             String token = tokens.group();
             start = tokens.end();
             char first = token.charAt(0);
-            if (Character.isWhitespace(first) || first == '{' || first == ';' || first == '$') continue;
-            if (first == '(') { depth++; continue; }
-            if (first == ')') { if (--depth < 0) throw invalid(); continue; }
-            if (depth != 0) continue;
-            if (end != null) throw new IllegalArgumentException("Import one game at a time.");
-            if (token.matches("1-0|0-1|1/2-1/2|\\*")) { end = token; continue; }
-            if (token.matches("\\d+\\.+|\\.{3}|[?!]+|e\\.p\\.")) continue;
-            if (token.length() > 20 || positions.size() > 2048) throw invalid();
-            c = c.play(c.resolve(token));
-            positions.add(c);
+            if (isComment(first)) continue;
+            depth = variationDepth(depth, first);
+            if (depth == 0 && first != CLOSE) line.add(token);
         }
-        if (depth != 0 || positions.size() < 2) throw invalid();
-        result = end == null ? tags.getOrDefault("Result", "*") : end;
+        if (depth != 0) throw invalid();
+        return line;
+    }
+
+    private static boolean isComment(char first) {
+        return Character.isWhitespace(first) || first == '{' || first == ';' || first == '$';
+    }
+
+    private static int variationDepth(int depth, char first) {
+        if (first == OPEN) return depth + 1;
+        if (first != CLOSE) return depth;
+        if (depth == 0) throw invalid();
+        return depth - 1;
+    }
+
+    private void addMove(String token) {
+        if (token.length() > MAX_TOKEN || positions.size() > MAX_PLIES) throw invalid();
+        Chess c = positions.get(positions.size() - 1);
+        positions.add(c.play(c.resolve(token)));
     }
 
     private String name(String side) {
         String name = tags.getOrDefault(side, "").trim();
-        if (name.isEmpty() || name.length() > 128) throw invalid();
+        if (name.isEmpty() || name.length() > MAX_NAME) throw invalid();
         return name;
     }
 
@@ -77,11 +112,11 @@ final class Pgn {
         return id.toString();
     }
 
-    interface Analyzer { Evaluation evaluate(Chess root, Chess.Move move) throws Exception; }
-    interface Progress { void update(int count, int total) throws Exception; }
+    interface Analyzer { Evaluation evaluate(Chess root, Chess.Move move) throws IOException; }
+    interface Progress { void update(int count, int total) throws IOException; }
 
-    Map<Integer,Evaluation> extract(boolean userWhite, Analyzer analyzer, Progress progress) throws Exception {
-        Map<Integer,Evaluation> exercises = new LinkedHashMap<>();
+    Map<Integer,Evaluation> extract(boolean userWhite, Analyzer analyzer, Progress progress) throws IOException {
+        SortedMap<Integer,Evaluation> exercises = new TreeMap<>();
         int first = positions.get(0).white == userWhite ? 0 : 1;
         int total = (positions.size() - first) / 2;
         for (int i = first; i < positions.size() - 1; i += 2) {

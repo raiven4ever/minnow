@@ -7,13 +7,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
     private lateinit var controller: TrainingController
     private var screen by mutableStateOf<TrainingController.State?>(null)
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) controller.read(Intent().setData(uri))
+        if (uri != null) controller.imports.read(Intent().setData(uri))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,7 +25,7 @@ class MainActivity : ComponentActivity() {
         controller.open(savedInstanceState, intent)
         setContent {
             val current = screen ?: return@setContent
-            BackHandler(current !is TrainingController.Home) { controller.home() }
+            BackHandler(current !is TrainingController.Home) { controller.home("") }
             MinnowScreen(current, controller) { picker.launch(arrayOf("*/*")) }
         }
     }
@@ -31,7 +33,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        controller.share(intent)
+        if (PgnInput.hasShare(intent)) controller.imports.read(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -41,11 +43,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        controller.resume()
+        controller.setForeground(true)
     }
 
     override fun onStop() {
-        controller.pause()
+        controller.setForeground(false)
         super.onStop()
     }
 

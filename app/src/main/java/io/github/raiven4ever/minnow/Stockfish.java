@@ -2,6 +2,10 @@ package io.github.raiven4ever.minnow;
 
 import java.io.*;
 import java.util.ArrayDeque;
+import java.util.Optional;
+import java.nio.charset.StandardCharsets;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.concurrent.*;
 import java.util.regex.*;
 
@@ -24,8 +28,8 @@ final class Stockfish implements AutoCloseable {
 
     Stockfish(Process process) throws IOException {
         this.process = process;
-        input = new PrintWriter(process.getOutputStream(), true);
-        output = new BufferedReader(new InputStreamReader(process.getInputStream()));
+        input = new PrintWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8), true);
+        output = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
         ScheduledFuture<?> timer = timeout();
         try {
             input.println("uci");
@@ -77,7 +81,8 @@ final class Stockfish implements AutoCloseable {
         final int depth;
         private final long speculativeMs;
         private final long requiredMs;
-        private Stockfish engine;
+        private final Guard guard = new Guard();
+        private Optional<Stockfish> engine = Optional.empty();
         private ScheduledFuture<?> timer;
         private boolean required, cancelled, expired;
 
@@ -91,58 +96,67 @@ final class Stockfish implements AutoCloseable {
             this.requiredMs = requiredMs;
         }
 
-        synchronized void require() {
-            if (required || cancelled || expired) return;
-            required = true;
-            if (engine != null) arm();
+        void require() {
+            guard.run(() -> {
+                if (required || cancelled || expired) return;
+                required = true;
+                if (engine.isPresent()) arm();
+            });
         }
 
-        synchronized void cancel() {
-            if (cancelled || expired) return;
-            cancelled = true;
-            if (engine != null) WATCHDOG.execute(this::stop);
+        void cancel() {
+            guard.run(() -> {
+                if (cancelled || expired) return;
+                cancelled = true;
+                if (engine.isPresent()) WATCHDOG.execute(() -> guard.run(this::stop));
+            });
         }
 
-        private synchronized void stop() {
-            if (engine == null) return;
+        private void stop() {
+            if (!engine.isPresent()) return;
             timer.cancel(false);
-            engine.input.println("stop");
+            engine.get().input.println("stop");
             // A wedged engine must not block a submitted move during the drain.
-            timer = WATCHDOG.schedule(() -> {
-                synchronized (this) {
-                    if (engine != null) engine.process.destroy();
-                }
-            }, 1, TimeUnit.SECONDS);
+            timer = WATCHDOG.schedule(() -> guard.run(() -> engine.ifPresent(e -> e.process.destroy())),
+                    1, TimeUnit.SECONDS);
         }
 
         private void arm() {
             if (timer != null) timer.cancel(false);
             boolean promoted = required;
-            timer = WATCHDOG.schedule(() -> {
-                synchronized (this) {
-                    if (engine == null || cancelled || required != promoted) return;
-                    if (required) expired = true;
-                    else cancelled = true;
-                    stop();
-                }
-            }, required ? requiredMs : speculativeMs, TimeUnit.MILLISECONDS);
+            timer = WATCHDOG.schedule(() -> guard.run(() -> expire(promoted)),
+                    required ? requiredMs : speculativeMs, TimeUnit.MILLISECONDS);
         }
 
-        synchronized void begin(Stockfish owner, String command) {
-            if (cancelled) throw new CancellationException();
-            engine = owner;
-            engine.input.println(command);
-            arm();
+        private void expire(boolean promoted) {
+            if (!engine.isPresent() || cancelled || required != promoted) return;
+            if (required) expired = true;
+            else cancelled = true;
+            stop();
         }
 
-        synchronized void finish() {
-            engine = null;
-            if (timer != null) timer.cancel(false);
+        void begin(Stockfish owner, String command) {
+            guard.run(() -> {
+                if (cancelled) throw new CancellationException();
+                engine = Optional.of(owner);
+                owner.input.println(command);
+                arm();
+            });
         }
 
-        synchronized void check() throws IOException {
-            if (cancelled) throw new CancellationException();
-            if (expired) throw new IOException("Stockfish timed out at depth " + depth);
+        void finish() {
+            guard.run(() -> {
+                engine = Optional.empty();
+                if (timer != null) timer.cancel(false);
+            });
+        }
+
+        void check() throws IOException {
+            boolean timedOut = guard.get(() -> {
+                if (cancelled) throw new CancellationException();
+                return expired;
+            });
+            if (timedOut) throw new IOException("Stockfish timed out at depth " + depth);
         }
     }
 
@@ -158,7 +172,7 @@ final class Stockfish implements AutoCloseable {
             if (only != null) command += " searchmoves " + only.uci();
             if (control != null) control.begin(this, command);
             else input.println(command);
-            return result(output, only, control);
+            return SearchOutput.result(output, only, control);
         } finally {
             if (control != null) control.finish();
             timer.cancel(false);
@@ -168,32 +182,43 @@ final class Stockfish implements AutoCloseable {
     // A node cutoff can leave bestmove pointing at an unfinished iteration.
     // Keep the last exact score paired with its own principal variation.
     static Search result(BufferedReader lines, Chess.Move only, Mode mode) throws IOException {
-        return result(lines, only, mode == Mode.IMPORT ? null : new Control(SURVIVAL_DEPTH, 0));
+        return SearchOutput.result(lines, only, mode == Mode.IMPORT ? null : new Control(SURVIVAL_DEPTH, 0));
     }
 
-    private static Search result(BufferedReader lines, Chess.Move only, Control control) throws IOException {
-        Search last = null;
-        String line;
-        while ((line = lines.readLine()) != null) {
-            if (line.startsWith("bestmove ")) {
-                if (control != null) {
-                    control.finish();
-                    control.check();
-                }
-                String[] fields = line.split("\\s+");
-                if (last == null || fields.length < 2 || !fields[1].matches("[a-h][1-8][a-h][1-8][qrbn]?")
-                        || (control != null && !last.move.equals(fields[1]))
-                        || (only != null && (!last.move.equals(only.uci()) || !fields[1].equals(only.uci()))))
-                    throw new IOException("Missing Stockfish evaluation");
-                return last;
+    private static final class SearchOutput {
+        private static Search result(BufferedReader lines, Chess.Move only, Control control) throws IOException {
+            Search last = null;
+            for (String line = lines.readLine(); line != null; line = lines.readLine()) {
+                if (line.startsWith("bestmove ")) return validate(line, last, only, control);
+                Matcher m = INFO.matcher(line);
+                if (m.find() && !line.contains("bound")
+                        && (control == null || line.startsWith("info depth " + control.depth + " ")))
+                    last = score(m);
             }
-            Matcher m = INFO.matcher(line);
-            if (m.find() && !line.contains("bound")
-                    && (control == null || line.startsWith("info depth " + control.depth + " ")))
-                last = new Search(m.group(3), new Evaluation.Score(m.group(1).equals("mate"),
-                        Integer.parseInt(m.group(2))));
+            throw new IOException("Stockfish stopped or timed out");
         }
-        throw new IOException("Stockfish stopped or timed out");
+
+        private static Search score(Matcher info) {
+            return new Search(info.group(3), new Evaluation.Score(info.group(1).equals("mate"),
+                    Integer.parseInt(info.group(2))));
+        }
+
+        private static Search validate(String line, Search last, Chess.Move only, Control control) throws IOException {
+            if (control != null) {
+                control.finish();
+                control.check();
+            }
+            String[] fields = line.split("\\s+");
+            if (last == null || fields.length < 2 || !fields[1].matches("[a-h][1-8][a-h][1-8][qrbn]?")
+                    || !matchesSearch(last.move, fields[1], only, control))
+                throw new IOException("Missing Stockfish evaluation");
+            return last;
+        }
+
+        private static boolean matchesSearch(String pv, String bestMove, Chess.Move only, Control control) {
+            if (only != null) return pv.equals(only.uci()) && bestMove.equals(only.uci());
+            return control == null || pv.equals(bestMove);
+        }
     }
 
     Evaluation evaluate(Chess c, Chess.Move move, Mode mode) throws IOException {
@@ -214,6 +239,10 @@ final class Stockfish implements AutoCloseable {
     @Override public void close() {
         process.destroy();
         input.close();
-        try { output.close(); } catch (IOException ignored) {}
+        try {
+            output.close();
+        } catch (IOException failure) {
+            Logger.getLogger(Stockfish.class.getName()).log(Level.WARNING, "Closing UCI output", failure);
+        }
     }
 }

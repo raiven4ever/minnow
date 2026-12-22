@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import org.junit.Test;
 
 public class AnalysisTest {
+    private static final String ROOT = "best", PREDICTION = "predict", EARLY = "d2d4", LATE = "a2a3";
     private final Chess board = new Chess();
     private final Chess.Move best = board.resolve("e4");
     private final Chess.Move early = board.resolve("d4");
@@ -26,7 +27,7 @@ public class AnalysisTest {
                 throws IOException {
             assertEquals(Stockfish.position(board), root);
             assertEquals(16, control.depth);
-            calls.add(move == null ? "best" : move.uci());
+            calls.add(move == null ? ROOT : move.uci());
             if (failures > 0) {
                 failures--;
                 throw new IOException("engine terminated");
@@ -39,23 +40,26 @@ public class AnalysisTest {
 
         @Override public List<Chess.Move> predict(Chess c) throws IOException {
             assertSame(board, c);
-            calls.add("predict");
+            calls.add(PREDICTION);
             if (failPrediction) throw new IOException("no model");
             return Arrays.asList(early, best, late);
         }
     }
 
     @Test public void bestAndRankedScoresAreReused() throws Exception {
-        for (Chess.Move move : Arrays.asList(best, early)) {
-            calls.clear();
-            Analysis a = new Analysis(board, fake, 16);
-            a.start(Runnable::run, Runnable::run);
-            assertTrue(a.submit(move));
-            Evaluation.Score optimal = new Evaluation.Score(false, 50);
-            assertEquals(Evaluation.judge(best, optimal, move,
-                    move.equals(best) ? optimal : new Evaluation.Score(false, -150)), a.grade());
-            assertEquals(Arrays.asList("best", "predict", "d2d4", "a2a3"), calls);
-        }
+        verifyReuse(best);
+        verifyReuse(early);
+    }
+
+    private void verifyReuse(Chess.Move move) throws Exception {
+        calls.clear();
+        Analysis a = new Analysis(board, fake, 16);
+        a.start(Runnable::run, Runnable::run);
+        assertTrue(a.submit(move));
+        Evaluation.Score optimal = new Evaluation.Score(false, 50);
+        assertEquals(Evaluation.judge(best, optimal, move,
+                move.equals(best) ? optimal : new Evaluation.Score(false, -150)), a.grade());
+        assertEquals(Arrays.asList(ROOT, PREDICTION, EARLY, LATE), calls);
     }
 
     @Test public void unexpectedMoveInterruptsAndTakesPriority() throws Exception {
@@ -65,7 +69,7 @@ public class AnalysisTest {
         };
         turn.start(Runnable::run, Runnable::run);
         assertEquals(-150, turn.grade().played().value());
-        assertEquals(Arrays.asList("best", "predict", "d2d4", "b2b3"), calls);
+        assertEquals(Arrays.asList(ROOT, PREDICTION, EARLY, "b2b3"), calls);
     }
 
     @Test public void matchingSearchContinues() throws Exception {
@@ -74,7 +78,7 @@ public class AnalysisTest {
         };
         turn.start(Runnable::run, Runnable::run);
         assertEquals(-150, turn.grade().played().value());
-        assertEquals(Arrays.asList("best", "predict", "d2d4"), calls);
+        assertEquals(Arrays.asList(ROOT, PREDICTION, EARLY), calls);
     }
 
     @Test public void rootFinishesBeforeRequiredSearch() throws Exception {
@@ -83,7 +87,7 @@ public class AnalysisTest {
         };
         turn.start(Runnable::run, Runnable::run);
         assertEquals(best, turn.grade().best());
-        assertEquals(Arrays.asList("best", "a2a3"), calls);
+        assertEquals(Arrays.asList(ROOT, LATE), calls);
     }
 
     @Test public void stalePredictionCannotQueueSearchesOrGrade() {
@@ -93,7 +97,7 @@ public class AnalysisTest {
         turn.cancel();
         queued.remove().run();
         assertThrows(CancellationException.class, turn::grade);
-        assertEquals(Collections.singletonList("best"), calls);
+        assertEquals(Collections.singletonList(ROOT), calls);
     }
 
     @Test public void slowPredictionDoesNotBlockSubmission() throws Exception {
@@ -102,7 +106,7 @@ public class AnalysisTest {
         turn.submit(late);
         assertEquals(best, turn.grade().best());
         prediction.remove().run();
-        assertEquals(Arrays.asList("best", "a2a3"), calls);
+        assertEquals(Arrays.asList(ROOT, LATE), calls);
     }
 
     @Test public void predictorFailureLeavesStockfishAvailable() throws Exception {
@@ -110,7 +114,7 @@ public class AnalysisTest {
         turn.start(Runnable::run, Runnable::run);
         turn.submit(late);
         assertEquals(best, turn.grade().best());
-        assertEquals(Arrays.asList("best", "predict", "a2a3"), calls);
+        assertEquals(Arrays.asList(ROOT, PREDICTION, LATE), calls);
     }
 
     @Test public void engineFailureDoesNotGradeAndCanRetry() throws Exception {
@@ -119,7 +123,7 @@ public class AnalysisTest {
         turn.submit(early);
         assertThrows(IOException.class, turn::grade);
         assertEquals(best, turn.grade().best());
-        assertEquals(Arrays.asList("best", "best", "best", "d2d4"), calls);
+        assertEquals(Arrays.asList(ROOT, ROOT, ROOT, EARLY), calls);
     }
 
     @Test public void predictionsOnlyRankLegalMovesForSideToMove() {

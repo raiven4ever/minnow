@@ -9,6 +9,8 @@ import android.util.Log;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 
 // Opt-in Android benchmark. Exercises the real engines without touching training data.
 public final class AnalysisBenchmark extends Instrumentation {
@@ -34,35 +36,35 @@ public final class AnalysisBenchmark extends Instrumentation {
         start();
     }
 
+    private static final int[] DEPTHS = {14, 16, 18};
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService prediction = Executors.newSingleThreadExecutor();
+
+    private static Chess position(String line) {
+        if (line.contains("/")) return Chess.parse(line);
+        Chess c = new Chess();
+        for (String san : line.split(" ")) c = c.play(c.resolve(san));
+        return c;
+    }
+
     @Override public void onStart() {
-        ExecutorService worker = Executors.newSingleThreadExecutor();
-        ExecutorService prediction = Executors.newSingleThreadExecutor();
         Bundle result = new Bundle();
         int failures = 0;
         try (Engines engines = new Engines(getTargetContext())) {
             for (int i = 0; i < POSITIONS.length; i++) {
-                String line = POSITIONS[i];
-                Chess c = new Chess();
-                if (line.contains("/")) c = Chess.parse(line);
-                else for (String san : line.split(" ")) c = c.play(c.resolve(san));
+                Chess c = position(POSITIONS[i]);
                 Chess.Move move = c.resolve(MOVES[i]);
-                for (int depth : new int[]{14, 16, 18}) {
+                for (int depth : DEPTHS) {
                     Log.i("Minnow", "Trial position=" + i + " depth=" + depth);
-                    Analysis turn = new Analysis(c, engines, depth);
                     try {
-                        turn.start(worker, prediction);
-                        SystemClock.sleep(2000);
-                        long start = SystemClock.elapsedRealtime();
-                        boolean ready = turn.submit(move);
-                        Evaluation evaluation = worker.submit(turn::grade).get(45, TimeUnit.SECONDS);
-                        long wait = SystemClock.elapsedRealtime() - start;
-                        Log.i("Minnow", "Result depth=" + depth + " ready=" + ready
-                                + " ms=" + wait + " grade=" + evaluation.grade());
-                    } catch (Exception failure) {
-                        ++failures;
+                        runTrial(c, move, engines, depth);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        finish(Activity.RESULT_CANCELED, result);
+                        return;
+                    } catch (ExecutionException | TimeoutException | IllegalStateException failure) {
+                        failures++;
                         Log.e("Minnow", "Trial failed", failure);
-                    } finally {
-                        turn.cancel();
                     }
                 }
             }
@@ -72,5 +74,22 @@ public final class AnalysisBenchmark extends Instrumentation {
         }
         result.putInt("failures", failures);
         finish(failures == 0 ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
+    }
+
+    private void runTrial(Chess c, Chess.Move move, Engines engines, int depth)
+            throws InterruptedException, ExecutionException, TimeoutException {
+        Analysis turn = new Analysis(c, engines, depth);
+        try {
+            turn.start(worker, prediction);
+            SystemClock.sleep(2000);
+            long start = SystemClock.elapsedRealtime();
+            boolean ready = turn.submit(move);
+            Evaluation evaluation = worker.submit(turn::grade).get(45, TimeUnit.SECONDS);
+            long wait = SystemClock.elapsedRealtime() - start;
+            Log.i("Minnow", "Result depth=" + depth + " ready=" + ready
+                    + " ms=" + wait + " grade=" + evaluation.grade());
+        } finally {
+            turn.cancel();
+        }
     }
 }
