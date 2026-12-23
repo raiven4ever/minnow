@@ -61,7 +61,7 @@ final class DeckStore {
                 + "WHERE l.deleted=0 ORDER BY s.item", null)) {
             while (c.moveToNext()) sources.putIfAbsent(c.getLong(0), Recall.Source.read(c));
         }
-        return new Recall.Deck(cards, events, System.currentTimeMillis(), sources);
+        return new Recall.Deck(cards, events, sources);
     }
 
     private static Recall.Card read(Cursor c) {

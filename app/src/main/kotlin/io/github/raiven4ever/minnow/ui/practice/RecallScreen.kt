@@ -12,12 +12,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.raiven4ever.minnow.android.Practice
 import io.github.raiven4ever.minnow.android.Practice.Page
 import io.github.raiven4ever.minnow.android.Recall
@@ -39,6 +44,7 @@ import io.github.raiven4ever.minnow.ui.survival.PromotionDialog
 import io.github.raiven4ever.minnow.ui.theme.green
 import io.github.raiven4ever.minnow.ui.theme.ink
 import io.github.raiven4ever.minnow.ui.theme.muted
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun ColumnScope.RecallScreen(host: Practice, state: Practice.Screen) {
@@ -54,14 +60,47 @@ internal fun ColumnScope.RecallScreen(host: Practice, state: Practice.Screen) {
     }
 }
 
+// Wake at a due boundary and recheck wall time after the device wakes or the app returns.
+@Composable
+internal fun recallTime(nextDue: (Long) -> Long): Long {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val time by produceState(System.currentTimeMillis(), lifecycle, nextDue) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val now = System.currentTimeMillis()
+                value = now
+                val next = nextDue(now)
+                if (next == 0L) break
+                delay(next - now)
+            }
+        }
+    }
+    return time
+}
+
+@Composable
+private fun LearningWait(due: Long) {
+    val remaining by produceState(due - System.currentTimeMillis(), due) {
+        while (value > 0) {
+            delay(value.coerceAtMost(1_000L))
+            value = due - System.currentTimeMillis()
+        }
+    }
+    Title("Learning")
+    Copy("Next puzzle in " + android.text.format.DateUtils.formatElapsedTime(
+        (remaining.coerceAtLeast(0) + 999) / 1_000
+    ))
+}
+
 @Composable
 private fun ColumnScope.DeckHome(host: Practice, deck: Recall.Deck) {
+    val now = recallTime(deck::nextDue)
     LibraryBar("Recall", host.routes::back) {
         TextButton(onClick = { host.show(Page.STATS) }) { Text("Statistics") }
     }
     Section("Your review queue")
     Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-        listOf("New" to deck.fresh(), "Learning" to deck.learning(), "Due" to deck.due()).forEach { (label, value) ->
+        listOf("New" to deck.fresh(), "Learning" to deck.learning(), "Due" to deck.due(now)).forEach { (label, value) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(value.toString(), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = green)
                 Text(label, color = muted, fontSize = 14.sp)
@@ -70,11 +109,13 @@ private fun ColumnScope.DeckHome(host: Practice, deck: Recall.Deck) {
     }
     HorizontalDivider(Modifier.padding(horizontal = 20.dp))
     Space()
-    val first = deck.cards.firstOrNull { deck.ready(it) }
+    val first = deck.firstReady(now).orElse(null)
     if (first != null) {
         PreviewPieces(remember(first) { Chess.parse(first.fen).board }, Modifier.size(160.dp), first.bottom)
         Title("Find one move")
         Copy("Practise both colors from your side.", size = 15)
+    } else if (deck.learning() > 0) {
+        LearningWait(deck.nextDue(now))
     } else {
         Title("Nothing due")
         Copy("Choose a game or position to add puzzles.", size = 15)

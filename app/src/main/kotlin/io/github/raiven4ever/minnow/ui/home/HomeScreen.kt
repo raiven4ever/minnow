@@ -26,6 +26,7 @@ import io.github.raiven4ever.minnow.ui.components.Space
 import io.github.raiven4ever.minnow.ui.library.ActionPair
 import io.github.raiven4ever.minnow.ui.library.Section
 import io.github.raiven4ever.minnow.ui.practice.HomeActions
+import io.github.raiven4ever.minnow.ui.practice.recallTime
 import io.github.raiven4ever.minnow.ui.practice.GameSettingsButton
 
 @Composable
@@ -50,7 +51,8 @@ internal fun ColumnScope.HomeScreen(state: Home, controller: TrainingController,
         MenuLine("Survive", if (count == 1) "1 position to train" else "$count positions to train") {
             if (count > 0) controller.start(null) else pick()
         }
-        MenuLine("Recall", if (state.due == 1L) "1 puzzle due" else "${state.due} puzzles due") {
+        val due = state.due(recallTime(state::nextDue))
+        MenuLine("Recall", if (due == 1L) "1 puzzle due" else "$due puzzles due") {
             host.routes.open(Page.DECK)
         }
     }

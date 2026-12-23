@@ -41,7 +41,7 @@ public final class Recall {
         }
     }
 
-    public record Deck(List<Card> cards, List<Event> events, long now, Map<Long,Source> sources) {
+    public record Deck(List<Card> cards, List<Event> events, Map<Long,Source> sources) {
         public Deck {
             sources = Collections.unmodifiableMap(new java.util.concurrent.ConcurrentHashMap<>(sources));
             cards = Collections.unmodifiableList(new ArrayList<>(cards));
@@ -59,20 +59,29 @@ public final class Recall {
             return result;
         }
 
-        public boolean ready(Card c) { return !c.suspended && c.schedule.due() <= now; }
+        public Optional<Card> firstReady(long now) {
+            return cards.stream().filter(c -> !c.suspended && c.schedule.due() <= now).findFirst();
+        }
+
+        public long nextDue(long now) {
+            return cards.stream().filter(c -> !c.suspended).mapToLong(c -> c.schedule.due())
+                    .filter(time -> time > now).min().orElse(0);
+        }
+
         public long fresh() { return cards.stream().filter(c -> !c.suspended && c.version == 0).count(); }
         public long learning() { return cards.stream().filter(c -> !c.suspended && c.schedule.learning()).count(); }
-        public long due() {
-            return cards.stream().filter(c -> ready(c) && c.version != 0 && !c.schedule.learning()).count();
+        public long due(long now) {
+            return cards.stream().filter(c -> !c.suspended && c.version != 0 && !c.schedule.learning()
+                    && c.schedule.due() <= now).count();
         }
-        public boolean available() { return cards.stream().anyMatch(this::ready); }
+        public boolean available() { return firstReady(System.currentTimeMillis()).isPresent(); }
     }
 
     private final Practice host;
     private final DeckStore store;
     private final StudyBoard input = new StudyBoard();
     public final Actions actions = new Actions();
-    private Deck deck = new Deck(Collections.emptyList(), Collections.emptyList(), 0, Collections.emptyMap());
+    private Deck deck = new Deck(Collections.emptyList(), Collections.emptyList(), Collections.emptyMap());
     private long session, elapsed, started;
     private Card current;
     private Chess board, displayed;
@@ -114,7 +123,7 @@ public final class Recall {
     }
 
     public void next() {
-        Optional<Card> card = deck.cards.stream().filter(deck::ready).findFirst();
+        Optional<Card> card = deck.firstReady(System.currentTimeMillis());
         if (!card.isPresent()) { refresh(); return; }
         current = card.get();
         board = Chess.parse(current.fen);
