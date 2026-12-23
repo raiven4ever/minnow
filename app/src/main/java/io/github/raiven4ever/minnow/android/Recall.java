@@ -108,7 +108,8 @@ public final class Recall {
                        String response, boolean correct, boolean graded, String best) {}
 
     public View view() {
-        return new View(current, input.snapshot(displayed), board.isWhiteToMove(), input.promoting(),
+        Chess.Move arrow = response.isEmpty() || correct ? null : answers.map(RecallAnswers::getTop).orElse(null);
+        return new View(current, input.snapshot(displayed, arrow), board.isWhiteToMove(), input.promoting(),
                 response, correct, graded, answers.map(a -> board.san(a.getTop())).orElse(""));
     }
 
@@ -135,7 +136,7 @@ public final class Recall {
         input.clear();
         correct = move != null && answers.get().accepts(move);
         response = move == null ? "Gave up" : board.san(move);
-        if (move != null) displayed = board.play(move);
+        if (correct) displayed = board.play(move);
         if (correct) host.emit();
         else actions.grade(Schedule.Grade.AGAIN);
     }

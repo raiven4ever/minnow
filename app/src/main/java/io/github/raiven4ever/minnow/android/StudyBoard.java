@@ -47,10 +47,14 @@ final class StudyBoard {
     }
 
     TrainingController.Position snapshot(Chess position) {
+        return snapshot(position, null);
+    }
+
+    TrainingController.Position snapshot(Chess position, Chess.Move arrow) {
         long targets = 0;
         if (selected >= 0) for (Chess.Move move : position.legal())
             if (move.from() == selected) targets |= 1L << move.to();
         return new TrainingController.Position(position.getBoard(), whiteAtBottom, selected,
-                targets, position.getLastMove(), null);
+                targets, position.getLastMove(), arrow);
     }
 }

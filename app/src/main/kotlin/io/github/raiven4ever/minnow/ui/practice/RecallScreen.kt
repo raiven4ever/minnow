@@ -97,7 +97,7 @@ private fun ColumnScope.Review(host: Practice, view: Recall.View, busy: Boolean)
     }
     val turn = if (view.white) "White" else "Black"
     val seat = if (view.position.white) "White" else "Black"
-    val label = if (view.response.endsWith("#")) "Checkmate" else "$turn to move"
+    val label = if (view.correct && view.response.endsWith("#")) "Checkmate" else "$turn to move"
     Copy("$label  ·  $seat at bottom", size = 16)
     ChessBoard(view.position, Modifier.widthIn(max = 520.dp), actions::tap)
     Space()
@@ -114,7 +114,7 @@ private fun ColumnScope.Review(host: Practice, view: Recall.View, busy: Boolean)
 @Composable
 private fun ColumnScope.Feedback(view: Recall.View, recall: Recall, busy: Boolean) {
     val actions = recall.actions
-    Title(if (view.correct) "Correct  ·  ${view.response}" else "Again  ·  Missed")
+    Title(if (view.correct) "Correct  ·  ${view.response}" else "Again  ·  ${view.response}")
     Copy("Patricia’s top move  ·  ${view.best}", ink, 16)
     Space()
     if (view.graded) {

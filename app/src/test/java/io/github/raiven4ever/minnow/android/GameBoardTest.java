@@ -39,6 +39,20 @@ public class GameBoardTest {
         assertSame(preview, state);
     }
 
+    @Test public void studyArrowUsesBoardCoordinatesAndDoesNotLeakToTheNextPuzzle() {
+        Chess start = new Chess();
+        Chess.Move answer = start.resolve("Nf3");
+        StudyBoard input = new StudyBoard();
+        input.orient(false);
+        assertNull(input.snapshot(start).arrow());
+        TrainingController.Position feedback = input.snapshot(start, answer);
+        assertFalse(feedback.white());
+        assertEquals(start.getBoard(), feedback.pieces());
+        assertEquals(answer, feedback.arrow());
+        assertNull(feedback.last());
+        assertNull(input.snapshot(start.play(answer)).arrow());
+    }
+
     @Test public void blackPromotionCanBeDismissedAndRetried() {
         Chess start = Chess.parse("4k3/8/8/8/8/8/p7/4K3 b - - 0 19");
         Chess.Move move = start.resolve("a1=N");
