@@ -28,9 +28,7 @@ public final class PlayGame {
     }
 
     public void start() {
-        PlaySetup.Option selected = host.setup.getOption();
-        Match match = new Match(selected.skill(), selected.title(), selected.start().fen(), "",
-                selected.opponent(), selected.white(), selected.rated(), selected.rating(), Chess.parse(selected.start().fen()));
+        Match match = host.setup.newMatch();
         host.work(() -> {
             host.games.begin(match);
             return match;

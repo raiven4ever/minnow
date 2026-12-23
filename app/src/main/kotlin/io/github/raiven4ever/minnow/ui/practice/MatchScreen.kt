@@ -20,10 +20,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.raiven4ever.minnow.android.PlayGame
 import io.github.raiven4ever.minnow.android.PlaySetup
+import io.github.raiven4ever.minnow.android.PlaySetup.Side
 import io.github.raiven4ever.minnow.android.Practice
 import io.github.raiven4ever.minnow.android.Practice.Page
 import io.github.raiven4ever.minnow.chess.Chess
-import io.github.raiven4ever.minnow.ui.board.BoardPreview
 import io.github.raiven4ever.minnow.ui.board.ChessBoard
 import io.github.raiven4ever.minnow.ui.board.PreviewPieces
 import io.github.raiven4ever.minnow.ui.components.Command
@@ -45,18 +45,19 @@ import kotlin.math.roundToInt
 internal fun ColumnScope.MatchPreview(host: Practice, option: PlaySetup.Option, pick: Boolean) {
     if (pick) {
         BotPicker(host.bots, option, host.routes::back) {
-            host.setup.configure(it, option.white, true)
+            host.setup.configure(it, option.side, true)
         }
         return
     }
     LibraryBar(option.title, host.routes::back) {
         TextButton(onClick = { host.show(Page.BOTS) }) { Text("Bots") }
     }
-    BoardPreview(option.start.fen(), Modifier.size(220.dp))
+    PreviewPieces(option.start.board, Modifier.size(220.dp), option.side != Side.BLACK)
     Title("${option.rating.points.roundToInt()} Minnow Elo")
     Copy(option.placement(), size = 15)
-    Seat(option.white) { host.setup.configure(option.opponent, it, option.rated) }
-    if (option.white != option.start.isWhiteToMove) Copy("The bot moves first.", size = 14)
+    Seat(option.side) { host.setup.configure(option.opponent, it, option.rated) }
+    if (option.side == Side.RANDOM) Copy("Your color is drawn when the game starts.", size = 14)
+    else if ((option.side == Side.WHITE) != option.start.isWhiteToMove) Copy("The bot moves first.", size = 14)
     val opponent = option.opponent
     val estimate = opponent.estimate
     MenuLine(if (option.automatic) "Automatic opponent" else "Opponent",
@@ -64,7 +65,7 @@ internal fun ColumnScope.MatchPreview(host: Practice, option: PlaySetup.Option, 
         estimate?.let { "Est. ${it.roundToInt()}" } ?: "Unrated") { host.show(Page.BOTS) }
     if (estimate != null) {
         Notice("Estimates are for Minnow. Your Chess.com Rapid rating may differ substantially.")
-        TextButton(onClick = { host.setup.configure(opponent, option.white, !option.rated) }) {
+        TextButton(onClick = { host.setup.configure(opponent, option.side, !option.rated) }) {
             Text(if (option.rated) "Play unrated" else "Play rated")
         }
     } else Notice("This bot has no current strength estimate. Games against it won’t affect your rating.", "Unrated")
@@ -77,9 +78,10 @@ internal fun ColumnScope.MatchPreview(host: Practice, option: PlaySetup.Option, 
 }
 
 @Composable
-internal fun Seat(white: Boolean, select: (Boolean) -> Unit) {
-    Choices(listOf("Play White", "Play Black"), if (white) "Play White" else "Play Black") {
-        select(it == "Play White")
+internal fun Seat(side: Side, select: (Side) -> Unit) {
+    val labels = mapOf(Side.WHITE to "Play White", Side.BLACK to "Play Black", Side.RANDOM to "Random")
+    Choices(labels.values.toList(), labels.getValue(side)) { choice ->
+        select(labels.keys.first { labels[it] == choice })
     }
 }
 

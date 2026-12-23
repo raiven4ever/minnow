@@ -6,8 +6,20 @@ import io.github.raiven4ever.minnow.training.*;
 import java.util.*;
 
 public final class PlaySetup {
+    public enum Side { WHITE, BLACK, RANDOM }
+
     public record Option(String skill, String title, Chess start, Rating rating, Bot opponent,
-                         boolean white, boolean rated, String reason, boolean automatic) {
+                         Side side, boolean rated, String reason, boolean automatic) {
+        Match newMatch(Random generator) {
+            boolean white = switch (side) {
+                case WHITE -> true;
+                case BLACK -> false;
+                case RANDOM -> generator.nextBoolean();
+            };
+            String fen = start.fen();
+            return new Match(skill, title, fen, "", opponent, white, rated, rating, Chess.parse(fen));
+        }
+
         public String placement() {
             return rating.established() ? "Established" : "Provisional · " + rating.games() + "/10";
         }
@@ -24,6 +36,7 @@ public final class PlaySetup {
     PlaySetup(Practice host) { this.host = host; }
     void reload(Map<String,Rating> values) { ratings.clear(); ratings.putAll(values); }
     public Option getOption() { return option; }
+    Match newMatch() { return option.newMatch(generator); }
 
     private Rating rating(String skill, boolean randomMode) {
         Rating prior = ratings.get(skill);
@@ -32,24 +45,24 @@ public final class PlaySetup {
 
     public void standard(boolean randomMode) {
         String name = randomMode ? RANDOM : STANDARD_MODE;
-        choose(name, name, randomMode ? FischerRandom.start(generator) : new Chess(), "");
+        choose(name, name, randomMode ? FischerRandom.start(generator) : new Chess(), "", Side.WHITE);
     }
 
-    public void custom(Chess board, String title, String line) {
+    void custom(Chess board, String title, String line, Side side) {
         String key = line.isEmpty() ? "position:" + board.fen().replaceFirst(" [0-9]+$", "") : "line:" + line;
-        choose(key, title, board, "");
+        choose(key, title, board, "", side);
     }
 
-    private void choose(String skill, String title, Chess board, String reason) {
+    private void choose(String skill, String title, Chess board, String reason, Side side) {
         Rating rating = rating(skill, board.isRandom());
-        option = new Option(skill, title, board, rating, host.bots.nearest(rating, board.isRandom()), true, true, reason, true);
+        option = new Option(skill, title, board, rating, host.bots.nearest(rating, board.isRandom()), side, true, reason, true);
         host.show(reason.isEmpty() ? Practice.Page.MATCH : Practice.Page.WEAKEST);
     }
 
-    public void configure(Bot bot, boolean white, boolean rated) {
+    public void configure(Bot bot, Side side, boolean rated) {
         Bot selected = bot == null ? host.bots.nearest(option.rating, option.start.isRandom()) : bot;
         option = new Option(option.skill, option.title, option.start, option.rating, selected,
-                white, rated && selected.estimate() != null, option.reason,
+                side, rated && selected.estimate() != null, option.reason,
                 bot == null || (bot.equals(option.opponent) && option.automatic));
         host.show(Practice.Page.MATCH);
     }
@@ -89,6 +102,6 @@ public final class PlaySetup {
                     ? "Chosen at random among the tied starts with the fewest pieces."
                     : "This start has fewer pieces than the other tied combinations.");
         }
-        choose("set:" + group, name, group.start(), reason);
+        choose("set:" + group, name, group.start(), reason, Side.WHITE);
     }
 }

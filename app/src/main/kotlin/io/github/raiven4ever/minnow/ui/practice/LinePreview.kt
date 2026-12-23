@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.raiven4ever.minnow.android.Editor
+import io.github.raiven4ever.minnow.android.PlaySetup.Side
 import io.github.raiven4ever.minnow.android.Practice
 import io.github.raiven4ever.minnow.android.Practice.Page
 import io.github.raiven4ever.minnow.chess.BoardDraft
@@ -32,7 +33,7 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun ColumnScope.LinePreview(host: Practice, source: Editor.View, view: BoardDraft.View) {
-    var white by remember { mutableStateOf(true) }
+    var side by remember { mutableStateOf(Side.WHITE) }
     val opening = source.opening
     val turn = if (view.white) "White" else "Black"
     LibraryBar(if (opening) "Openings" else "Custom Positions", host.routes::back) {
@@ -41,20 +42,20 @@ internal fun ColumnScope.LinePreview(host: Practice, source: Editor.View, view: 
         }) { Text("Favorites") }
     }
     if (opening) VariationPicker(host, source)
-    else ActionPair("Library", "Set up", { host.show(Page.CUSTOM) }, { host.editor.use("Edit", "", true) })
+    else ActionPair("Library", "Set up", { host.show(Page.CUSTOM) }, { host.editor.use("Edit", "") })
     Space()
-    PreviewPieces(view.board, Modifier.size(if (opening) 246.dp else 256.dp))
+    PreviewPieces(view.board, Modifier.size(if (opening) 246.dp else 256.dp), side != Side.BLACK)
     if (!opening) Title(source.name)
     Copy("${source.move}  ·  $turn to move", ink, 16)
     if (source.last > 0 && !opening) PlySteps(host.editor, source)
     Space()
-    Seat(white) { white = it }
+    Seat(side) { side = it }
     if (opening) MenuLine("Opponent", value = "Automatic") {
-        host.editor.opponent(white)
+        host.editor.play(side, true)
     }
     else Copy("$turn will play first.", size = 15)
     Space()
-    Command("Review game", primary = true) { host.editor.use("Play", "", white) }
+    Command("Review game", primary = true) { host.editor.play(side, false) }
 }
 
 @Composable

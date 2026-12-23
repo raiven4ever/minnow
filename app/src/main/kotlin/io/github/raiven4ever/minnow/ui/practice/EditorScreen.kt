@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.raiven4ever.minnow.android.Editor
+import io.github.raiven4ever.minnow.android.PlaySetup.Side
 import io.github.raiven4ever.minnow.android.Practice
 import io.github.raiven4ever.minnow.android.Practice.Page
 import io.github.raiven4ever.minnow.android.TrainingController.Position
@@ -150,17 +151,17 @@ private fun Destinations(host: Practice, source: Editor.View, close: () -> Unit)
     var replace by remember { mutableStateOf(false) }
     LibraryBar("Use position", close)
     BoardPreview(host.editor.draft.view().fen, Modifier.size(220.dp))
-    Command("Play from here", primary = true) { host.editor.use("Play", "", true) }
-    ActionPair("Analyze", "Survive", { host.editor.use("Analyze", "", true) }, { host.editor.use("Survive", "", true) })
+    Command("Play from here", primary = true) { host.editor.play(Side.WHITE, false) }
+    ActionPair("Analyze", "Survive", { host.editor.use("Analyze", "") }, { host.editor.use("Survive", "") })
     Command("Save new position") { saving = true }
     if (source.link.item > 0 && source.last == 0) MenuLine("Replace original") { replace = true }
     if (saving) NameDialog("Save position", "", { saving = false }) {
         saving = false
-        host.editor.use("Save", it, true)
+        host.editor.use("Save", it)
     }
     if (replace) Confirm("Replace original?", "The original and its history move to Trash for 30 days.",
         { replace = false }) {
         replace = false
-        host.editor.use("Replace", source.name, true)
+        host.editor.use("Replace", source.name)
     }
 }

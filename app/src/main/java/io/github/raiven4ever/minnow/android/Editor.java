@@ -102,7 +102,7 @@ public final class Editor {
         return new View(name, ply, line.size() - 1, move, moves, opening, link, alternatives);
     }
 
-    public void use(String action, String title, boolean white) {
+    public void use(String action, String title) {
         try {
             Chess board = draft.validate();
             switch (action) {
@@ -111,7 +111,6 @@ public final class Editor {
                 case "Survive" -> host.survive(board);
                 case "Save" -> save(board, title, false);
                 case "Replace" -> save(board, title, true);
-                case "Play" -> play(board, white);
                 default -> throw new IllegalArgumentException("Unavailable action");
             }
         } catch (IllegalArgumentException failure) {
@@ -119,20 +118,19 @@ public final class Editor {
         }
     }
 
-    public void opponent(boolean white) {
+    public void play(PlaySetup.Side side, boolean pickBot) {
         try {
-            play(draft.validate(), white);
-            host.show(Practice.Page.BOTS);
+            prepare(draft.validate(), side);
+            if (pickBot) host.show(Practice.Page.BOTS);
         } catch (IllegalArgumentException failure) {
             host.error(failure.getMessage());
         }
     }
 
-    private void play(Chess board, boolean white) {
+    private void prepare(Chess board, PlaySetup.Side side) {
         if (board.outcome() != null) throw new IllegalArgumentException("This position has already ended.");
         String key = opening ? source.orElseThrow(IllegalStateException::new).id() + "/" + ply + (branch.isEmpty() ? "" : "/" + branch) : "";
-        host.setup.custom(board, view().name(), key);
-        if (!white) host.setup.configure(null, false, true);
+        host.setup.custom(board, view().name(), key, side);
     }
 
     private void save(Chess board, String title, boolean replace) {
