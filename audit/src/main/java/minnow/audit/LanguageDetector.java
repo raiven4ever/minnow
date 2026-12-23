@@ -16,7 +16,7 @@ public final class LanguageDetector extends Detector implements SourceCodeScanne
     static final Issue UI = rule("BackendForbidsUI",
             "Keep Android views and widgets out of the Java backend.");
 
-    private static Issue rule(String id, String message) {
+    static Issue rule(String id, String message) {
         return Issue.create(id, id, message, Category.CORRECTNESS, 8, Severity.FATAL,
                 new Implementation(LanguageDetector.class, Scope.JAVA_FILE_SCOPE));
     }
@@ -30,8 +30,11 @@ public final class LanguageDetector extends Detector implements SourceCodeScanne
             @Override public void visitFile(UFile file) {
                 boolean kotlin = context.file.getName().endsWith(".kt");
                 if (!kotlin && !context.file.getName().endsWith(".java")) return;
-                Usage usage = new Usage();
+                Usage usage = new Usage(file.getPackageName());
                 file.accept(usage);
+                usage.dependencies.violations.forEach((issue, name) ->
+                        context.report(issue, Location.create(context.file),
+                                issue.getExplanation(TextFormat.TEXT) + " Found " + name));
                 if (kotlin) {
                     if (!usage.compose) report(KOTLIN);
                     return;
@@ -48,10 +51,16 @@ public final class LanguageDetector extends Detector implements SourceCodeScanne
     }
 
     private static final class Usage extends AbstractUastVisitor {
+        private final PackageRules dependencies;
         boolean compose, views;
+
+        Usage(String packageName) {
+            dependencies = new PackageRules(packageName);
+        }
 
         private void check(String name) {
             if (name == null) return;
+            dependencies.check(name);
             compose |= name.startsWith("androidx.compose.") || name.startsWith("androidx.activity.compose.")
                     || name.startsWith("androidx.lifecycle.compose.") || name.startsWith("androidx.navigation.compose.");
             views |= name.startsWith("android.widget.") || name.startsWith("android.view.")
@@ -71,7 +80,14 @@ public final class LanguageDetector extends Detector implements SourceCodeScanne
             else if (type instanceof PsiWildcardType wildcard) type(wildcard.getBound());
         }
 
-        @Override public boolean visitImportStatement(UImportStatement node) { return true; }
+        @Override public boolean visitImportStatement(UImportStatement node) {
+            // An unused Java import still creates a compile dependency. It cannot prove Compose use.
+            if (node.getSourcePsi() instanceof PsiImportStatementBase statement) {
+                PsiJavaCodeReferenceElement ref = statement.getImportReference();
+                if (ref != null) dependencies.check(ref.getQualifiedName());
+            }
+            return true;
+        }
 
         @Override public boolean visitElement(UElement node) {
             if (node instanceof UAnnotation annotation) check(annotation.getQualifiedName());
@@ -79,7 +95,7 @@ public final class LanguageDetector extends Detector implements SourceCodeScanne
             else if (node instanceof UMethod method) type(method.getReturnType());
             else if (node instanceof UTypeReferenceExpression ref) type(ref.getType());
             else if (node instanceof UResolvable ref) symbol(ref.resolve());
-            return compose && views;
+            return false;
         }
     }
 }

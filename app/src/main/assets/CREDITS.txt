@@ -16,10 +16,3 @@ Material Symbols Sharp by Google, Apache License 2.0, see Material-LICENSE.txt.
 https://fonts.google.com/icons
 Filled weight 500 glyphs, tinted with contrasting edges for chess pieces.
 The launcher icon adds a green background to the knight.
-
-Original prototype assets retained in the project
-Kaneo chess pieces and green chessboard by Kadagaden (Ka-hu)
-https://github.com/Kadagaden/chess-pieces/tree/master/chess_kaneo
-https://github.com/Kadagaden/chess-pieces/blob/master/boards/8x8_green.svg
-Original SVG artwork used unchanged under Creative Commons Attribution 4.0.
-https://creativecommons.org/licenses/by/4.0/

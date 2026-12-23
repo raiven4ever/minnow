@@ -54,4 +54,4 @@ jobs:
         run: |
           gh release create "$TAG" Minnow.apk Minnow.apk.sha256 --target "$GITHUB_SHA" \
             --title "Minnow $TAG" --generate-notes \
-            --notes "Android 7+ ARM64. Download Minnow.apk. Engine sources and build instructions are linked in ENGINES.md."
+            --notes "Android 7+ ARM64. Download Minnow.apk. See [engine sources and build instructions](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/engines.md)."

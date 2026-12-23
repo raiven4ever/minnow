@@ -10,6 +10,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.raiven4ever.minnow.android.PgnInput
+import io.github.raiven4ever.minnow.android.TrainingController
+import io.github.raiven4ever.minnow.ui.MinnowScreen
 
 class MainActivity : ComponentActivity() {
     private lateinit var controller: TrainingController
@@ -21,7 +24,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        controller = TrainingController(applicationContext) { screen = it }
+        controller = TrainingController(this) { screen = it }
         controller.open(savedInstanceState, intent)
         setContent {
             val current = screen ?: return@setContent

@@ -1,0 +1,116 @@
+package io.github.raiven4ever.minnow.ui.survival
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.raiven4ever.minnow.R
+import io.github.raiven4ever.minnow.android.TrainingController
+import io.github.raiven4ever.minnow.android.TrainingController.Action
+import io.github.raiven4ever.minnow.android.TrainingController.Playing
+import io.github.raiven4ever.minnow.engine.Evaluation.Grade
+import io.github.raiven4ever.minnow.ui.board.ChessBoard
+import io.github.raiven4ever.minnow.ui.components.Command
+import io.github.raiven4ever.minnow.ui.components.Copy
+import io.github.raiven4ever.minnow.ui.components.Space
+import io.github.raiven4ever.minnow.ui.components.Symbol
+import io.github.raiven4ever.minnow.ui.theme.green
+import io.github.raiven4ever.minnow.ui.theme.ink
+import io.github.raiven4ever.minnow.ui.theme.muted
+
+@Composable
+internal fun ColumnScope.SurvivalScreen(state: Playing, controller: TrainingController, modifier: Modifier) {
+    val session = state.session
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { controller.home("") }) { Symbol("arrow_back", ink, "Home") }
+        Text("Maia · 2000", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.progress, session.streak, session.target),
+            color = green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    }
+    Text(state.status, Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        color = muted, textAlign = TextAlign.Center)
+    ChessBoard(state.position, modifier, { controller.game()?.tap(it) })
+    val grade = session.grade
+    if (!state.grading && grade != null) {
+        val style = grade.style()
+        val feedback = "%.1f%%".format(session.accuracy)
+        val label = "${session.attempted}   ·   $grade   ·   $feedback"
+        Row(Modifier.padding(horizontal = 12.dp).clearAndSetSemantics {
+            contentDescription = "$label accuracy"
+            liveRegion = LiveRegionMode.Polite
+        }, verticalAlignment = Alignment.CenterVertically) {
+            Symbol(style.symbol, style.color)
+            Text(label, Modifier.padding(start = 8.dp), color = style.color,
+                fontWeight = FontWeight.Black, fontSize = 18.sp)
+        }
+    }
+    session.recommendation?.let { Copy(stringResource(R.string.recommendation, session.board.san(it)), ink) }
+    session.outcome?.let {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Symbol("task_alt", green)
+            Copy(it, ink)
+        }
+    }
+    Space()
+    state.action?.let { action ->
+        val title = when (action) {
+            Action.RESTART -> "Restart"
+            Action.NEXT -> "Next position"
+            Action.HOME -> "Home"
+            Action.RETRY_ANALYSIS -> "Retry analysis"
+            Action.RETRY_MAIA -> "Retry Maia"
+        }
+        Command(title, if (action == Action.RESTART) "restart_alt" else null, true) {
+            controller.game()?.perform(action)
+        }
+    }
+    if (state.promoting) {
+        AlertDialog(onDismissRequest = { controller.game()?.promote(-1) }, title = { Text("Promote pawn") },
+            text = {
+                Column {
+                    listOf("Queen", "Rook", "Bishop", "Knight").forEachIndexed { index, piece ->
+                        TextButton(onClick = { controller.game()?.promote(index) }, Modifier.fillMaxWidth()) {
+                            Text(piece)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { controller.game()?.promote(-1) }) { Text("Cancel") } })
+    }
+}
+
+private const val TOP_MOVE_ARGB = 0xff236343
+private const val GOOD_ARGB = 0xff446251
+private const val INACCURACY_ARGB = 0xff866000
+private const val MISTAKE_ARGB = 0xffb3480a
+private const val BLUNDER_ARGB = 0xffb12630
+
+private data class GradeStyle(val symbol: String, val color: Color)
+
+private fun Grade.style() = when (this) {
+    Grade.Best -> GradeStyle("star", Color(TOP_MOVE_ARGB))
+    Grade.Excellent -> GradeStyle("check_circle", Color(TOP_MOVE_ARGB))
+    Grade.Good -> GradeStyle("check", Color(GOOD_ARGB))
+    Grade.Inaccuracy -> GradeStyle("warning", Color(INACCURACY_ARGB))
+    Grade.Mistake -> GradeStyle("error", Color(MISTAKE_ARGB))
+    Grade.Blunder -> GradeStyle("cancel", Color(BLUNDER_ARGB))
+}

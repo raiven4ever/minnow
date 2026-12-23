@@ -40,7 +40,18 @@ dependencies {
 
 android {
     buildFeatures { compose = true }
-    lint { checkTestSources = true }
+    lint {
+        checkTestSources = true
+        def freshness = ['AndroidGradlePluginVersion', 'GradleDependency', 'NewerVersionAvailable']
+        if (gradle.startParameter.taskNames == ['dependencyFreshness']) {
+            checkOnly += freshness
+            htmlOutput = layout.buildDirectory.file('reports/dependency-freshness.html').get().asFile
+            xmlOutput = layout.buildDirectory.file('reports/dependency-freshness.xml').get().asFile
+        } else {
+            disable += freshness
+            warningsAsErrors = true
+        }
+    }
     namespace = 'io.github.raiven4ever.minnow'
     compileSdk = 37
     packaging.jniLibs {
@@ -60,8 +71,9 @@ android {
         abi {
             enable = true
             reset()
-            include 'arm64-v8a'
-            if (file('src/main/jniLibs/x86_64/libstockfish.so').exists()) include 'x86_64'
+            // Only ship emulator APKs when the optional engine has been built.
+            include 'arm64-v8a', 'x86_64'
+            if (!file('src/main/jniLibs/x86_64/libstockfish.so').exists()) exclude 'x86_64'
             universalApk = false
         }
     }

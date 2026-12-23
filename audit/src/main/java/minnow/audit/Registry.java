@@ -13,6 +13,7 @@ public final class Registry extends IssueRegistry {
     @Override public int getMinApi() { return CURRENT_API; }
 
     @Override public List<Issue> getIssues() {
-        return List.of(LanguageDetector.KOTLIN, LanguageDetector.JAVA, LanguageDetector.UI);
+        return List.of(LanguageDetector.KOTLIN, LanguageDetector.JAVA, LanguageDetector.UI,
+                PackageRules.ANDROID, PackageRules.PLATFORM, PackageRules.CHESS, PackageRules.ENGINE);
     }
 }

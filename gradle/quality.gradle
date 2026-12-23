@@ -12,8 +12,6 @@ dependencies {
 }
 
 def reportsDir = layout.buildDirectory.dir('reports/quality').get().asFile
-// Require an explicit opt-out. A typo must not silently disable verification.
-def strict = providers.gradleProperty('qualityStrict').map { !it.equalsIgnoreCase('false') }.orElse(true)
 
 pmd {
     toolVersion = '7.30.0'
@@ -110,8 +108,8 @@ tasks.register('staticAnalysis') {
         def counts = [PMD: pmdReport.file.violation.size(),
                       SpotBugs: report('spotbugs').BugInstance.size(),
                       Detekt: report('detekt').file.error.size()]
-        logger.lifecycle("Static analysis findings $counts (strict=${strict.get()}). Reports in $reportsDir")
-        if (strict.get() && counts.values().sum() > 0) {
+        logger.lifecycle("Static analysis findings $counts. Reports in $reportsDir")
+        if (counts.values().sum() > 0) {
             throw new GradleException('Strict code quality check failed. Review the analyzer reports.')
         }
     }

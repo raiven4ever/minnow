@@ -17,8 +17,12 @@ build/
 .externalNativeBuild/
 .DS_Store
 Thumbs.db
-references/
-MINNOW_PLAN.md
+# Local planning notes and reference material
+/docs/architecture/desktop-port.md
+/docs/design/mockups/
+/docs/design/references.md
+/docs/roadmap.md
+/docs/user-stories.md
 .codex-attachments/
 .codex/
 .agents/

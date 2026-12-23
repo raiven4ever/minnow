@@ -6,3 +6,13 @@ plugins {
 }
 
 apply from: 'gradle/quality.gradle'
+
+tasks.register('dependencyFreshness') {
+    group = 'verification'
+    description = 'Run Android Lint dependency update checks separately.'
+    if (gradle.startParameter.taskNames == ['dependencyFreshness']) {
+        dependsOn ':app:lintDebug'
+    } else {
+        doFirst { throw new GradleException('Run ./gradlew dependencyFreshness on its own.') }
+    }
+}

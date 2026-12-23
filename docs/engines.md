@@ -1,0 +1,52 @@
+# Minnow engine builds
+
+The app runs offline. Both APKs contain a native UCI executable and the same Maia model. Android extracts the executable into the installation directory through legacy JNI packaging. The app copies the model to its own cache on first use.
+
+## Stockfish 19
+
+The [official Android arm64 archive](https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-android-arm64-universal.tar.gz) contains the ARM executable and the source tree used for x86-64. Its SHA-256 is `ebb24051aa4a222b4daaf049b882ecf1163d370c128fe02316602643f4d5e426`. The ARM executable was copied unchanged to the arm64-v8a JNI directory as `libstockfish.so`.
+
+For x86-64, unpack that archive and place [the default network](https://media.githubusercontent.com/media/official-stockfish/networks/master/nn-1a298aa575a0.nnue) in the extracted Stockfish src directory. Verify SHA-256 `1a298aa575a085434d29027978dc36867fe9c5bcea9376654b7a8eba1e52dfc2`. Run these commands in that directory with ANDROID_NDK_HOME pointing to Windows NDK r28c.
+
+```powershell
+$src = Get-ChildItem *.cpp,nnue/*.cpp,nnue/features/*.cpp,syzygy/*.cpp | Select-Object -ExpandProperty FullName
+& "$env:ANDROID_NDK_HOME/toolchains/llvm/prebuilt/windows-x86_64/bin/clang++.exe" --target=x86_64-linux-android24 -std=c++17 -fno-exceptions -O3 -DNDEBUG -DIS_64BIT -DUSE_SSE2 -DUSE_SSSE3 -DUSE_SSE41 -DUSE_POPCNT '-msse4.2' -mpopcnt -static-libstdc++ -fPIE -pie -s '-Wl,-z,max-page-size=16384' -o libstockfish.so $src
+```
+
+Put the resulting executable in the x86_64 JNI directory. Keep both ABI builds separate. ARM translation on the x86-64 emulator crashed when running the standalone ARM executable.
+
+## Maia and scoring
+
+- [Maia 3 reference](https://github.com/CSSLab/maia3/tree/1e13597c42d4858b7cfd7cfdae01e297263364b2) with self/opponent ratings 2000/2000 for replies and 1600/2000 for predictions. The 5M ONNX export comes from [maia3-js 0.2.0](https://registry.npmjs.org/maia3-js/-/maia3-js-0.2.0.tgz), member `package/models/maia3_5m.onnx`, SHA-256 `f7bd01b3e41dceb5e93eb9f4c61e9c4db8b35411effd1d8c984b006cd74bb804`.
+- [Lichess judgments](https://github.com/lichess-org/lila/blob/9755ac6263a82997aa39c3c23808a4db04d8da93/modules/tree/src/main/Advice.scala), [accuracy](https://github.com/lichess-org/lila/blob/9755ac6263a82997aa39c3c23808a4db04d8da93/modules/analyse/src/main/AccuracyPercent.scala) and [win percentage](https://github.com/lichess-org/scalachess/blob/19e9ef9fb99d2bb4dff8968d733335850f4a99d1/core/src/main/scala/eval.scala) are pinned independently of Stockfish.
+- The optional [EngineCheck](../app/src/test/java/io/github/raiven4ever/minnow/engine/EngineCheck.java) main class accepts an executable path and an ONNX file path. Run `io.github.raiven4ever.minnow.engine.EngineCheck` with the desktop ONNX Runtime JAR on the classpath. Windows testing used 1.20.0 after the newer desktop DLL failed to initialize. The Android APK uses 1.23.2 and was tested directly on the emulator.
+
+## Survival analysis
+
+Each player turn starts with a single unrestricted search. Maia ranks the remaining legal moves, then Stockfish searches each independently from the same root and history. Only exact scores at `Stockfish.SURVIVAL_DEPTH` count. Submission promotes the matching search or stops an unrelated one and drains its UCI response. No speculative scores are written to storage. PGN import still uses 40,000 nodes per search.
+
+The provisional limits are eight seconds per turn for speculation, three seconds per speculative search and 15 seconds per required search. The engine gets one second to answer a stop request. A separate 45-second watchdog guards against unresponsive processes. If grading fails, retrying the pending move leaves the streak unchanged until a final grade is available.
+
+### Android benchmark
+
+With a debug test device connected, run the following from the repository root. Use a device with a compatible debug signing key or a separate emulator to avoid disturbing a release installation.
+
+```sh
+./gradlew installDebug installDebugAndroidTest
+adb shell am instrument -w io.github.raiven4ever.minnow.test/io.github.raiven4ever.minnow.android.AnalysisBenchmark
+adb logcat -d -s Minnow:D
+```
+
+The test uses the same ten positions and one seeded Maia 1600 move per position at each depth, submitted after two seconds. Timings below are milliseconds from one x86-64 API 37 emulator run. Grade latency includes cancellation and worker scheduling, excluding storage, rendering and animation. Search columns show medians for completed searches. P90 uses nearest rank.
+
+| Depth | Ready | Median grade latency | P90 | Worst | Best-move search | Candidate search | Prediction | Cancellations |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 14 | 10/10 | 1 | 2 | 4 | 139 | 86 | 14 | 8 |
+| 16 | 9/10 | 0.5 | 5 | 191 | 313 | 230 | 15 | 9 |
+| 18 | 6/10 | 3 | 735 | 2041 | 657 | 434 | 12 | 7 |
+
+All 30 trials completed without engine failures. Depth 16 matched all ten depth-18 survival decisions. Depth 14 changed one. The first prediction took 322 ms including model startup. This small sample does not establish phone performance or grading equivalence. Check the limits, battery drain and thermal behavior during extended sessions on physical ARM64 hardware before release.
+
+## Before distribution
+
+The project UNLICENSE does not cover third-party components. Keep the notices under assets, prepare the matching Stockfish source, network and build instructions for recipients, and confirm the rights for the Maia weights, conversion, reference code, other dependencies and any embedded Gotham faces. The [Maia model card](https://huggingface.co/UofTCSSLab/Maia3-5M) distinguishes the paper's license from code and weights. The included debug builds are for local testing.

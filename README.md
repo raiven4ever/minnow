@@ -16,7 +16,26 @@ Android Studio and command-line builds run Gradle's `prepareEngines` task automa
 
 Gradle uses `py -3` on Windows and `python3` elsewhere. To select another Python 3 executable, set `pythonExecutable` in your user Gradle properties (`~/.gradle/gradle.properties`). On Windows use `gradlew.bat` in place of `./gradlew`.
 
-For optional x86-64 emulator support see [engine build notes](ENGINES.md). Branch pushes and pull requests produce seven-day debug artifacts.
+If Gradle selects an editor's Java runtime and reports a missing `jlink.exe`, point `JAVA_HOME` at a full JDK 25. In PowerShell you can limit discovery to that JDK for one build.
+
+```powershell
+.\gradlew.bat build --no-daemon '-Porg.gradle.java.installations.auto-detect=false' "-Porg.gradle.java.installations.paths=$env:JAVA_HOME"
+```
+
+For optional x86-64 emulator support see [engine build notes](docs/engines.md). Branch pushes and pull requests produce seven-day debug artifacts.
+
+## Source map
+
+The app uses the `io.github.raiven4ever.minnow` namespace. Java packages under [app/src/main/java](app/src/main/java/io/github/raiven4ever/minnow) have matching [JVM tests](app/src/test/java/io/github/raiven4ever/minnow).
+
+| Package | Owns | May depend on |
+| --- | --- | --- |
+| `chess` | Positions, legal moves, notation, game results and PGN parsing | No other app package |
+| `engine` | Evaluation, Stockfish, Maia and search coordination | `chess` |
+| `training` | Extracting exercises from games and running Survival sessions | `chess`, `engine` |
+| `android` | Controller, jobs, file handling, engine setup and SQLite | All three portable packages |
+
+[MainActivity](app/src/main/kotlin/io/github/raiven4ever/minnow/MainActivity.kt) handles Android lifecycle and intents. [MinnowScreen](app/src/main/kotlin/io/github/raiven4ever/minnow/ui/MinnowScreen.kt) routes controller state to Home, PGN import and Survival screens. The board, shared components and theme live alongside those features in `ui/`.
 
 ## Android UI and language audit
 
@@ -27,6 +46,8 @@ The `audit` module adds fatal Android Lint checks to `lintDebug`, `check` and re
 - `KotlinRequiresCompose` requires direct Compose use in each Kotlin source file, including tests. Resolved annotations, types and API calls count. Comments, string literals and unused imports do not.
 - `JavaForbidsCompose` keeps Compose references out of Java, including tests.
 - `BackendForbidsUI` rejects Android view, widget and AlertDialog references in production Java.
+- `PortableForbidsAndroid` and `PortableForbidsPlatform` keep Android APIs, app resources, platform services and UI out of `chess`, `engine` and `training`.
+- `ChessForbidsEngine` keeps engine and training dependencies out of chess. `EngineForbidsTraining` keeps training dependencies out of the engine.
 
 The audit checks file boundaries. Keep business logic out of composables during code review. When upgrading the Android Gradle plugin, update the matching lint dependencies in `audit/build.gradle`.
 
@@ -40,10 +61,12 @@ Run `./gradlew staticAnalysis` from the repository root to generate HTML and XML
 | `spotbugs` | Production Java bytecode from the debug app and audit module, at medium or higher confidence |
 | `detekt` | Kotlin source and tests under `app/src`, using Detekt defaults with Compose exceptions in `gradle/detekt.yml` |
 
-Strict mode is on by default. The root `check` and `staticAnalysis` tasks fail on any finding after all three reports are generated. Both CI and release builds run this check. For a local advisory run, use `./gradlew staticAnalysis -PqualityStrict=false`. Analyzer failures still block verification, and the Android lint rules remain fatal.
+Any PMD, SpotBugs or Detekt finding fails `staticAnalysis`. Both `./gradlew check` and `./gradlew build` run it alongside tests and Android Lint, where warnings count as errors. Use `build` to also assemble debug and release APKs.
+
+Run `./gradlew dependencyFreshness` on its own to review available dependency and plugin updates in `app/build/reports/dependency-freshness.html`. These advisory checks are separate so publishing a new version cannot break an unchanged build.
 
 ## Releases
 
 Push a new version tag such as `v0.1.1` or run `gh workflow run release.yml --ref main -f version=v0.1.1`. The release workflow uses its run number as the Android version code. Keep the signing key and password backed up outside Git. The Actions secrets are MINNOW_KEYSTORE (base64 PKCS12, alias minnow) and MINNOW_PASSWORD.
 
-The Unlicense covers original Minnow code. Third-party software and assets retain their respective licenses. See [credits](app/src/main/assets/CREDITS.txt) and [engine sources](ENGINES.md).
+The Unlicense covers original Minnow code. Third-party software and assets retain their respective licenses. See [credits](app/src/main/assets/CREDITS.txt), [engine sources](docs/engines.md) and [prototype artwork](docs/design/prototype/README.md).
