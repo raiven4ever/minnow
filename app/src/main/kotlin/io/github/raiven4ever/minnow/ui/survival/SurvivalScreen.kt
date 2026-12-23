@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.raiven4ever.minnow.R
+import io.github.raiven4ever.minnow.training.Survival
 import io.github.raiven4ever.minnow.android.TrainingController
 import io.github.raiven4ever.minnow.android.TrainingController.Action
 import io.github.raiven4ever.minnow.android.TrainingController.Playing
@@ -41,7 +42,7 @@ import io.github.raiven4ever.minnow.ui.theme.muted
 internal fun ColumnScope.SurvivalScreen(state: Playing, controller: TrainingController, modifier: Modifier) {
     val session = state.session
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { controller.home("") }) { Symbol("arrow_back", ink, "Home") }
+        IconButton(onClick = { controller.navigation.back(state) }) { Symbol("arrow_back", ink, "Back") }
         Text("Maia · 2000", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.progress, session.streak, session.target),
             color = green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -71,31 +72,47 @@ internal fun ColumnScope.SurvivalScreen(state: Playing, controller: TrainingCont
         }
     }
     Space()
-    state.action?.let { action ->
-        val title = when (action) {
-            Action.RESTART -> "Restart"
-            Action.NEXT -> "Next position"
-            Action.HOME -> "Home"
-            Action.RETRY_ANALYSIS -> "Retry analysis"
-            Action.RETRY_MAIA -> "Retry Maia"
+    if (!state.grading && session.phase() != Survival.Phase.OPPONENT) {
+        TextButton(onClick = { controller.practice.recall.actions.position(session.board, state.position.white) }) {
+            Text("Add shown position to Recall")
         }
-        Command(title, if (action == Action.RESTART) "restart_alt" else null, true) {
+    }
+    if (state.action == Action.RESTART) {
+        Command("Analyze blunder", click = controller.navigation::inspect)
+    }
+    if (!state.grading && session.phase() == Survival.Phase.PLAYER) {
+        TextButton(onClick = controller.navigation::library) { Text("From library") }
+    }
+    state.action?.let { action ->
+        Command(actionTitle(action), primary = true) {
             controller.game()?.perform(action)
         }
     }
-    if (state.promoting) {
-        AlertDialog(onDismissRequest = { controller.game()?.promote(-1) }, title = { Text("Promote pawn") },
+    if (state.promoting) PromotionDialog { controller.game()?.promote(it) }
+}
+
+private fun actionTitle(action: Action) = when (action) {
+    Action.RESTART -> "Restart"
+    Action.NEXT -> "Next position"
+    Action.LIBRARY -> "Return to library"
+    Action.HOME -> "Home"
+    Action.RETRY_ANALYSIS -> "Retry analysis"
+    Action.RETRY_MAIA -> "Retry Maia"
+}
+
+@Composable
+internal fun PromotionDialog(promote: (Int) -> Unit) {
+        AlertDialog(onDismissRequest = { promote(-1) }, title = { Text("Promote pawn") },
             text = {
                 Column {
                     listOf("Queen", "Rook", "Bishop", "Knight").forEachIndexed { index, piece ->
-                        TextButton(onClick = { controller.game()?.promote(index) }, Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { promote(index) }, Modifier.fillMaxWidth()) {
                             Text(piece)
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { controller.game()?.promote(-1) }) { Text("Cancel") } })
-    }
+            confirmButton = { TextButton(onClick = { promote(-1) }) { Text("Cancel") } })
 }
 
 private const val TOP_MOVE_ARGB = 0xff236343

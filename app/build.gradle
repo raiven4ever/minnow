@@ -57,6 +57,7 @@ android {
     packaging.jniLibs {
         useLegacyPackaging = true
         keepDebugSymbols += '**/libstockfish.so'
+        keepDebugSymbols += '**/libpatricia.so'
     }
 
     defaultConfig {

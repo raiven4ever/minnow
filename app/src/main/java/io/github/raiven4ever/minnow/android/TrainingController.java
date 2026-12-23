@@ -10,6 +10,7 @@ import io.github.raiven4ever.minnow.engine.Analysis;
 import io.github.raiven4ever.minnow.engine.Evaluation;
 import io.github.raiven4ever.minnow.engine.Stockfish;
 import io.github.raiven4ever.minnow.training.Exercises;
+import io.github.raiven4ever.minnow.training.AnalysisSession;
 import io.github.raiven4ever.minnow.training.Survival;
 import java.io.*;
 import java.util.Map;
@@ -20,14 +21,14 @@ import java.util.function.Consumer;
 // Only the main thread owns UI state. Jobs deliver results through the main handler.
 public final class TrainingController {
     public interface State {}
-    public record Home(String message, int count) implements State {}
+    public record Home(String message, int count, long due) implements State {}
     public record Loading(String title) implements State {}
     public record Failure(String message) implements State {}
     public record Choose(Pgn game, String saved) implements State {}
     public record Importing(String player, int done, int total) implements State {}
     public record Position(String pieces, boolean white, int selected, long targets,
                     Chess.Move last, Chess.Move arrow) {}
-    public enum Action { RESTART, NEXT, HOME, RETRY_ANALYSIS, RETRY_MAIA }
+    public enum Action { RESTART, NEXT, LIBRARY, HOME, RETRY_ANALYSIS, RETRY_MAIA }
     public record Playing(Survival session, Position position, String status, boolean grading,
                    boolean promoting, Action action) implements State {
         static String turnStatus(Context context, Survival session) {
@@ -43,7 +44,13 @@ public final class TrainingController {
     }
 
     public static final int SLIDE_MS = 310;
-    private final Context context;
+    final Context context;
+    public final LibraryController library;
+    public final StudyController study;
+    public final Practice practice;
+    public final Navigation navigation = new Navigation();
+    private long sourceId;
+    private boolean sourceWhite;
     private final Consumer<State> publish;
     private final TrainingJobs jobs = new TrainingJobs(this::failed);
     private final Store store;
@@ -57,6 +64,9 @@ public final class TrainingController {
         this.publish = publish;
         store = new Store(this.context);
         engines = new Engines(this.context);
+        library = new LibraryController(this, store, publish);
+        practice = new Practice(this, engines, store, publish);
+        study = new StudyController(engines, practice.executable("stockfish"), publish);
     }
 
     public void open(Bundle saved, Intent intent) {
@@ -66,23 +76,38 @@ public final class TrainingController {
     }
 
     public void save(Bundle state) {
-        active.ifPresent(game -> game.save(state));
+        active.filter(game -> game.session.id() > 0).ifPresent(game -> game.save(state));
+        state.putLong("libraryId", sourceId);
+        state.putBoolean("librarySide", sourceWhite);
     }
 
     public void setForeground(boolean visible) {
         foreground = visible;
+        practice.routes.foreground(visible);
+        if (cards.showing) return;
+        study.setForeground(visible && !navigation.browsing);
+        if (study.active()) return;
         if (visible) active.ifPresent(Game::resumeTurn);
         else active.ifPresent(Game::stopAnalysis);
     }
 
     public void close() {
         active.ifPresent(Game::stopAnalysis);
+        study.close();
+        library.close();
+        practice.close();
         jobs.close(engines, store);
     }
 
-    private void page(State state) {
+    void page(State state) {
+        cards.showing = false;
+        navigation.browsing = false;
+        navigation.returnGame = Optional.empty();
         active.ifPresent(Game::stopAnalysis);
         active = Optional.empty();
+        study.close();
+        library.close();
+        practice.close();
         jobs.invalidate();
         publish.accept(state);
     }
@@ -99,18 +124,176 @@ public final class TrainingController {
     }
 
     public void home(String message) {
-        page(new Home(message, -1));
+        sourceId = 0;
+        page(new Home(message, -1, 0));
         jobs.work(ticket -> {
             engines.close();
-            return store.pending();
-        }, n -> publish.accept(new Home(message, n)));
+            int count = store.pending();
+            practice.bots.load();
+            return new Dashboard(count, Bookmarks.read(store.getReadableDatabase()), store.training.resumeAvailable(),
+                    Dashboard.readyCount(store));
+        }, data -> {
+            practice.links = data.links();
+            navigation.paused = data.paused();
+            publish.accept(new Home(message, data.count(), data.due()));
+        });
     }
 
     public void start(Bundle saved) {
         page(new Loading("Survival"));
-        jobs.work(ticket -> store.resume(), session -> {
+        sourceId = saved == null ? 0 : saved.getLong("libraryId");
+        sourceWhite = saved != null && saved.getBoolean("librarySide");
+        long id = sourceId;
+        boolean white = sourceWhite;
+        jobs.work(ticket -> id == 0 ? store.resume() : store.training.resumeItem(id, white), session -> {
             if (session == null) { home(""); return; }
             Game game = new Game(session, saved);
+            active = Optional.of(game);
+            game.render();
+            game.resumeTurn();
+        });
+    }
+
+    private record Dashboard(int count, java.util.List<Bookmarks.Link> links, boolean paused, long due) {
+    static long readyCount(Store store) {
+        return android.database.DatabaseUtils.longForQuery(store.getReadableDatabase(),
+                "SELECT count(*) FROM cards c WHERE suspended=0 AND coalesce((SELECT due FROM grades "
+                + "WHERE card=c.id ORDER BY id DESC LIMIT 1),0)<=?", new String[]{String.valueOf(System.currentTimeMillis())});
+    }
+
+    }
+
+    final CardNavigation cards = new CardNavigation();
+
+    final class CardNavigation {
+        private boolean showing;
+
+        void pause() {
+            showing = true;
+            study.setForeground(false);
+            active.ifPresent(Game::stopAnalysis);
+        }
+
+        void resume() {
+            showing = false;
+            if (study.active() && !navigation.browsing) study.setForeground(foreground);
+            else if (library.resumeScreen()) return;
+            else if (active.isPresent()) {
+                active.get().showBoard();
+                active.get().resumeTurn();
+            } else home("");
+        }
+    }
+
+    public final class Navigation {
+        private boolean paused;
+        public boolean isPaused() { return paused; }
+
+        void saved(long id) {
+            page(new Loading("Library"));
+            library.open(id);
+        }
+
+        void analyze(Chess board, boolean bottom) {
+            page(new Loading("Analysis"));
+            study.setForeground(foreground);
+            study.open(new AnalysisSession(board), bottom, () -> home(""));
+        }
+
+        void standalone(Chess board) {
+            if (board.outcome() != null) throw new IllegalArgumentException("This position has already ended.");
+            page(new Loading("Survival"));
+            sourceId = 0;
+            Game game = new Game(Survival.begin(-1, board, 100, Survival.target(100)), null);
+            active = Optional.of(game);
+            game.render();
+            game.resumeTurn();
+        }
+        private Navigation() {}
+
+        private boolean browsing;
+        private Optional<Bundle> returnGame = Optional.empty();
+
+        public void library() {
+            if (study.active()) {
+                browsing = true;
+                study.setForeground(false);
+            } else {
+                Bundle saved = new Bundle();
+                save(saved);
+                sourceId = 0;
+                page(new Loading("Library"));
+                if (saved.getBoolean("playing")) returnGame = Optional.of(saved);
+            }
+            library.open(0);
+        }
+
+        void leaveLibrary() {
+            if (browsing) {
+                library.close();
+                browsing = false;
+                study.setForeground(foreground);
+            } else if (returnGame.isPresent()) start(returnGame.get());
+            else home("");
+        }
+
+        void openStudy(AnalysisSession line, long id) {
+            browsing = false;
+            returnGame = Optional.empty();
+            study.close();
+            study.setForeground(foreground);
+            study.open(line, true, () -> library.open(id));
+        }
+
+        public void analysis() {
+            page(new Loading("Analysis"));
+            study.setForeground(foreground);
+            study.open(new AnalysisSession(new Chess()), true, () -> home(""));
+        }
+
+        public void inspect() {
+            active.ifPresent(game -> {
+                if (game.session.phase() != Survival.Phase.REVIEW) return;
+                jobs.invalidate();
+                study.setForeground(foreground);
+                study.open(AnalysisSession.fromBlunder(game.session), game.session.start().isWhiteToMove(),
+                        game::showBoard);
+            });
+        }
+
+        public void back(State state) {
+            if (state instanceof Practice.Screen) practice.routes.back();
+            else if (state instanceof LibraryController.Screen screen) {
+                if (screen.opened() != 0) library.show(0);
+                else leaveLibrary();
+            } else if (study.active()) study.back();
+            else if (sourceId != 0) returnToItem();
+            else home("");
+        }
+
+        private void returnToItem() {
+            page(new Loading("Library"));
+            library.open(sourceId);
+            sourceId = 0;
+        }
+    }
+
+    void startItem(Library.Item item, boolean white) {
+        page(new Loading("Survival"));
+        sourceId = item.id();
+        sourceWhite = white;
+        jobs.work(ticket -> {
+            if (item.game() && !store.training.trained(item.id(), white)) {
+                Pgn pgn = new Pgn(item.raw());
+                Map<Integer,Evaluation> found = Exercises.extract(pgn, white,
+                        (c, m) -> engines.evaluate(c, m, Stockfish.Mode.IMPORT),
+                        (i, n) -> imports.progress(ticket, item.title(), i, n));
+                if (jobs.current(ticket)) store.training.train(item.id(), pgn, white, found);
+            }
+            return store.training.resumeItem(item.id(), white);
+        }, session -> {
+            if (session == null) { home("No pending blunders for this side."); return; }
+            Game game = new Game(session, null);
             active = Optional.of(game);
             game.render();
             game.resumeTurn();
@@ -125,6 +308,7 @@ public final class TrainingController {
         private record Import(Pgn game, String saved) {}
 
         public void read(Intent intent) {
+            sourceId = 0;
             page(new Loading("Reading game…"));
             jobs.work(ticket -> new Import(new Pgn(PgnInput.payload(context, intent)), store.name()), data -> {
                 Pgn game = data.game();
@@ -193,6 +377,7 @@ public final class TrainingController {
             switch (requested) {
                 case RESTART -> update(session::restart);
                 case NEXT -> start(null);
+                case LIBRARY -> navigation.returnToItem();
                 case HOME -> home("");
                 case RETRY_ANALYSIS -> submit(pending.get());
                 case RETRY_MAIA -> opponent();
@@ -245,13 +430,13 @@ public final class TrainingController {
             Survival before = session;
             action = Optional.empty();
             setStatus(context.getString(R.string.maia_thinking));
-            update(() -> before.reply(engines.reply(before.board())));
+            update(() -> before.reply(engines.reply(before.board(), 2000, 1)));
         }
 
         private void update(Change change) {
             jobs.work(ticket -> {
                 Survival next = change.apply();
-                if (jobs.current(ticket)) store.save(next);
+                if (jobs.current(ticket) && next.id() > 0) store.save(next);
                 return next;
             }, next -> {
                 stopAnalysis();
@@ -272,7 +457,10 @@ public final class TrainingController {
                 emit();
                 jobs.later(this::showBoard, remaining);
             } else showBoard();
-            if (s.phase() == Survival.Phase.COMPLETE) {
+            if (s.phase() == Survival.Phase.COMPLETE && sourceId != 0) {
+                action = Optional.of(Action.LIBRARY);
+                emit();
+            } else if (s.phase() == Survival.Phase.COMPLETE) {
                 jobs.work(ticket -> store.pending(), n -> {
                     action = Optional.of(n > 0 ? Action.NEXT : Action.HOME);
                     emit();

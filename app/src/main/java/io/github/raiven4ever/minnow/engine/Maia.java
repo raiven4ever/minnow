@@ -67,15 +67,17 @@ public final class Maia implements AutoCloseable {
         return moves;
     }
 
-    public Chess.Move reply(Chess c) throws OrtException {
-        float[] logits = policy(c, 2000, 2000);
+    public Chess.Move reply(Chess c) throws OrtException { return reply(c, 2000, 1); }
+
+    public Chess.Move reply(Chess c, int rating, double temperature) throws OrtException {
+        float[] logits = policy(c, rating, rating);
         List<Chess.Move> legal = c.legal();
         double max = Double.NEGATIVE_INFINITY;
         for (Chess.Move move : legal) max = Math.max(max, logits[index(move, c.isWhiteToMove())]);
         double total = 0;
         double[] cumulative = new double[legal.size()];
         for (int i = 0; i < legal.size(); i++) {
-            total += Math.exp(logits[index(legal.get(i), c.isWhiteToMove())] - max);
+            total += Math.exp((logits[index(legal.get(i), c.isWhiteToMove())] - max) / temperature);
             cumulative[i] = total;
         }
         double draw = random.nextDouble() * total;

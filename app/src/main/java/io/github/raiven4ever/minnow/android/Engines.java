@@ -103,12 +103,13 @@ final class Engines implements AutoCloseable, Analysis.Source {
         }
     }
 
-    Chess.Move reply(Chess board) throws IOException {
+
+    Chess.Move reply(Chess board, int rating, double temperature) throws IOException {
         modelLock.lock();
         try {
             long start = SystemClock.elapsedRealtime();
             boolean cold = !maia.isPresent();
-            Chess.Move reply = model().reply(board);
+            Chess.Move reply = model().reply(board, rating, temperature);
             Log.d(TAG, "Maia " + (cold ? "cold" : "warm") + " reply in "
                     + (SystemClock.elapsedRealtime() - start) + " ms");
             return reply;

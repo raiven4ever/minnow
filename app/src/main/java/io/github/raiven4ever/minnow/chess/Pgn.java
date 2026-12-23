@@ -5,13 +5,15 @@ import java.util.regex.*;
 
 public final class Pgn {
     private static final Pattern TAG = Pattern.compile("\\[([\\w]+)\\s+\"((?:[^\"\\\\]++|\\\\.)*+)\"\\s*]");
-    private static final Pattern TOKEN = Pattern.compile("\\s+|\\{[^}]*\\}|;[^\\n\\r]*|\\(|\\)|\\d+\\.+|\\$\\d+|[^\\s{}();$]+");
+    static final Pattern TOKEN = Pattern.compile("\\s+|\\{[^}]*\\}|;[^\\n\\r]*|\\(|\\)|\\d+\\.+|\\$\\d+|[^\\s{}();$]+");
     private static final char OPEN = '(', CLOSE = ')';
     private static final int MAX_TOKEN = 20, MAX_PLIES = 2048, MAX_NAME = 128;
     private static final int MIN_POSITIONS = 2;
     private final SortedMap<String,String> tags = new TreeMap<>();
     private final List<Chess> positions = new ArrayList<>();
-    public final String raw, white, black, result;
+    final int movesOffset;
+    public final String raw, white, black, result, opening;
+    final String variation;
 
     public Pgn(String text) {
         raw = text;
@@ -19,6 +21,9 @@ public final class Pgn {
         int start = data.indexOf('[');
         if (start < 0) throw new IllegalArgumentException("Share a PGN with player names, or open a .pgn file.");
         start = readTags(data, start);
+        movesOffset = start;
+        opening = tags.getOrDefault("Opening", "").trim();
+        variation = tags.getOrDefault("Variation", "Main line");
         white = name("White");
         black = name("Black");
         if ("1".equals(tags.get("SetUp")) && !tags.containsKey("FEN")) throw invalid();
@@ -112,4 +117,5 @@ public final class Pgn {
     }
 
     public List<Chess> getPositions() { return Collections.unmodifiableList(positions); }
+    String variant() { return tags.getOrDefault("Variant", "Standard").trim().toLowerCase(Locale.ROOT); }
 }

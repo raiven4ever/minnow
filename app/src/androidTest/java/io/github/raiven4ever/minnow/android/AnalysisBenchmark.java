@@ -33,8 +33,11 @@ public final class AnalysisBenchmark extends Instrumentation {
             "b3c2", "e1g1", "e7e6", "f1e1", "e2a6", "f7f5", "f2e1", "c7c5", "c1g5", "f5g6"
     };
 
+    private boolean library;
+
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
+        library = arguments != null && Boolean.parseBoolean(arguments.getString("library"));
         start();
     }
 
@@ -50,6 +53,10 @@ public final class AnalysisBenchmark extends Instrumentation {
     }
 
     @Override public void onStart() {
+        if (library) {
+            LibraryCheck.run(this);
+            return;
+        }
         Bundle result = new Bundle();
         int failures = 0;
         try (Engines engines = new Engines(getTargetContext())) {

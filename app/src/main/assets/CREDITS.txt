@@ -16,3 +16,6 @@ Material Symbols Sharp by Google, Apache License 2.0, see Material-LICENSE.txt.
 https://fonts.google.com/icons
 Filled weight 500 glyphs, tinted with contrasting edges for chess pieces.
 The launcher icon adds a green background to the knight.
+
+Patricia by Adam Kulju, including Fathom. MIT licenses in Patricia-LICENSE.txt.
+https://github.com/Adam-Kulju/Patricia/tree/a2169f30ed4bb53a1d7ad98b2a105f09ffa2ecb8

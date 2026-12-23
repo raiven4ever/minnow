@@ -2,9 +2,13 @@
 
 Practice positions from your own chess games on Android. Share a PGN or choose a file, select your username and start Survival. Stockfish 19 finds blunders during import and grades training moves at depth 16. While you think, Maia 3 predicts likely moves so Stockfish can check them in advance. Maia plays the opponent at 2000. Everything runs locally.
 
+The working tree also includes a Library for PGNs and FENs, standalone Analysis, bot games and Recall. Use Play for Standard, Fischer Random, saved opening lines, custom setups and reduced material. Only Add to Recall creates puzzles. Patricia saves answers at creation so review works without an engine search. The published release may predate these changes.
+
 [Download the latest ARM64 APK](https://github.com/raiven4ever/minnow/releases/latest/download/Minnow.apk) · Android 7 or newer
 
 ## Development
+
+For user-story work, start with the [Minnow development workflow](docs/DEVELOPMENT_PLAN.md). The [architecture map](docs/ARCHITECTURE.md) and [Android design guide](docs/DESIGN_SYSTEM.md) describe the current implementation. Story sources and work records are local to the primary checkout.
 
 Use JDK 25, Android SDK 37, Python 3 and curl. From the project root run
 

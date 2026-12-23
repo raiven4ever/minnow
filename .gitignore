@@ -23,8 +23,15 @@ Thumbs.db
 /docs/design/references.md
 /docs/roadmap.md
 /docs/user-stories.md
+/docs/all-bots.json
 .codex-attachments/
 .codex/
+!/.codex/
+/.codex/*
+!/.codex/agents/
+/.codex/agents/*
+!/.codex/agents/minnow_*.toml
+/stories/
 .agents/
 .claude/
 AGENTS.md

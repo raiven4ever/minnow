@@ -102,6 +102,13 @@ private fun pieces(assets: AssetManager, side: Int) = buildMap {
 private fun Position.legal(i: Int) = targets and (1L shl i) != 0L
 private fun Position.display(i: Int) = if (white) i else LAST_SQUARE - i
 
+private fun canSlide(old: String, move: Chess.Move, position: Position): Boolean {
+    val source = old[move.from]
+    val target = old[move.to]
+    val ownRook = target.uppercaseChar() == 'R' && source.isUpperCase() == target.isUpperCase()
+    return source != '.' && !ownRook && position.arrow == null
+}
+
 @Composable
 internal fun ChessBoard(position: Position, modifier: Modifier, tap: (Int) -> Unit) {
     val assets = LocalContext.current.assets
@@ -111,7 +118,7 @@ internal fun ChessBoard(position: Position, modifier: Modifier, tap: (Int) -> Un
     SideEffect { previous = position.pieces }
     val move = position.last
     val slide = remember(position.pieces) {
-        val animate = old != position.pieces && move != null && old[move.from] != '.' && position.arrow == null
+        val animate = old != position.pieces && move != null && canSlide(old, move, position)
         Animatable(if (animate) 0f else 1f)
     }
     LaunchedEffect(slide) {
@@ -141,6 +148,34 @@ internal fun ChessBoard(position: Position, modifier: Modifier, tap: (Int) -> Un
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun BoardPreview(fen: String, modifier: Modifier) {
+    PreviewPieces(remember(fen) { Chess.parse(fen).board }, modifier)
+}
+
+@Composable
+internal fun PreviewPieces(board: String, modifier: Modifier, white: Boolean = true) {
+    val assets = LocalContext.current.assets
+    val position = remember(board, white) { Position(board, white, -1, 0L, null, null) }
+    BoxWithConstraints(modifier.aspectRatio(1f)) {
+        val pixels = (constraints.maxWidth / FILES).coerceAtLeast(1)
+        val icons = remember(pixels) { pieces(assets, pixels) }
+        Canvas(Modifier.matchParentSize()) {
+            BoardFrame(this, position, icons).drawPosition(position.pieces, 1f)
+        }
+    }
+}
+
+@Composable
+internal fun PieceIcon(piece: Char, modifier: Modifier) {
+    val assets = LocalContext.current.assets
+    BoxWithConstraints(modifier) {
+        val side = constraints.maxWidth
+        val icons = remember(side) { pieces(assets, side) }
+        androidx.compose.foundation.Image(icons.getValue(piece), null, Modifier.matchParentSize())
     }
 }
 

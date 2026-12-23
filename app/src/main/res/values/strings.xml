@@ -1,7 +1,5 @@
 <resources>
     <string name="app_name">Minnow</string>
-    <string name="position">Position to train</string>
-    <string name="empty_queue">Import a game to turn your blunders into survival exercises.</string>
     <string name="remember">Remember this player instead</string>
     <string name="progress">%1$d / %2$d</string>
     <string name="checking">Checking %1$s…</string>

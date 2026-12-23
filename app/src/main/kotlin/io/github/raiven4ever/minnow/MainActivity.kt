@@ -21,6 +21,10 @@ class MainActivity : ComponentActivity() {
         if (uri != null) controller.imports.read(Intent().setData(uri))
     }
 
+    private val libraryPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) controller.library.imports.read(Intent().setData(uri))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -28,8 +32,10 @@ class MainActivity : ComponentActivity() {
         controller.open(savedInstanceState, intent)
         setContent {
             val current = screen ?: return@setContent
-            BackHandler(current !is TrainingController.Home) { controller.home("") }
-            MinnowScreen(current, controller) { picker.launch(arrayOf("*/*")) }
+            BackHandler(current !is TrainingController.Home) { controller.navigation.back(current) }
+            MinnowScreen(current, controller, { picker.launch(arrayOf("*/*")) }) {
+                libraryPicker.launch(arrayOf("*/*"))
+            }
         }
     }
 

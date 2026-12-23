@@ -7,6 +7,28 @@ import static org.junit.Assert.*;
 public class ChessTest {
     @Test public void perft() { main(new String[0]); }
 
+    @Test public void switchTurnStartsAnIndependentRoot() {
+        Chess start = new Chess();
+        Chess source = start.play(start.resolve("e4"));
+        String fen = source.fen();
+        assertTrue(fen.endsWith(" b KQkq e3 0 1"));
+        Chess root = PositionEditor.switchTurn(source);
+        assertEquals(fen.replace(" b KQkq e3 ", " w KQkq - "), root.fen());
+        assertNull(root.getLastMove());
+        assertNull(root.getPrevious());
+        assertEquals(fen, source.fen());
+        assertSame(start, source.getPrevious());
+        assertEquals("e2e4", source.getLastMove().uci());
+        Chess later = Chess.parse("r3k3/8/8/8/8/8/8/4K2R w Kq - 13 22");
+        assertEquals("r3k3/8/8/8/8/8/8/4K2R b Kq - 13 22", PositionEditor.switchTurn(later).fen());
+    }
+
+    @Test public void cannotSwitchOutOfCheck() {
+        Chess checked = Chess.parse("4k3/8/8/8/8/8/4r3/4K3 w - - 0 1");
+        assertThrows(IllegalStateException.class, () -> PositionEditor.switchTurn(checked));
+        assertTrue(checked.isWhiteToMove());
+    }
+
     @Test public void invalidFen() {
         assertThrows(IllegalArgumentException.class, () -> Chess.parse("4k3/8/8/8/8/8/8/P3K3 w - - 0 1"));
         assertThrows(IllegalArgumentException.class, () -> Chess.parse("4k3/8/8/8/8/8/8/4K3 w K - 0 1"));

@@ -4,6 +4,7 @@ import io.github.raiven4ever.minnow.chess.Chess;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.*;
 import java.util.logging.Level;
@@ -13,7 +14,7 @@ import java.util.regex.*;
 public final class Stockfish implements AutoCloseable {
     public enum Mode { IMPORT, SURVIVAL }
     public static final int SURVIVAL_DEPTH = 16;
-    private static final Pattern INFO = Pattern.compile(" score (cp|mate) (-?\\d+) .* pv (\\S+)");
+    private static final Pattern INFO = Pattern.compile(" score (cp|mate) (-?\\d+) .* pv (\\S+)(.*)");
     private static final ScheduledExecutorService WATCHDOG = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "UCI watchdog");
         t.setDaemon(true);
@@ -73,7 +74,30 @@ public final class Stockfish implements AutoCloseable {
         return command.toString();
     }
 
-    public record Search(String move, Evaluation.Score score) {}
+    public record Search(String move, Evaluation.Score score, String pv) {
+        private static final int SHOWN_PLIES = 3;
+        private static final double CENTIPAWNS = 100;
+
+        public Search(String move, Evaluation.Score score) { this(move, score, move); }
+
+        /** UCI scores are relative to the mover. Display them from White's side. */
+        public String summary(Chess root) {
+            int value = root.isWhiteToMove() ? score.value() : -score.value();
+            String evaluation = score.mate() ? "Mate in " + Math.abs(value)
+                    : String.format(Locale.ROOT, "%+.2f", value / CENTIPAWNS);
+            StringBuilder text = new StringBuilder(evaluation).append(" ·");
+            Chess c = root;
+            String[] tokens = pv.trim().split("\\s+", SHOWN_PLIES + 1);
+            for (int i = 0; i < Math.min(SHOWN_PLIES, tokens.length); i++) {
+                Chess.Move next = c.resolve(tokens[i]);
+                if (c.isWhiteToMove()) text.append(' ').append(c.getFullmoveNumber()).append('.');
+                else if (i == 0) text.append(' ').append(c.getFullmoveNumber()).append("...");
+                text.append(' ').append(c.san(next));
+                c = c.play(next);
+            }
+            return text.toString();
+        }
+    }
 
     // One token per search. Only the worker reads UCI. A stop is scoped to the
     // interval from go to bestmove, even when a timer races the next search.
@@ -86,6 +110,11 @@ public final class Stockfish implements AutoCloseable {
         private Optional<Stockfish> engine = Optional.empty();
         private ScheduledFuture<?> timer;
         private boolean required, cancelled, expired;
+
+        public Control(int depth) {
+            this(depth, 0);
+            require();
+        }
 
         Control(int depth, long speculativeMs) {
             this(depth, speculativeMs, REQUIRED_MS);
@@ -105,7 +134,7 @@ public final class Stockfish implements AutoCloseable {
             });
         }
 
-        void cancel() {
+        public void cancel() {
             guard.run(() -> {
                 if (cancelled || expired) return;
                 cancelled = true;
@@ -201,7 +230,7 @@ public final class Stockfish implements AutoCloseable {
 
         private static Search score(Matcher info) {
             return new Search(info.group(3), new Evaluation.Score(info.group(1).equals("mate"),
-                    Integer.parseInt(info.group(2))));
+                    Integer.parseInt(info.group(2))), info.group(3) + info.group(4));
         }
 
         private static Search validate(String line, Search last, Chess.Move only, Control control) throws IOException {
@@ -232,9 +261,7 @@ public final class Stockfish implements AutoCloseable {
 
     private static Control required(Mode mode) {
         if (mode == Mode.IMPORT) return null;
-        Control control = new Control(SURVIVAL_DEPTH, 0);
-        control.require();
-        return control;
+        return new Control(SURVIVAL_DEPTH);
     }
 
     @Override public void close() {

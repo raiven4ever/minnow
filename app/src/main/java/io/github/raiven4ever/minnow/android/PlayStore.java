@@ -1,0 +1,88 @@
+package io.github.raiven4ever.minnow.android;
+
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import io.github.raiven4ever.minnow.chess.Chess;
+import io.github.raiven4ever.minnow.training.Bot;
+import io.github.raiven4ever.minnow.training.Match;
+import io.github.raiven4ever.minnow.training.Rating;
+import java.util.Map;
+import java.util.Optional;
+
+final class PlayStore {
+    private static final int ONE_ROW = 1;
+    private final Store store;
+    PlayStore(Store store) { this.store = store; }
+
+    static void install(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE ratings(skill TEXT PRIMARY KEY, points REAL, games INTEGER)");
+        db.execSQL("CREATE TABLE match_state(slot INTEGER PRIMARY KEY, skill TEXT,title TEXT,start TEXT,"
+                + " moves TEXT, bot TEXT, white INTEGER, rated INTEGER, points REAL, games INTEGER)");
+        shortcuts(db);
+        DeckStore.install(db);
+    }
+
+    static void upgradeShortcuts(SQLiteDatabase db) {
+        db.execSQL("DROP TRIGGER drop_shortcut");
+        db.execSQL("ALTER TABLE shortcuts RENAME TO earlier");
+        shortcuts(db);
+        db.execSQL("INSERT INTO shortcuts SELECT *,'' FROM earlier");
+        db.execSQL("DROP TABLE earlier");
+    }
+
+    private static void shortcuts(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE shortcuts(item INTEGER, ply INTEGER, opening INTEGER, favorite INTEGER,"
+                + " pinned INTEGER, line TEXT NOT NULL, PRIMARY KEY(item,ply,opening,line))");
+        db.execSQL("CREATE TRIGGER drop_shortcut AFTER DELETE ON library BEGIN "
+                + "DELETE FROM shortcuts WHERE item=OLD.id; END");
+    }
+
+    Map<String,Rating> ratings() {
+        Map<String,Rating> result = new java.util.concurrent.ConcurrentSkipListMap<>();
+        try (Cursor c = store.getReadableDatabase().rawQuery("SELECT * FROM ratings", null)) {
+            while (c.moveToNext()) result.put(c.getString(0), rating(c, 1));
+        }
+        return result;
+    }
+
+    private static Rating rating(Cursor c, int i) { return new Rating(c.getDouble(i), c.getInt(i + 1)); }
+
+    Optional<Match> resume() {
+        try (Cursor c = store.getReadableDatabase().rawQuery("SELECT * FROM match_state", null)) {
+            if (!c.moveToFirst()) return Optional.empty();
+            Chess board = Chess.parse(c.getString(3));
+            String moves = c.getString(4);
+            if (!moves.isEmpty()) for (String token : moves.split(" ")) board = board.play(board.resolve(token));
+            return Optional.of(new Match(c.getString(1), c.getString(2), c.getString(3), moves,
+                    Bot.parse(c.getString(5)), c.getInt(6) != 0, c.getInt(7) != 0, rating(c, 8), board));
+        }
+    }
+
+    void begin(Match game) {
+        store.transaction(db -> {
+            db.execSQL("INSERT INTO match_state VALUES(1,?,?,?,?,?,?,?,?,?)", new Object[]{game.skill(),
+                    game.title(), game.start(), game.moves(), game.bot().encode(), game.white(), game.rated(),
+                    game.before().points(), game.before().games()});
+            if (game.rated()) db.execSQL("INSERT OR IGNORE INTO ratings VALUES(?,?,?)",
+                    new Object[]{game.skill(), game.before().points(), game.before().games()});
+        });
+    }
+
+    Match commit(Match prior, Match next, boolean resign) {
+        store.transaction(db -> {
+            String[] match = {prior.skill(), prior.moves()};
+            String key = "slot=1 AND skill=? AND moves=?";
+            if (!resign && next.board().outcome() == null) {
+                android.content.ContentValues update = new android.content.ContentValues();
+                update.put("moves", next.moves());
+                if (db.update("match_state", update, key, match) != ONE_ROW) throw new IllegalStateException();
+            } else {
+                if (db.delete("match_state", key, match) != ONE_ROW) throw new IllegalStateException();
+                Rating after = next.finish(resign);
+                if (next.rated()) db.execSQL("UPDATE ratings SET points=?, games=? WHERE skill=?",
+                        new Object[]{after.points(), after.games(), next.skill()});
+            }
+        });
+        return next;
+    }
+}

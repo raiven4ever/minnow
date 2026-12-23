@@ -1,5 +1,11 @@
 package io.github.raiven4ever.minnow.ui
 
+import io.github.raiven4ever.minnow.android.LibraryController
+import io.github.raiven4ever.minnow.android.Practice
+import io.github.raiven4ever.minnow.ui.practice.PracticeScreen
+import io.github.raiven4ever.minnow.android.StudyController
+import io.github.raiven4ever.minnow.ui.library.LibraryScreen
+import io.github.raiven4ever.minnow.ui.analysis.StudyScreen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -39,20 +46,35 @@ import io.github.raiven4ever.minnow.ui.theme.ink
 import io.github.raiven4ever.minnow.ui.theme.palette
 
 @Composable
-internal fun MinnowScreen(state: TrainingController.State, controller: TrainingController, pick: () -> Unit) {
+internal fun MinnowScreen(
+    state: TrainingController.State,
+    controller: TrainingController,
+    pick: () -> Unit,
+    libraryPick: () -> Unit
+) {
+    val pages = rememberSaveableStateHolder()
     MaterialTheme(colorScheme = palette) {
         Surface(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+                if (state is LibraryController.Screen) {
+                    pages.SaveableStateProvider("library") { LibraryScreen(state, controller.library, libraryPick) }
+                    return@BoxWithConstraints
+                }
                 val height = maxHeight
-                key(state.javaClass) {
+                val material = (state as? Practice.Screen)?.page == Practice.Page.MATERIAL
+                key(state.javaClass, (state as? Practice.Screen)?.page) {
                     Column(
                         Modifier.widthIn(max = 560.dp).fillMaxWidth()
-                            .verticalScroll(rememberScrollState()).heightIn(min = height)
-                            .padding(vertical = 12.dp),
+                            .then(if (material) Modifier.fillMaxSize()
+                                else Modifier.verticalScroll(rememberScrollState()))
+                            .heightIn(min = height)
+                            .padding(top = 4.dp, bottom = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         when (state) {
+                            is Practice.Screen -> PracticeScreen(state, controller.practice)
+                            is StudyController.Study -> StudyScreen(state, controller)
                             is Home -> HomeScreen(state, controller, pick)
                             is Loading -> {
                                 Heading(state.title)

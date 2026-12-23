@@ -20,6 +20,12 @@ public final class PgnInput {
                     || intent.getClipData() != null || intent.getData() != null);
     }
 
+    static String checked(String text) {
+        if (text.length() > LIMIT || text.getBytes(StandardCharsets.UTF_8).length > LIMIT)
+            throw new IllegalArgumentException("Choose one game or position under 512 KB.");
+        return text;
+    }
+
     static String payload(Context context, Intent intent) throws IOException {
         Uri uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri.class);
         if (uri == null) uri = intent.getData();
@@ -34,7 +40,7 @@ public final class PgnInput {
     private static String text(Intent intent) throws IOException {
         CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
         if (text == null && hasClip(intent)) text = intent.getClipData().getItemAt(0).getText();
-        if (text != null && text.length() <= LIMIT) return text.toString();
+        if (text != null) return checked(text.toString());
         throw new IOException("Share the game as PGN text or a .pgn file.");
     }
 

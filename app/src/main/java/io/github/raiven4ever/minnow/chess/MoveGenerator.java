@@ -48,12 +48,18 @@ final class MoveGenerator {
 
     private boolean candidate(int a, int b) {
         char target = board.charAt(b);
+        if (FischerRandom.target(position, a, target))
+            return FischerRandom.castle(position, a, b);
         if (target != '.' && Character.isUpperCase(target) == white) return false;
         char piece = Character.toUpperCase(board.charAt(a));
         if (piece == PAWN) return pawnMove(a, b, target);
-        if (piece == 'K' && a == (white ? 60 : 4) && Math.abs(b - a) == Chess.CASTLE_DISTANCE)
+        if (ordinaryCastle(piece, a, b))
             return castle(a, b);
         return attacks(a, b);
+    }
+
+    private boolean ordinaryCastle(char piece, int a, int b) {
+        return !position.random && piece == 'K' && a == (white ? 60 : 4) && Math.abs(b - a) == Chess.CASTLE_DISTANCE;
     }
 
     private boolean pawnMove(int a, int b, char target) {

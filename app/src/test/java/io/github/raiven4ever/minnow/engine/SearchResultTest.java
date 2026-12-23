@@ -26,9 +26,25 @@ public class SearchResultTest {
                 new java.io.StringReader(exact + cutoff)), null, Stockfish.Mode.IMPORT);
         assertEquals(c.resolve("c5").uci(),result.move());
         assertEquals(cp(410),result.score());
+        assertEquals("c4c5 d6c6", result.pv());
         assertThrows(java.io.IOException.class, () -> Stockfish.result(
                 new java.io.BufferedReader(new java.io.StringReader(cutoff)), null, Stockfish.Mode.IMPORT));
         assertThrows(java.io.IOException.class, () -> Stockfish.result(
                 new java.io.BufferedReader(new java.io.StringReader(exact + cutoff)), c.resolve("Ka2"), Stockfish.Mode.IMPORT));
+    }
+
+    @Test public void mateForBlackUsesDistanceAndSan() {
+        Chess board = new Chess();
+        for (String san : new String[]{"f3", "e5", "g4"}) board = board.play(board.resolve(san));
+        Stockfish.Search result = new Stockfish.Search("d8h4", new Evaluation.Score(true, 1));
+        assertEquals("Mate in 1 · 2... Qh4#", result.summary(board));
+    }
+
+    @Test public void readablePrincipalVariationFromEitherSide() {
+        Chess board = new Chess();
+        Stockfish.Search start = new Stockfish.Search("e2e4", cp(40), "e2e4 e7e5 g1f3 b8c6");
+        assertEquals("+0.40 · 1. e4 e5 2. Nf3", start.summary(board));
+        Chess after = board.play(board.resolve("e4"));
+        assertEquals("-0.40 · 1... e5", new Stockfish.Search("e7e5", cp(40)).summary(after));
     }
 }

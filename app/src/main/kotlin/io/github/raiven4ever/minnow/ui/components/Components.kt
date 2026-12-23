@@ -74,7 +74,7 @@ internal fun Command(
             Symbol(icon, LocalContentColor.current)
             Spacer(Modifier.width(8.dp))
         }
-        Text(title, fontSize = 18.sp, lineHeight = 24.sp)
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp)
     }
 }
 

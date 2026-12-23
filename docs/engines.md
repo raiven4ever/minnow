@@ -50,3 +50,15 @@ All 30 trials completed without engine failures. Depth 16 matched all ten depth-
 ## Before distribution
 
 The project UNLICENSE does not cover third-party components. Keep the notices under assets, prepare the matching Stockfish source, network and build instructions for recipients, and confirm the rights for the Maia weights, conversion, reference code, other dependencies and any embedded Gotham faces. The [Maia model card](https://huggingface.co/UofTCSSLab/Maia3-5M) distinguishes the paper's license from code and weights. The included debug builds are for local testing.
+
+## Bot play and Recall
+
+The runtime registry in `assets/calibration.txt` contains all 594 supplied estimates. Regenerate it with `python tools/calibration.py` after preparing the model and placing the original snapshot in `docs/all-bots.json`. The script checks model identity and fixed parameters. The Windows calibration is an estimate on Android. Edited profiles have no calibrated rating.
+
+[Patricia source](https://github.com/Adam-Kulju/Patricia/tree/a2169f30ed4bb53a1d7ad98b2a105f09ffa2ecb8) supplies the two PIE executables packaged as `libpatricia.so`. Keep the Patricia and Fathom notices. From the upstream engine directory, build with Android NDK r28c Clang for each target (`aarch64` for arm64-v8a and `x86_64` for x86_64). Copy the result into the matching `app/src/main/jniLibs` directory.
+
+```sh
+clang++ --target=${target}-linux-android24 src/patricia.cpp src/fathom/src/tbprobe.c -O3 -DNDEBUG -std=c++20 -ffast-math -static-libstdc++ -fPIE -pie -s -Wl,-z,max-page-size=16384 -o libpatricia.so
+```
+
+Preparation requests every legal move at depth 6. If Patricia reports incomplete scores or another line beats its own bestmove, search again at increasing depths through 10. Each attempt uses its own complete set of scores. Fail without enrolling the card if none agrees. Existing answers never trigger this search.

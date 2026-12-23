@@ -8,6 +8,8 @@ public final class Chess {
 
     String board = "rnbqkbnrpppppppp" + "................................" + "PPPPPPPPRNBQKBNR";
     boolean white = true;
+    boolean random;
+    public boolean isRandom() { return random; }
     String rights = "KQkq";
     int ep = -1;
     int half, full = 1;
@@ -85,6 +87,7 @@ public final class Chess {
         Chess next = new Chess();
         next.white = !white;
         next.rights = rights;
+        next.random = random;
         int a = move.from(), b = move.to();
         char[] squares = board.toCharArray();
         char piece = squares[a];
@@ -96,9 +99,13 @@ public final class Chess {
         squares[b] = move.promotion() == '.' ? piece : move.promotion();
         switch (Character.toUpperCase(piece)) {
             case 'P' -> move.applyPawn(next, squares, ep);
-            case 'K' -> move.applyKing(next, squares);
+            case 'K' -> {
+                if (random) FischerRandom.apply(next, a, b, squares);
+                else move.applyKing(next, squares);
+            }
             default -> { /* Ordinary move. */ }
         }
+        if (random) next.rights = FischerRandom.remove(FischerRandom.remove(next.rights, a), b);
         Move.removeRookRight(next, a);
         Move.removeRookRight(next, b);
         next.board = new String(squares);

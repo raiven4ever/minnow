@@ -9,12 +9,16 @@ record Notation(String board, int ep) {
     String format(Move move, List<Move> moves) {
         int a = move.from(), b = move.to();
         char type = Character.toUpperCase(board.charAt(a));
-        if (type == 'K' && Math.abs(a-b) == CASTLE_DISTANCE) return b > a ? "O-O" : "O-O-O";
+        if (type == 'K' && castle(a,b)) return b > a ? "O-O" : "O-O-O";
         boolean capture = board.charAt(b) != '.' || (type == 'P' && b == ep);
         String prefix = type == 'P' ? (capture ? square(a).substring(0, 1) : "")
                 : type + disambiguate(move, moves);
         return prefix + (capture ? "x" : "") + square(b)
                 + (move.promotion() == EMPTY ? "" : "=" + Character.toUpperCase(move.promotion()));
+    }
+
+    private boolean castle(int a, int b) {
+        return Math.abs(a-b) == CASTLE_DISTANCE || board.charAt(b) == (Character.isUpperCase(board.charAt(a)) ? 'R' : 'r');
     }
 
     private String disambiguate(Move move, List<Move> moves) {
