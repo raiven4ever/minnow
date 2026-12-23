@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 
 private const val MAX_SHARED_CHARACTERS = 200_000
 
-private fun share(context: Context, list: List<Item>) {
+internal fun share(context: Context, list: List<Item>) {
     if (list.sumOf { it.raw.length.toLong() + 2 } > MAX_SHARED_CHARACTERS) {
         Toast.makeText(context, "Selection is too large to share as text.", Toast.LENGTH_LONG).show()
         return
@@ -70,6 +70,7 @@ internal fun ColumnScope.ItemPage(item: Item, browser: Browser, controller: Libr
     var white by remember { mutableStateOf("White") }
     val host = controller.practice
     LibraryBar(item.title, { controller.show(0) }) {
+        if (item.game) PgnExport(item.raw)
         if (item.deleted == 0L) TextButton(onClick = { edit = !edit }) { Text(if (edit) "Done" else "Edit") }
     }
     if (edit) {

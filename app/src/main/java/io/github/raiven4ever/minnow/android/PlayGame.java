@@ -8,12 +8,14 @@ import java.io.IOException;
 import java.util.Optional;
 
 public final class PlayGame {
-    public record View(Match match, TrainingController.Position position, boolean promoting, String result, String move) {}
+    public record View(Match match, TrainingController.Position position, boolean promoting, String result, String move,
+                       Library.Item archive) {}
     private final Practice host;
     private final StudyBoard input = new StudyBoard();
     final Session session = new Session();
     private Match current;
     private String result = "";
+    private Optional<Library.Item> archive = Optional.empty();
 
     PlayGame(Practice host) { this.host = host; }
 
@@ -22,7 +24,7 @@ public final class PlayGame {
         Chess before = board.getPrevious();
         String move = before == null ? "" : before.getFullmoveNumber()
                 + (before.isWhiteToMove() ? ". " : "… ") + before.san(board.getLastMove());
-        return new View(current, input.snapshot(board), input.promoting(), result, move);
+        return new View(current, input.snapshot(board), input.promoting(), result, move, archive.orElse(null));
     }
 
     public void start() {
@@ -38,6 +40,7 @@ public final class PlayGame {
     void resume(Match match) {
         current = match;
         result = "";
+        archive = Optional.empty();
         input.orient(match.white());
         host.show(Practice.Page.GAME);
         reply();
@@ -84,18 +87,27 @@ public final class PlayGame {
         host.work(() -> host.games.commit(prior, prior.advance(move), false), this::accept);
     }
 
-    public void resign() {
-        Match prior = current;
-        host.work(() -> host.games.commit(prior, prior, true), match -> {
-            result = "You resigned";
+    public void save() {
+        if (host.jobs.busy() || !archive.isPresent()) return;
+        Library.Item item = archive.get();
+        if (item.id() != 0) return;
+        host.work(() -> host.library.add(true, item.raw(), item.title(), "", 0), id -> {
+            archive = Optional.of(new Library.Item(id, item.title(), true, item.raw(), item.fen(), 0,
+                    item.collections()));
             host.emit();
         });
     }
 
-    private void accept(Match match) {
-        current = match;
+    public void resign() {
+        Match prior = current;
+        host.work(() -> host.games.commit(prior, prior, true), this::accept);
+    }
+
+    private void accept(PlayStore.Update update) {
+        current = update.match();
         input.clear();
-        result = Optional.ofNullable(match.board().outcome()).orElse("");
+        result = update.result();
+        archive = update.archive();
         host.emit();
         if (result.isEmpty()) host.jobs.later(this::reply, TrainingController.SLIDE_MS);
     }

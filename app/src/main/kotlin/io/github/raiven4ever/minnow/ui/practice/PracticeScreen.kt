@@ -64,6 +64,7 @@ internal fun ColumnScope.PracticeScreen(state: Practice.Screen, host: Practice) 
 @Composable
 private fun ColumnScope.Modes(host: Practice, loading: Boolean) {
     LibraryBar("Play modes", host.routes::back) {
+        GameSettingsButton(host.settings)
         TextButton(enabled = !loading, onClick = {
             host.setup.standard(false)
             host.show(Page.BOTS)

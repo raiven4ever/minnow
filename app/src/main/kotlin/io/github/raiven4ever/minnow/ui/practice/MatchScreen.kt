@@ -12,6 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import io.github.raiven4ever.minnow.ui.library.share
+import io.github.raiven4ever.minnow.ui.library.PgnExport
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,7 +128,8 @@ private fun MatchHeading(host: Practice, game: io.github.raiven4ever.minnow.trai
 @Composable
 private fun ColumnScope.Result(host: Practice, view: PlayGame.View) {
     val game = view.match
-    LibraryBar(game.title, host.routes::back)
+    val item = requireNotNull(view.archive)
+    LibraryBar(game.title, host.routes::back) { PgnExport(item.raw) }
     PreviewPieces(game.board.board, Modifier.size(254.dp), game.white)
     Title(view.result.substringBefore(" by "))
     val reason = view.result.substringAfter(" by ", "").replaceFirstChar { it.uppercase() }
@@ -141,6 +145,12 @@ private fun ColumnScope.Result(host: Practice, view: PlayGame.View) {
             fontWeight = FontWeight.Bold, color = green)
     } else Copy("Unrated game")
     Space()
+    val context = LocalContext.current
+    val saved = item.id > 0
+    Copy(if (saved) "Saved to Library · Games" else "Leaving without saving discards this game.", size = 15)
+    ActionPair(if (saved) "Open game" else "Save to Library", "Share PGN", {
+        if (saved) host.item(item.id) else host.game.save()
+    }) { share(context, listOf(item)) }
     Command("Done", primary = true, click = host.routes::back)
 }
 

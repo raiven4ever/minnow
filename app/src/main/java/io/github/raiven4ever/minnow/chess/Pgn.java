@@ -13,7 +13,7 @@ public final class Pgn {
     private final List<Chess> positions = new ArrayList<>();
     final int movesOffset;
     public final String raw, white, black, result, opening;
-    final String variation;
+    final String variation, variant;
 
     public Pgn(String text) {
         raw = text;
@@ -24,12 +24,20 @@ public final class Pgn {
         movesOffset = start;
         opening = tags.getOrDefault("Opening", "").trim();
         variation = tags.getOrDefault("Variation", "Main line");
+        variant = tags.getOrDefault("Variant", "Standard").trim().toLowerCase(Locale.ROOT);
         white = name("White");
         black = name("Black");
         if ("1".equals(tags.get("SetUp")) && !tags.containsKey("FEN")) throw invalid();
         Chess c = tags.containsKey("FEN") ? Chess.parse(tags.get("FEN")) : new Chess();
         positions.add(c);
-        result = readMoves(data, start);
+        result = validatedResult(readMoves(data, start));
+    }
+
+    private String validatedResult(String end) {
+        // Resignation before the first move requires matching decisive results.
+        if (positions.size() < MIN_POSITIONS && !(end.matches("1-0|0-1")
+                && end.equals(tags.get("Result")))) throw invalid();
+        return end.isEmpty() ? tags.getOrDefault("Result", "*") : end;
     }
 
     private int readTags(String data, int start) {
@@ -47,14 +55,13 @@ public final class Pgn {
     }
 
     private String readMoves(String data, int start) {
-        String end = null;
+        String end = "";
         for (String token : mainLine(data, start)) {
-            if (end != null) throw new IllegalArgumentException("Import one game at a time.");
+            if (!end.isEmpty()) throw new IllegalArgumentException("Import one game at a time.");
             if (token.matches("1-0|0-1|1/2-1/2|\\*")) end = token;
             else if (!token.matches("\\d+\\.+|\\.{3}|[?!]+|e\\.p\\.")) addMove(positions, token);
         }
-        if (positions.size() < MIN_POSITIONS) throw invalid();
-        return end == null ? tags.getOrDefault("Result", "*") : end;
+        return end;
     }
 
     private static List<String> mainLine(String data, int start) {
@@ -117,5 +124,4 @@ public final class Pgn {
     }
 
     public List<Chess> getPositions() { return Collections.unmodifiableList(positions); }
-    String variant() { return tags.getOrDefault("Variant", "Standard").trim().toLowerCase(Locale.ROOT); }
 }

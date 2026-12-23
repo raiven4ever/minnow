@@ -20,29 +20,56 @@ final class PracticeCheck {
         Bot random = bots.nearest(Rating.seed(null), true);
         require(!random.maia(), "Incompatible Chess960 engine");
         play(store, context, random);
+        manual(store, standard);
         deck(store, context);
         variation(context);
     }
 
     private static void play(Store store, Context context, Bot bot) throws IOException {
-        PlayStore games = new PlayStore(store);
+        PlayStore games = new PlayStore(store, () -> true);
         Chess board = FischerRandom.start(new Random(16));
         Match match = new Match("Fischer Random", "Test", board.fen(), "", bot, false, true, Rating.seed(null), board);
         games.begin(match);
         try (PlayerEngine engine = new PlayerEngine(context.getApplicationInfo().nativeLibraryDir + "/libstockfish.so")) {
-            match = games.commit(match, match.advance(engine.play(board, bot)), false);
+            match = games.commit(match, match.advance(engine.play(board, bot)), false).match();
         }
         Match resumed = games.resume().orElseThrow(IllegalStateException::new);
         require(resumed.board().fen().equals(match.board().fen()), "Paused board lost");
-        games.commit(resumed, resumed, true);
+        Library library = new Library(store);
+        int count = library.load().items().size();
+        PlayStore.Update result = games.commit(resumed, resumed, true);
+        Library.Item item = result.archive().orElseThrow(IllegalStateException::new);
+        require(library.load().items().contains(item), "Finished game missing from Library");
+        require(library.match(true, item.raw()) == item.id(), "Saved PGN identity changed");
+        require(!games.resume().isPresent(), "Finished game still paused");
         require(games.ratings().get(match.skill()).games() == 1, "Resignation not scored");
         try {
             games.commit(resumed, resumed, true);
         } catch (IllegalStateException expected) {
             require(games.ratings().get(match.skill()).games() == 1, "Double grade");
+            require(library.load().items().size() == count + 1, "Double save");
             return;
         }
         throw new IllegalStateException("Double result accepted");
+    }
+
+    private static void manual(Store store, Bot bot) {
+        PlayStore games = new PlayStore(store, () -> false);
+        Library library = new Library(store);
+        int count = library.load().items().size();
+        Chess board = new Chess();
+        Match match = new Match("Standard", "Standard", board.fen(), "", bot, true, false, Rating.seed(null), board);
+        games.begin(match);
+        for (String move : new String[]{"f3", "e5", "g4"}) {
+            match = games.commit(match, match.advance(match.board().resolve(move)), false).match();
+        }
+        PlayStore.Update end = games.commit(match, match.advance(match.board().resolve("Qh4")), false);
+        Library.Item item = end.archive().orElseThrow(IllegalStateException::new);
+        require(item.id() == 0 && library.load().items().size() == count, "Unexpected automatic save");
+        require(item.raw().contains("Qh4# 0-1"), "Missing final bot move");
+        library.add(true, item.raw(), item.title(), "", 0);
+        require(library.load().items().size() == count + 1, "Manual save failed");
+        require(new DeckStore(store).load().cards().isEmpty(), "Unexpected puzzles");
     }
 
     private static void deck(Store store, Context context) throws IOException {

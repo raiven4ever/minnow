@@ -13,7 +13,7 @@ public record LibraryEntry(boolean game, String title, String raw, String fen, S
     public static LibraryEntry from(Pgn pgn) {
         List<Chess> line = pgn.getPositions();
         String root = line.get(0).fen();
-        String variant = pgn.variant();
+        String variant = pgn.variant;
         StringBuilder key = new StringBuilder("G ").append(variant.length()).append(':').append(variant)
                 .append(' ').append(position(root));
         for (int i = 1; i < line.size(); i++) key.append(' ').append(line.get(i).getLastMove().uci());

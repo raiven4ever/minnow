@@ -3,6 +3,9 @@ package io.github.raiven4ever.minnow.android;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import io.github.raiven4ever.minnow.chess.Chess;
+import io.github.raiven4ever.minnow.chess.LibraryEntry;
+import io.github.raiven4ever.minnow.training.MatchPgn;
+import java.util.Collections;
 import io.github.raiven4ever.minnow.training.Bot;
 import io.github.raiven4ever.minnow.training.Match;
 import io.github.raiven4ever.minnow.training.Rating;
@@ -12,7 +15,12 @@ import java.util.Optional;
 final class PlayStore {
     private static final int ONE_ROW = 1;
     private final Store store;
-    PlayStore(Store store) { this.store = store; }
+    private final java.util.function.BooleanSupplier autoSave;
+
+    PlayStore(Store store, java.util.function.BooleanSupplier autoSave) {
+        this.store = store;
+        this.autoSave = autoSave;
+    }
 
     static void install(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE ratings(skill TEXT PRIMARY KEY, points REAL, games INTEGER)");
@@ -68,21 +76,38 @@ final class PlayStore {
         });
     }
 
-    Match commit(Match prior, Match next, boolean resign) {
+    record Update(Match match, String result, Optional<Library.Item> archive) {}
+
+    Update commit(Match prior, Match next, boolean resign) {
+        String result = resign ? "You resigned" : next.board().outcome();
+        if (result != null) return finish(prior, next, resign, result);
         store.transaction(db -> {
             String[] match = {prior.skill(), prior.moves()};
             String key = "slot=1 AND skill=? AND moves=?";
-            if (!resign && next.board().outcome() == null) {
-                android.content.ContentValues update = new android.content.ContentValues();
-                update.put("moves", next.moves());
-                if (db.update("match_state", update, key, match) != ONE_ROW) throw new IllegalStateException();
-            } else {
-                if (db.delete("match_state", key, match) != ONE_ROW) throw new IllegalStateException();
+            android.content.ContentValues update = new android.content.ContentValues();
+            update.put("moves", next.moves());
+            if (db.update("match_state", update, key, match) != ONE_ROW) throw new IllegalStateException();
+        });
+        return new Update(next, "", Optional.empty());
+    }
+
+    private Update finish(Match prior, Match next, boolean resign, String result) {
+        LibraryEntry entry = LibraryEntry.parse(true, MatchPgn.write(next, resign));
+        long[] id = new long[1];
+        // Commit the game, rating and removal of the resumable match together.
+        store.transaction(db -> {
+            String[] match = {prior.skill(), prior.moves()};
+            if (db.delete("match_state", "slot=1 AND skill=? AND moves=?", match) != ONE_ROW)
+                throw new IllegalStateException("Match already finished");
+            if (autoSave.getAsBoolean()) id[0] = LibraryRows.insert(db, entry, entry.title());
+            if (next.rated()) {
                 Rating after = next.finish(resign);
-                if (next.rated()) db.execSQL("UPDATE ratings SET points=?, games=? WHERE skill=?",
+                db.execSQL("UPDATE ratings SET points=?, games=? WHERE skill=?",
                         new Object[]{after.points(), after.games(), next.skill()});
             }
         });
-        return next;
+        Library.Item item = new Library.Item(id[0], entry.title(), true, entry.raw(), entry.fen(), 0,
+                Collections.emptyList());
+        return new Update(next, result, Optional.of(item));
     }
 }

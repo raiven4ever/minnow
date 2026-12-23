@@ -22,6 +22,7 @@ public final class Practice {
     final TrainingJobs jobs = new TrainingJobs(this::failed);
     private final Consumer<TrainingController.State> publish;
     public final Bots bots;
+    public final GameSettings settings;
     public final PlaySetup setup = new PlaySetup(this);
     public final PlayGame game = new PlayGame(this);
     public final Editor editor = new Editor(this);
@@ -41,7 +42,8 @@ public final class Practice {
         this.publish = publish;
         this.engines = engines;
         this.store = store;
-        games = new PlayStore(store);
+        settings = new GameSettings(parent.context);
+        games = new PlayStore(store, settings::isAutoSave);
         bots = new Bots(parent.context);
         library = new Library(store);
         recall = new Recall(this);
