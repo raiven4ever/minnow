@@ -52,7 +52,7 @@ final class Engines implements AutoCloseable, Analysis.Source {
         long start = SystemClock.elapsedRealtime();
         try {
             Stockfish.Search result = engine().search(root, move, control);
-            Log.d(TAG, "Depth " + control.depth + (move == null ? " best " : " candidate ")
+            Log.d(TAG, control.limit.command() + (move == null ? " best " : " candidate ")
                     + (SystemClock.elapsedRealtime() - start) + " ms");
             return result;
         } catch (CancellationException cancelled) {

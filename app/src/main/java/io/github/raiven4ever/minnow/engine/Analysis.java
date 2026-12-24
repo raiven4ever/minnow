@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -20,11 +19,9 @@ public final class Analysis {
         List<Chess.Move> predict(Chess board) throws IOException;
     }
 
-    private static final long BUDGET_MS = 8000;
-    private static final long SEARCH_MS = 3000;
     private final Chess board;
     private final Source source;
-    private final int depth;
+    private final SearchLimit limit;
     private final Map<Chess.Move, Evaluation.Score> scores = new ConcurrentHashMap<>();
     private Chess.Move best;
     private final Guard guard = new Guard();
@@ -32,21 +29,21 @@ public final class Analysis {
     private Chess.Move candidate;
     private final AtomicReference<Chess.Move> submitted = new AtomicReference<>();
     private final AtomicBoolean cancelled = new AtomicBoolean();
-    private long deadline;
 
     public Analysis(Chess board, Source source, int depth) {
+        this(board, source, new SearchLimit(SearchLimit.Kind.DEPTH, depth));
+    }
+
+    public Analysis(Chess board, Source source, SearchLimit limit) {
         this.board = board;
         this.source = source;
-        this.depth = depth;
+        this.limit = limit;
     }
 
     public boolean submit(Chess.Move move) {
         return guard.get(() -> {
             if (cancelled.get() || !submitted.compareAndSet(null, move)) throw new IllegalStateException("Turn closed");
-            active.ifPresent(control -> {
-                if (candidate == null || candidate.equals(move)) control.require();
-                else control.cancel();
-            });
+            if (candidate != null && !candidate.equals(move)) active.ifPresent(Stockfish.Control::cancel);
             return scores.containsKey(move);
         });
     }
@@ -59,11 +56,10 @@ public final class Analysis {
     }
 
     private boolean thinking() {
-        return !cancelled.get() && submitted.get() == null && deadline - System.nanoTime() > 0;
+        return !cancelled.get() && submitted.get() == null;
     }
 
     public void start(Executor worker, Executor prediction) {
-        deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(BUDGET_MS);
         worker.execute(() -> {
             if (!thinking() || !prepare(null) || !thinking()) return;
             // A cold ONNX session must not delay a required Stockfish search.
@@ -93,8 +89,8 @@ public final class Analysis {
             search(move, false);
             return true;
         } catch (IOException | CancellationException ignored) {
-            // Submission, budget exhaustion or an engine failure ends speculation.
-            // grade() will request any missing score with a fresh time limit.
+            // Submission, cancellation or an engine failure ends speculation.
+            // grade() will request any missing score using the same search limit.
             return false;
         }
     }
@@ -103,10 +99,8 @@ public final class Analysis {
         return guard.get(() -> {
             if (cancelled.get() || (!required && !thinking())) throw new CancellationException();
             candidate = move;
-            long remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
-            Stockfish.Control control = new Stockfish.Control(depth, required ? 0 : Math.min(SEARCH_MS, remaining));
+            Stockfish.Control control = new Stockfish.Control(limit);
             active = Optional.of(control);
-            if (required) control.require();
             return control;
         });
     }

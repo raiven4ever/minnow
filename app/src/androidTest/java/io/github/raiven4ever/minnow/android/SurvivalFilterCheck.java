@@ -2,14 +2,21 @@ package io.github.raiven4ever.minnow.android;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import io.github.raiven4ever.minnow.chess.Chess;
 import io.github.raiven4ever.minnow.chess.Pgn;
+import io.github.raiven4ever.minnow.engine.Analysis;
 import io.github.raiven4ever.minnow.engine.Evaluation;
 import io.github.raiven4ever.minnow.engine.Evaluation.Grade;
+import io.github.raiven4ever.minnow.engine.SearchLimit;
+import io.github.raiven4ever.minnow.engine.SearchLimit.Kind;
+import io.github.raiven4ever.minnow.engine.Stockfish;
 import io.github.raiven4ever.minnow.training.Exercises;
 import io.github.raiven4ever.minnow.training.Survival;
 import java.io.IOException;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 final class SurvivalFilterCheck {
     private static final String GAME = "[White \"Dana\"]\n[Black \"Lee\"]\n"
@@ -18,6 +25,7 @@ final class SurvivalFilterCheck {
 
     static void run(Context context, SharedPreferences prefs) throws IOException {
         GameSettings settings = new GameSettings(prefs);
+        checkLimits(context, prefs, settings);
         Pgn game = new Pgn(GAME);
         try (Store store = new Store(context, null, settings)) {
             Map<Integer, Evaluation> moves = Exercises.analyze(game, true, (board, move) ->
@@ -41,6 +49,66 @@ final class SurvivalFilterCheck {
             require(store.resume().id() == first.id(), "Attempt lost after changing filter");
             checkLibrary(store, game, moves);
         }
+    }
+
+    private static void checkLimits(Context context, SharedPreferences prefs, GameSettings settings) throws IOException {
+        require(settings.getSurvivalLimit().equals(new SearchLimit(Kind.DEPTH, 16)), "Expected depth 16");
+        Map<Kind, String> values = new ConcurrentHashMap<>();
+        values.put(Kind.TIME, "250");
+        values.put(Kind.DEPTH, "8");
+        values.put(Kind.NODES, "10000");
+        Chess board = new Chess();
+        GameSettings saved = new GameSettings(prefs);
+        try (Engines engines = new Engines(context)) {
+            for (Kind active : Kind.values()) {
+                settings.save(true, Exercises.DEFAULT_GRADES, active, values);
+                require(saved.getSurvivalLimit().kind() == active, "Wrong limit mode");
+                for (Kind kind : Kind.values())
+                    require(saved.amount(kind) == Integer.parseInt(values.get(kind)), "Lost " + kind);
+                checkGrade(board, engines, saved.getSurvivalLimit());
+            }
+            new QueueCheck(engines).verify(board);
+        }
+    }
+
+    // Run real searches beyond both former cutoffs (3 s/search and 8 s/turn).
+    private static final class QueueCheck implements Analysis.Source {
+        private static final int SEARCH_MS = 3200;
+        private static final int CANDIDATES = 2;
+        private final Engines engines;
+        private String best;
+        private int completed;
+
+        QueueCheck(Engines engines) { this.engines = engines; }
+
+        @Override public Stockfish.Search search(String root, Chess.Move move, Stockfish.Control control)
+                throws IOException {
+            Stockfish.Search result = engines.search(root, move, control);
+            if (move == null) best = result.move();
+            else completed++;
+            return result;
+        }
+
+        @Override public List<Chess.Move> predict(Chess board) {
+            List<Chess.Move> legal = board.legal();
+            legal.remove(board.resolve(best));
+            return legal.subList(0, CANDIDATES);
+        }
+
+        void verify(Chess board) throws IOException {
+            Analysis turn = new Analysis(board, this, new SearchLimit(Kind.TIME, SEARCH_MS));
+            turn.start(Runnable::run, Runnable::run);
+            require(completed == CANDIDATES, "Stopped before the end of the prediction queue");
+            require(turn.submit(predict(board).get(CANDIDATES - 1)), "Last candidate was not cached");
+            turn.grade();
+            require(completed == CANDIDATES, "Repeated a completed search");
+        }
+    }
+
+    private static void checkGrade(Chess board, Engines engines, SearchLimit limit) throws IOException {
+        Analysis turn = new Analysis(board, engines, limit);
+        turn.submit(board.resolve("a3"));
+        require(turn.grade().played() != null, "No score for " + limit);
     }
 
     private static void checkLibrary(Store store, Pgn game, Map<Integer,Evaluation> moves) {

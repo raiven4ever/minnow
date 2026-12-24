@@ -21,13 +21,14 @@ public class AnalysisTest {
 
     private class Fake implements Analysis.Source {
         Consumer<Chess.Move> during;
+        SearchLimit expected = new SearchLimit(SearchLimit.Kind.DEPTH, 16);
         boolean failPrediction;
         int failures;
 
         @Override public Stockfish.Search search(String root, Chess.Move move, Stockfish.Control control)
                 throws IOException {
             assertEquals(Stockfish.position(board), root);
-            assertEquals(16, control.depth);
+            assertEquals(expected, control.limit);
             calls.add(move == null ? ROOT : move.uci());
             if (failures > 0) {
                 failures--;
@@ -64,12 +65,14 @@ public class AnalysisTest {
     }
 
     @Test public void unexpectedMoveInterruptsAndTakesPriority() throws Exception {
+        fake.expected = new SearchLimit(SearchLimit.Kind.NODES, 25000);
+        Analysis custom = new Analysis(board, fake, fake.expected);
         Chess.Move surprise = board.resolve("b3");
         fake.during = m -> {
-            if (early.equals(m)) assertFalse(turn.submit(surprise));
+            if (early.equals(m)) assertFalse(custom.submit(surprise));
         };
-        turn.start(Runnable::run, Runnable::run);
-        assertEquals(-150, turn.grade().played().value());
+        custom.start(Runnable::run, Runnable::run);
+        assertEquals(-150, custom.grade().played().value());
         assertEquals(Arrays.asList(ROOT, PREDICTION, EARLY, "b2b3"), calls);
     }
 

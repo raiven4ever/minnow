@@ -54,7 +54,7 @@ final class StudySearch {
         emit.run();
         if (!foreground || outcome != null) return;
         Role reply = root.isWhiteToMove() ? settings.white() : settings.black();
-        Stockfish.Control token = new Stockfish.Control(Math.max(1, settings.analyst().depth()));
+        Stockfish.Control token = Stockfish.Control.study(Math.max(1, settings.analyst().depth()));
         search = Optional.of(token);
         jobs.work(ticket -> evaluate(root, settings.analyst(), token), advice -> {
             evaluation = advice.line();
@@ -62,7 +62,7 @@ final class StudySearch {
             if (reply.manual()) return;
             if (reply.equals(settings.analyst())) schedule(advice);
             else {
-                Stockfish.Control response = new Stockfish.Control(Math.max(1, reply.depth()));
+                Stockfish.Control response = Stockfish.Control.study(Math.max(1, reply.depth()));
                 search = Optional.of(response);
                 jobs.work(ticket -> evaluate(root, reply, response), this::schedule);
             }

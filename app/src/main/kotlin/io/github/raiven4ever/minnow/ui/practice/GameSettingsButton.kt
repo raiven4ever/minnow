@@ -6,12 +6,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,12 +23,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.raiven4ever.minnow.android.GameSettings
 import io.github.raiven4ever.minnow.engine.Evaluation.Grade
+import io.github.raiven4ever.minnow.engine.SearchLimit.Kind
 import io.github.raiven4ever.minnow.training.Exercises
 import io.github.raiven4ever.minnow.ui.library.Choices
 
@@ -35,12 +44,17 @@ internal fun GameSettingsButton(settings: GameSettings, onSaved: () -> Unit = {}
     if (!open) return
     var automatic by remember { mutableStateOf(settings.isAutoSave) }
     var grades by remember { mutableStateOf(settings.survivalGrades.toSet()) }
+    var active by remember { mutableStateOf(settings.survivalLimit.kind()) }
+    val amounts = remember { Kind.entries.map { it to settings.amount(it).toString() }.toMutableStateMap() }
+    val canSave = grades.isNotEmpty() && amounts.all { (kind, value) -> kind.valid(value) }
     val choices = listOf("Automatic", "Manual")
     AlertDialog(
         onDismissRequest = { open = false },
         title = { Text("Game settings") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SurvivalLimits(active, amounts) { active = it }
+                HorizontalDivider()
                 SurvivalFilter(grades) { grades = it }
                 HorizontalDivider()
                 Text("Save completed games to Library")
@@ -53,14 +67,49 @@ internal fun GameSettingsButton(settings: GameSettings, onSaved: () -> Unit = {}
             }
         },
         confirmButton = {
-            TextButton(enabled = grades.isNotEmpty(), onClick = {
-                settings.save(automatic, grades)
+            TextButton(enabled = canSave, onClick = {
+                settings.save(automatic, grades, active, amounts)
                 open = false
                 onSaved()
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } }
     )
+}
+
+@Composable
+private fun SurvivalLimits(active: Kind, amounts: MutableMap<Kind, String>, select: (Kind) -> Unit) {
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Survival analysis", style = MaterialTheme.typography.titleMedium)
+        Text("Stockfish checks moves while you think. Choose one limit per search. Save keeps all three values.")
+        Kind.entries.forEach { kind ->
+            val label = when (kind) {
+                Kind.TIME -> "Time (ms)"
+                Kind.DEPTH -> "Depth"
+                Kind.NODES -> "Nodes"
+            }
+            val value = amounts.getValue(kind)
+            val invalid = !kind.valid(value)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(
+                    selected = active == kind,
+                    onClick = { select(kind) },
+                    modifier = Modifier.semantics { contentDescription = "Use $label" }
+                )
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { amounts[kind] = it },
+                    label = { Text(label) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = invalid,
+                    supportingText = if (invalid) {
+                        { Text("Enter a whole number from 1 to ${kind.maximum}.") }
+                    } else null
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -82,6 +131,6 @@ private fun SurvivalFilter(grades: Set<Grade>, change: (Set<Grade>) -> Unit) {
             }
         }
         if (grades.isEmpty()) Text("Choose at least one classification.", color = MaterialTheme.colorScheme.error)
-        TextButton(onClick = { change(Exercises.DEFAULT_GRADES) }) { Text("Reset Survival defaults") }
+        TextButton(onClick = { change(Exercises.DEFAULT_GRADES) }) { Text("Reset move filter") }
     }
 }

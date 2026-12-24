@@ -23,9 +23,19 @@ Put the resulting executable in the x86_64 JNI directory. Keep both ABI builds s
 
 ## Survival analysis
 
-Each player turn starts with a single unrestricted search. Maia ranks the remaining legal moves, then Stockfish searches each independently from the same root and history. Only exact scores at `Stockfish.SURVIVAL_DEPTH` count. Submission promotes the matching search or stops an unrelated one and drains its UCI response. No speculative scores are written to storage. PGN import still uses 40,000 nodes per search.
+Each player turn uses the saved Survival limit for all searches from the same root and history. Stockfish first considers all legal moves. Maia ranks the remaining moves, then Stockfish checks each independently until the queue is complete or the player submits a move or leaves the turn. Submission lets the best-move or matching search finish, stops an unrelated search and requests any missing score. No speculative scores are written to storage. PGN import independently uses 40,000 nodes per search.
 
-The provisional limits are eight seconds per turn for speculation, three seconds per speculative search and 15 seconds per required search. The engine gets one second to answer a stop request. A separate 45-second watchdog guards against unresponsive processes. If grading fails, retrying the pending move leaves the streak unchanged until a final grade is available.
+Game settings remembers one value per mode. Depth is selected initially.
+
+| Mode | UCI command | Initial value | Range |
+| --- | --- | ---: | ---: |
+| Time (ms) | `go movetime` | 1,000 | 1–60,000 |
+| Depth | `go depth` | 16 | 1–30 |
+| Nodes | `go nodes` | 40,000 | 1–100,000,000 |
+
+Depth requires an exact score at the requested depth and agreement with the final best move. A time or node cutoff can interrupt an iteration, so Minnow uses the last exact score with its own principal variation. Restricted searches require the specified move in both the variation and the final response.
+
+Survival has no overall queue deadline. During both background analysis and grading, Stockfish runs to the selected limit. Only Time mode limits the search duration. The engine gets one second to answer an explicit stop request. A separate 45-second watchdog protects startup, UCI synchronization and import. The standalone Analysis screen retains its own 15-second timeout. If grading fails, retrying the pending move leaves the streak unchanged until a final grade is available.
 
 ### Android benchmark
 

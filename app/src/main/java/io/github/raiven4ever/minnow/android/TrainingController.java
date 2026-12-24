@@ -391,7 +391,7 @@ public final class TrainingController {
             if (session.phase() == Survival.Phase.PLAYER && !analysis.isPresent()) {
                 if (pending.isPresent()) submit(pending.get());
                 else {
-                    analysis = Optional.of(new Analysis(session.board(), engines, Stockfish.SURVIVAL_DEPTH));
+                    analysis = Optional.of(new Analysis(session.board(), engines, store.settings.getSurvivalLimit()));
                     jobs.prepare(analysis.get());
                 }
             } else if (session.phase() == Survival.Phase.OPPONENT) {
@@ -406,7 +406,8 @@ public final class TrainingController {
             long start = android.os.SystemClock.uptimeMillis();
             boolean retry = pending.isPresent() && analysis.isPresent();
             if (!pending.isPresent()) slideEnd = start + SLIDE_MS;
-            if (!analysis.isPresent()) analysis = Optional.of(new Analysis(before.board(), engines, Stockfish.SURVIVAL_DEPTH));
+            if (!analysis.isPresent())
+                analysis = Optional.of(new Analysis(before.board(), engines, store.settings.getSurvivalLimit()));
             Analysis turn = analysis.get();
             boolean ready = !retry && turn.submit(move);
             pending = Optional.of(move);

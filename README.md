@@ -1,6 +1,8 @@
 # Minnow
 
-Practice positions from your own chess games on Android. Share a PGN or choose a file, select your username and start Survival. Stockfish 19 classifies your moves during import and grades training moves at depth 16. While you think, Maia 3 predicts likely moves so Stockfish can check them in advance. Maia plays the opponent at 2000. Everything runs locally.
+Practice positions from your own chess games on Android. Share a PGN or choose a file, select your username and start Survival. Stockfish 19 classifies your moves during import and grades training moves at depth 16 by default. While you think, Maia 3 predicts likely moves so Stockfish can check them in advance. Maia plays the opponent at 2000. Everything runs locally.
+
+In **Home → Settings → Survival analysis**, select Time (milliseconds), Depth or Nodes. Edit any of the three values and tap Save. Minnow remembers all three and applies the selected limit to each Stockfish search. While you think, it works through the remaining legal moves in Maia’s predicted order. Only Time mode imposes a time limit. High depth and node settings can increase grading time and battery use. PGN import keeps its own 40,000-node limit.
 
 The working tree also includes a Library for PGNs and FENs, standalone Analysis, bot games and Recall. Use Play for Standard, Fischer Random, saved opening lines, custom setups and reduced material. Only Add to Recall creates puzzles. Patricia saves answers at creation so review works without an engine search. Completed bot games appear in Library → Games by default. Choose Settings → Manual to save individual games instead. Use Export .pgn to write a file or Share PGN to send the moves as text.
 

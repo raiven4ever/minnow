@@ -102,36 +102,26 @@ public final class Stockfish implements AutoCloseable {
     // One token per search. Only the worker reads UCI. A stop is scoped to the
     // interval from go to bestmove, even when a timer races the next search.
     public static final class Control {
-        private static final long REQUIRED_MS = 15000;
-        public final int depth;
-        private final long speculativeMs;
-        private final long requiredMs;
+        private static final long STUDY_TIMEOUT_MS = 15000;
+        public final SearchLimit limit;
+        private final long timeoutMs;
         private final Guard guard = new Guard();
         private Optional<Stockfish> engine = Optional.empty();
         private ScheduledFuture<?> timer;
-        private boolean required, cancelled, expired;
+        private boolean cancelled, expired;
 
-        public Control(int depth) {
-            this(depth, 0);
-            require();
+        public static Control study(int depth) {
+            return new Control(new SearchLimit(SearchLimit.Kind.DEPTH, depth), STUDY_TIMEOUT_MS);
         }
 
-        Control(int depth, long speculativeMs) {
-            this(depth, speculativeMs, REQUIRED_MS);
+        // Survival runs until Stockfish reaches the selected limit or the turn cancels it.
+        Control(SearchLimit limit) {
+            this(limit, 0);
         }
 
-        Control(int depth, long speculativeMs, long requiredMs) {
-            this.depth = depth;
-            this.speculativeMs = speculativeMs;
-            this.requiredMs = requiredMs;
-        }
-
-        void require() {
-            guard.run(() -> {
-                if (required || cancelled || expired) return;
-                required = true;
-                if (engine.isPresent()) arm();
-            });
+        Control(SearchLimit limit, long timeoutMs) {
+            this.limit = limit;
+            this.timeoutMs = timeoutMs;
         }
 
         public void cancel() {
@@ -144,24 +134,16 @@ public final class Stockfish implements AutoCloseable {
 
         private void stop() {
             if (!engine.isPresent()) return;
-            timer.cancel(false);
+            if (timer != null) timer.cancel(false);
             engine.get().input.println("stop");
             // A wedged engine must not block a submitted move during the drain.
             timer = WATCHDOG.schedule(() -> guard.run(() -> engine.ifPresent(e -> e.process.destroy())),
                     1, TimeUnit.SECONDS);
         }
 
-        private void arm() {
-            if (timer != null) timer.cancel(false);
-            boolean promoted = required;
-            timer = WATCHDOG.schedule(() -> guard.run(() -> expire(promoted)),
-                    required ? requiredMs : speculativeMs, TimeUnit.MILLISECONDS);
-        }
-
-        private void expire(boolean promoted) {
-            if (!engine.isPresent() || cancelled || required != promoted) return;
-            if (required) expired = true;
-            else cancelled = true;
+        private void expire() {
+            if (!engine.isPresent() || cancelled) return;
+            expired = true;
             stop();
         }
 
@@ -170,7 +152,8 @@ public final class Stockfish implements AutoCloseable {
                 if (cancelled) throw new CancellationException();
                 engine = Optional.of(owner);
                 owner.input.println(command);
-                arm();
+                if (timeoutMs > 0)
+                    timer = WATCHDOG.schedule(() -> guard.run(this::expire), timeoutMs, TimeUnit.MILLISECONDS);
             });
         }
 
@@ -186,7 +169,7 @@ public final class Stockfish implements AutoCloseable {
                 if (cancelled) throw new CancellationException();
                 return expired;
             });
-            if (timedOut) throw new IOException("Stockfish timed out at depth " + depth);
+            if (timedOut) throw new IOException("Stockfish timed out at " + limit.command());
         }
     }
 
@@ -198,10 +181,13 @@ public final class Stockfish implements AutoCloseable {
             input.println("isready");
             until("readyok");
             input.println(root);
-            String command = control == null ? "go nodes 40000" : "go depth " + control.depth;
+            String command = control == null ? "go nodes 40000" : "go " + control.limit.command();
             if (only != null) command += " searchmoves " + only.uci();
-            if (control != null) control.begin(this, command);
-            else input.println(command);
+            if (control != null) {
+                // The synchronization watchdog must never shorten a Survival search.
+                timer.cancel(false);
+                control.begin(this, command);
+            } else input.println(command);
             return SearchOutput.result(output, only, control);
         } finally {
             if (control != null) control.finish();
@@ -209,10 +195,10 @@ public final class Stockfish implements AutoCloseable {
         }
     }
 
-    // A node cutoff can leave bestmove pointing at an unfinished iteration.
+    // A time or node cutoff can leave bestmove pointing at an unfinished iteration.
     // Keep the last exact score paired with its own principal variation.
     static Search result(BufferedReader lines, Chess.Move only, Mode mode) throws IOException {
-        return SearchOutput.result(lines, only, mode == Mode.IMPORT ? null : new Control(SURVIVAL_DEPTH, 0));
+        return SearchOutput.result(lines, only, required(mode));
     }
 
     private static final class SearchOutput {
@@ -222,7 +208,7 @@ public final class Stockfish implements AutoCloseable {
                 if (line.startsWith("bestmove ")) return validate(line, last, only, control);
                 Matcher m = INFO.matcher(line);
                 if (m.find() && !line.contains("bound")
-                        && (control == null || line.startsWith("info depth " + control.depth + " ")))
+                        && (!fixedDepth(control) || line.startsWith("info depth " + control.limit.value() + " ")))
                     last = score(m);
             }
             throw new IOException("Stockfish stopped or timed out");
@@ -247,7 +233,11 @@ public final class Stockfish implements AutoCloseable {
 
         private static boolean matchesSearch(String pv, String bestMove, Chess.Move only, Control control) {
             if (only != null) return pv.equals(only.uci()) && bestMove.equals(only.uci());
-            return control == null || pv.equals(bestMove);
+            return !fixedDepth(control) || pv.equals(bestMove);
+        }
+
+        private static boolean fixedDepth(Control control) {
+            return control != null && control.limit.kind() == SearchLimit.Kind.DEPTH;
         }
     }
 
@@ -261,7 +251,7 @@ public final class Stockfish implements AutoCloseable {
 
     private static Control required(Mode mode) {
         if (mode == Mode.IMPORT) return null;
-        return new Control(SURVIVAL_DEPTH);
+        return new Control(new SearchLimit(SearchLimit.Kind.DEPTH, SURVIVAL_DEPTH));
     }
 
     @Override public void close() {
