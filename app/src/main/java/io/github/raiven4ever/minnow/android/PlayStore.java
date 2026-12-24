@@ -106,6 +106,7 @@ final class PlayStore {
                         new Object[]{after.points(), after.games(), next.skill()});
             }
         });
+        store.settings.remember(next);
         Library.Item item = new Library.Item(id[0], entry.title(), true, entry.raw(), entry.fen(), 0,
                 Collections.emptyList());
         return new Update(next, result, Optional.of(item));

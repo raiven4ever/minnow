@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import io.github.raiven4ever.minnow.android.Practice.Page
 import io.github.raiven4ever.minnow.android.TrainingController
 import io.github.raiven4ever.minnow.android.TrainingController.Home
+import io.github.raiven4ever.minnow.ui.board.BoardPreview
 import io.github.raiven4ever.minnow.ui.components.Command
 import io.github.raiven4ever.minnow.ui.components.Copy
 import io.github.raiven4ever.minnow.ui.components.MenuLine
@@ -39,11 +40,26 @@ internal fun ColumnScope.HomeScreen(state: Home, controller: TrainingController,
         TextButton(onClick = controller.navigation::library, enabled = enabled) { Text("Library") }
     }
     Spacer(Modifier.height(4.dp))
-    Command(if (controller.navigation.isPaused) "Resume game" else "Play Standard",
-        primary = true, enabled = enabled) {
-        host.routes.open(if (controller.navigation.isPaused) Page.GAME else Page.MATCH)
+    val recent = state.recent
+    val paused = state.pausedTitle
+    val play = when {
+        paused != null -> "Resume game · $paused"
+        recent?.isStandard == true -> "Play Standard · Last played"
+        else -> "Play Standard"
+    }
+    Command(play, primary = true, enabled = enabled) {
+        when {
+            paused != null -> host.routes.open(Page.GAME)
+            recent?.isStandard == true -> host.routes.replay(recent)
+            else -> host.routes.open(Page.MATCH)
+        }
     }
     ActionPair("Play modes", "Analysis", { host.routes.open(Page.MODES) }, controller.navigation::analysis)
+    if (recent != null && !recent.isStandard) {
+        MenuLine(recent.title, recent.detail(), icon = { BoardPreview(recent.start, Modifier.size(56.dp)) }) {
+            host.routes.replay(recent)
+        }
+    }
     if (state.message.isNotEmpty()) Copy(state.message, size = 15)
     Section("Your training")
     Column {

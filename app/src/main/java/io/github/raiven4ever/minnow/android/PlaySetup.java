@@ -25,6 +25,23 @@ public final class PlaySetup {
         }
     }
 
+    public record LastPlayed(String skill, String title, String start, boolean white, boolean rated) {
+        public boolean isStandard() { return STANDARD_MODE.equals(skill); }
+
+        public String detail() {
+            if (skill.startsWith("set:")) return "Last played · Reduced Material";
+            if (skill.startsWith("line:")) return "Last played · Openings";
+            if (skill.startsWith("position:")) return "Last played · Custom Positions";
+            return "Last played";
+        }
+
+        // Reopen the setup with the current rating and a newly matched opponent.
+        void open(PlaySetup setup) {
+            Chess board = RANDOM.equals(skill) ? FischerRandom.start(setup.generator) : Chess.parse(start);
+            setup.choose(skill, title, board, "", white ? Side.WHITE : Side.BLACK, rated);
+        }
+    }
+
     public record Row(ReducedMaterial group, Rating rating, String label, float fraction) {}
     private final Practice host;
     private final Random generator = new Random();
@@ -45,17 +62,17 @@ public final class PlaySetup {
 
     public void standard(boolean randomMode) {
         String name = randomMode ? RANDOM : STANDARD_MODE;
-        choose(name, name, randomMode ? FischerRandom.start(generator) : new Chess(), "", Side.WHITE);
+        choose(name, name, randomMode ? FischerRandom.start(generator) : new Chess(), "", Side.WHITE, true);
     }
 
     void custom(Chess board, String title, String line, Side side) {
         String key = line.isEmpty() ? "position:" + board.fen().replaceFirst(" [0-9]+$", "") : "line:" + line;
-        choose(key, title, board, "", side);
+        choose(key, title, board, "", side, true);
     }
 
-    private void choose(String skill, String title, Chess board, String reason, Side side) {
+    private void choose(String skill, String title, Chess board, String reason, Side side, boolean rated) {
         Rating rating = rating(skill, board.isRandom());
-        option = new Option(skill, title, board, rating, host.bots.nearest(rating, board.isRandom()), side, true, reason, true);
+        option = new Option(skill, title, board, rating, host.bots.nearest(rating, board.isRandom()), side, rated, reason, true);
         host.show(reason.isEmpty() ? Practice.Page.MATCH : Practice.Page.WEAKEST);
     }
 
@@ -102,6 +119,6 @@ public final class PlaySetup {
                     ? "Chosen at random among the tied starts with the fewest pieces."
                     : "This start has fewer pieces than the other tied combinations.");
         }
-        choose("set:" + group, name, group.start(), reason, Side.WHITE);
+        choose("set:" + group, name, group.start(), reason, Side.WHITE, true);
     }
 }

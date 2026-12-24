@@ -6,6 +6,7 @@ import io.github.raiven4ever.minnow.engine.Evaluation.Grade;
 import io.github.raiven4ever.minnow.engine.SearchLimit;
 import io.github.raiven4ever.minnow.engine.SearchLimit.Kind;
 import io.github.raiven4ever.minnow.training.Exercises;
+import io.github.raiven4ever.minnow.training.Match;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Map;
@@ -16,6 +17,11 @@ public final class GameSettings {
     private static final String AUTO_SAVE = "auto_save";
     private static final String SURVIVAL = "survival_grades";
     private static final String LIMIT = "survival_limit";
+    private static final String LAST_SKILL = "last_skill";
+    private static final String LAST_TITLE = "last_title";
+    private static final String LAST_START = "last_start";
+    private static final String LAST_WHITE = "last_white";
+    private static final String LAST_RATED = "last_rated";
     private final SharedPreferences preferences;
 
     GameSettings(Context context) {
@@ -64,6 +70,19 @@ public final class GameSettings {
         if (grades.isEmpty()) throw new IllegalArgumentException("Choose at least one move classification.");
         Set<String> names = grades.stream().map(Grade::name).collect(Collectors.toSet());
         return preferences.edit().putBoolean(AUTO_SAVE, automatic).putStringSet(SURVIVAL, names);
+    }
+
+    void remember(Match match) {
+        preferences.edit().putString(LAST_SKILL, match.skill()).putString(LAST_TITLE, match.title())
+                .putString(LAST_START, match.start()).putBoolean(LAST_WHITE, match.white())
+                .putBoolean(LAST_RATED, match.rated()).apply();
+    }
+
+    PlaySetup.LastPlayed lastPlayed() {
+        if (!preferences.contains(LAST_SKILL)) return null;
+        return new PlaySetup.LastPlayed(preferences.getString(LAST_SKILL, ""), preferences.getString(LAST_TITLE, ""),
+                preferences.getString(LAST_START, ""), preferences.getBoolean(LAST_WHITE, true),
+                preferences.getBoolean(LAST_RATED, true));
     }
 
     public boolean isAutoSave() { return preferences.getBoolean(AUTO_SAVE, true); }

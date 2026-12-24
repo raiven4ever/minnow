@@ -2,7 +2,12 @@ package io.github.raiven4ever.minnow.ui.practice
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -10,7 +15,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.raiven4ever.minnow.android.Practice
 import io.github.raiven4ever.minnow.android.Practice.Page
@@ -42,10 +49,18 @@ internal fun HomeActions(host: Practice) {
 internal fun ColumnScope.Shortcuts(host: Practice) {
     val options = listOf("Favorites", "Manual pins")
     var manual by remember { mutableStateOf(host.stars.isManual) }
+    var recent by remember { mutableStateOf(host.stars.isShowLastPlayed) }
     var links by remember { mutableStateOf(host.stars.available().toList()) }
     LibraryBar("Home shortcuts", host.routes::back)
+    Row(
+        Modifier.fillMaxWidth().toggleable(recent, role = Role.Switch) { recent = it }.padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Show last played mode", Modifier.weight(1f))
+        Switch(checked = recent, onCheckedChange = null)
+    }
     Choices(options, options[if (manual) 1 else 0]) { manual = it == options.last() }
-    Notice(if (manual) "Only pinned items appear on Home. Your favorites stay in the library."
+    Notice(if (manual) "Only pinned library items appear on Home. Your favorites stay in the library."
         else "Favorite games, positions and opening lines appear on Home automatically.")
     listOf(true, false).forEach { active ->
         val entries = links.filter { (if (manual) it.pinned else it.favorite) == active }
@@ -67,5 +82,5 @@ internal fun ColumnScope.Shortcuts(host: Practice) {
     if (links.isEmpty()) MenuLine("Open library", "Save a game or position to get started.",
         action = host.routes::library)
     Space()
-    Command("Save shortcuts", primary = true) { host.stars.save(manual, links) }
+    Command("Save shortcuts", primary = true) { host.stars.save(manual, recent, links) }
 }

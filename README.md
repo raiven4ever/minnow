@@ -6,6 +6,8 @@ In **Home → Settings → Survival analysis**, select Time (milliseconds), Dept
 
 The working tree also includes a Library for PGNs and FENs, standalone Analysis, bot games and Recall. Use Play for Standard, Fischer Random, saved opening lines, custom setups and reduced material. Only Add to Recall creates puzzles. Patricia saves answers at creation so review works without an engine search. Completed bot games appear in Library → Games by default. Choose Settings → Manual to save individual games instead. Use Export .pgn to write a file or Share PGN to send the moves as text.
 
+**Last played** on Home opens setup for your most recent finished bot game, even with manual saving. It remembers the starting position, side and rated choice. Fischer Random draws a new board. Standard uses the existing Play Standard button. A paused game takes priority until you finish it. To hide the shortcut, turn off **Edit shortcuts → Show last played mode** and tap **Save shortcuts**.
+
 **Home → Settings → Survival moves** lets you choose any combination of Best, Excellent, Good, Inaccuracy, Mistake and Blunder. Mistake and Blunder are selected by default. Changes apply to unfinished game positions and preserve your progress. Reopen a previously trained game from Library → Survive and choose your side to classify moves missing from older versions. Standalone positions always remain available.
 
 [Download the latest ARM64 APK](https://github.com/raiven4ever/minnow/releases/latest/download/Minnow.apk) · Android 7 or newer

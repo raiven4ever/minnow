@@ -22,7 +22,11 @@ import java.util.function.Consumer;
 // Only the main thread owns UI state. Jobs deliver results through the main handler.
 public final class TrainingController {
     public interface State {}
-    public record Home(String message, int count, Recall.Deck deck) implements State {
+    public record Home(String message, int count, Recall.Deck deck, String pausedTitle, PlaySetup.LastPlayed recent) implements State {
+        Home(String message, int count, Recall.Deck deck) {
+            this(message, count, deck, null, null);
+        }
+
         public long due(long now) { return deck.queue(now).ready(); }
         public long nextDue(long now) { return deck.nextDue(now); }
     }
@@ -139,12 +143,14 @@ public final class TrainingController {
             engines.close();
             int count = store.pending();
             practice.bots.load();
-            return new Dashboard(count, Bookmarks.read(store.getReadableDatabase()), store.training.resumeAvailable(),
-                    new DeckStore(store).load(true));
+            String paused = store.training.pausedTitle();
+            PlaySetup.LastPlayed recent = paused == null && practice.stars.isShowLastPlayed()
+                    ? store.settings.lastPlayed() : null;
+            Home home = new Home(message, count, new DeckStore(store).load(true), paused, recent);
+            return new Dashboard(home, Bookmarks.read(store.getReadableDatabase()));
         }, data -> {
             practice.links = data.links();
-            navigation.paused = data.paused();
-            publish.accept(new Home(message, data.count(), data.deck()));
+            publish.accept(data.home());
         });
     }
 
@@ -160,8 +166,7 @@ public final class TrainingController {
         });
     }
 
-    private record Dashboard(int count, List<Bookmarks.Link> links, boolean paused,
-                             Recall.Deck deck) {}
+    private record Dashboard(Home home, List<Bookmarks.Link> links) {}
 
     final CardNavigation cards = new CardNavigation();
 
@@ -186,9 +191,6 @@ public final class TrainingController {
     }
 
     public final class Navigation {
-        private boolean paused;
-        public boolean isPaused() { return paused; }
-
         void saved(long id) {
             page(new Loading("Library"));
             library.open(id);

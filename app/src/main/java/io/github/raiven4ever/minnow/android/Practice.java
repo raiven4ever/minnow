@@ -90,6 +90,13 @@ public final class Practice {
         public void open(Page next) { load(next, () -> show(next)); }
 
 
+        public void replay(PlaySetup.LastPlayed last) {
+            load(Page.MODES, () -> {
+                if (paused.isPresent()) resume();
+                else last.open(setup);
+            });
+        }
+
         public void source(long id, boolean opening, int ply, String line) {
             load(Page.CUSTOM, () -> stars.edit(id, opening, ply, line));
         }

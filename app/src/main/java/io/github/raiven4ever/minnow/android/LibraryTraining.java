@@ -46,8 +46,10 @@ final class LibraryTraining {
         return "AND (e.sourceGrade IS NULL OR e.sourceGrade IN (" + names + ")) ";
     }
 
-    boolean resumeAvailable() {
-        return DatabaseUtils.queryNumEntries(store.getReadableDatabase(), "match_state") != 0;
+    String pausedTitle() {
+        try (Cursor row = store.getReadableDatabase().rawQuery("SELECT title FROM match_state WHERE slot=1", null)) {
+            return row.moveToFirst() ? row.getString(0) : null;
+        }
     }
 
     boolean trained(long item, boolean white) {

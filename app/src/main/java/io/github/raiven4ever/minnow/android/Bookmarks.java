@@ -28,8 +28,8 @@ public final class Bookmarks {
         return host.parent.context.getSharedPreferences("home", 0).getBoolean("manual", false);
     }
 
-    public void setManual(boolean manual) {
-        host.parent.context.getSharedPreferences("home", 0).edit().putBoolean("manual", manual).apply();
+    public boolean isShowLastPlayed() {
+        return host.parent.context.getSharedPreferences("home", 0).getBoolean("show_last_played", true);
     }
 
     static List<Link> read(SQLiteDatabase db) {
@@ -64,14 +64,18 @@ public final class Bookmarks {
         return all;
     }
 
-    public void save(boolean manual, List<Link> entries) {
+    public void save(boolean manual, boolean showLastPlayed, List<Link> entries) {
         host.work(() -> {
             host.store.transaction(db -> {
                 for (Link l : entries) if (l.favorite || l.pinned || host.links.contains(l))
                     write(db, l, l.favorite, l.pinned);
             });
             return manual;
-        }, selected -> { setManual(selected); host.parent.home(""); });
+        }, selected -> {
+            host.parent.context.getSharedPreferences("home", 0).edit().putBoolean("manual", selected)
+                    .putBoolean("show_last_played", showLastPlayed).apply();
+            host.parent.home("");
+        });
     }
 
     private static void write(SQLiteDatabase db, Link link, boolean favorite, boolean pinned) {
