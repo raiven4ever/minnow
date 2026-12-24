@@ -2,7 +2,6 @@ package io.github.raiven4ever.minnow.android;
 
 import android.content.Context;
 import android.content.Intent;
-import android.database.Cursor;
 import android.os.Bundle;
 import io.github.raiven4ever.minnow.R;
 import io.github.raiven4ever.minnow.chess.Chess;
@@ -14,8 +13,6 @@ import io.github.raiven4ever.minnow.training.Exercises;
 import io.github.raiven4ever.minnow.training.AnalysisSession;
 import io.github.raiven4ever.minnow.training.Survival;
 import java.io.*;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,12 +22,9 @@ import java.util.function.Consumer;
 // Only the main thread owns UI state. Jobs deliver results through the main handler.
 public final class TrainingController {
     public interface State {}
-    public record Home(String message, int count, List<Long> dueTimes) implements State {
-        public Home {
-            dueTimes = Collections.unmodifiableList(new ArrayList<>(dueTimes));
-        }
-        public long due(long now) { return dueTimes.stream().filter(time -> time <= now).count(); }
-        public long nextDue(long now) { return dueTimes.stream().filter(time -> time > now).findFirst().orElse(0L); }
+    public record Home(String message, int count, Recall.Deck deck) implements State {
+        public long due(long now) { return deck.queue(now).ready(); }
+        public long nextDue(long now) { return deck.nextDue(now); }
     }
     public record Loading(String title) implements State {}
     public record Failure(String message) implements State {}
@@ -135,17 +129,17 @@ public final class TrainingController {
 
     public void home(String message) {
         sourceId = 0;
-        page(new Home(message, -1, Collections.emptyList()));
+        page(new Home(message, -1, practice.recall.getDeck()));
         jobs.work(ticket -> {
             engines.close();
             int count = store.pending();
             practice.bots.load();
             return new Dashboard(count, Bookmarks.read(store.getReadableDatabase()), store.training.resumeAvailable(),
-                    Dashboard.readDueTimes(store));
+                    new DeckStore(store).load(true));
         }, data -> {
             practice.links = data.links();
             navigation.paused = data.paused();
-            publish.accept(new Home(message, data.count(), data.dueTimes()));
+            publish.accept(new Home(message, data.count(), data.deck()));
         });
     }
 
@@ -165,17 +159,7 @@ public final class TrainingController {
     }
 
     private record Dashboard(int count, List<Bookmarks.Link> links, boolean paused,
-                             List<Long> dueTimes) {
-        static List<Long> readDueTimes(Store store) {
-            List<Long> times = new ArrayList<>();
-            String sql = "SELECT coalesce((SELECT due FROM grades WHERE card=c.id ORDER BY id DESC LIMIT 1),0)"
-                    + " FROM cards c WHERE suspended=0 ORDER BY 1";
-            try (Cursor rows = store.getReadableDatabase().rawQuery(sql, null)) {
-                while (rows.moveToNext()) times.add(rows.getLong(0));
-            }
-            return times;
-        }
-    }
+                             Recall.Deck deck) {}
 
     final CardNavigation cards = new CardNavigation();
 

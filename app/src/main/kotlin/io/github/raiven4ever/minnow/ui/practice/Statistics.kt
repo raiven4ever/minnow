@@ -70,7 +70,8 @@ internal fun ColumnScope.History(host: Practice, deck: Recall.Deck) {
         deck.cards.forEach { entry ->
             val name = deck.sources[entry.id]?.title ?: "Puzzle ${entry.id}"
             val detail = if (entry.suspended) "Suspended" else if (entry.version == 0L) "New" else "History"
-            MenuLine(name, detail, icon = { BoardPreview(entry.fen, Modifier.size(62.dp)) }) { selected = entry.id }
+            MenuLine(name, if (deck.leech(entry.id)) "$detail · Leech" else detail,
+                icon = { BoardPreview(entry.fen, Modifier.size(62.dp)) }) { selected = entry.id }
         }
         return
     }

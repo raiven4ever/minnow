@@ -56,7 +56,7 @@ internal fun ColumnScope.RecallScreen(host: Practice, state: Practice.Screen) {
         Page.REVIEW -> Review(host, recall.view(), state.busy)
         Page.HISTORY -> History(host, deck)
         Page.STATS -> Statistics(host, deck)
-        else -> DeckHome(host, deck)
+        else -> DeckHome(host, deck, state.busy)
     }
 }
 
@@ -93,29 +93,35 @@ private fun LearningWait(due: Long) {
 }
 
 @Composable
-private fun ColumnScope.DeckHome(host: Practice, deck: Recall.Deck) {
+private fun ColumnScope.DeckHome(host: Practice, deck: Recall.Deck, busy: Boolean) {
     val now = recallTime(deck::nextDue)
+    val queue = remember(deck, now) { deck.queue(now) }
     LibraryBar("Recall", host.routes::back) {
+        RecallSettings(host, deck, busy)
         TextButton(onClick = { host.show(Page.STATS) }) { Text("Statistics") }
     }
     Section("Your review queue")
     Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-        listOf("New" to deck.fresh(), "Learning" to deck.learning(), "Due" to deck.due(now)).forEach { (label, value) ->
+        listOf("New" to queue.fresh, "Learning" to queue.learning, "Due" to queue.due).forEach { (label, value) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(value.toString(), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = green)
                 Text(label, color = muted, fontSize = 14.sp)
             }
         }
     }
+    if (queue.hidden > 0) Copy("${queue.hidden} held by daily limits", size = 14)
     HorizontalDivider(Modifier.padding(horizontal = 20.dp))
     Space()
-    val first = deck.firstReady(now).orElse(null)
+    val first = queue.first.orElse(null)
     if (first != null) {
         PreviewPieces(remember(first) { Chess.parse(first.fen).board }, Modifier.size(160.dp), first.bottom)
         Title("Find one move")
         Copy("Practise both colors from your side.", size = 15)
-    } else if (deck.learning() > 0) {
-        LearningWait(deck.nextDue(now))
+    } else if (queue.learning > 0) {
+        LearningWait(queue.nextDue)
+    } else if (queue.hidden > 0) {
+        Title("Daily limit reached")
+        Copy("Adjust today’s limits in Settings to study more.", size = 15)
     } else {
         Title("Nothing due")
         Copy("Choose a game or position to add puzzles.", size = 15)
@@ -140,6 +146,7 @@ private fun ColumnScope.Review(host: Practice, view: Recall.View, busy: Boolean)
     val seat = if (view.position.white) "White" else "Black"
     val label = if (view.correct && view.response.endsWith("#")) "Checkmate" else "$turn to move"
     Copy("$label  ·  $seat at bottom", size = 16)
+    StudyTimer(recall, view)
     ChessBoard(view.position, Modifier.widthIn(max = 520.dp), actions::tap)
     Space()
     if (view.response.isEmpty()) {

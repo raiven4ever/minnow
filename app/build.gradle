@@ -27,6 +27,7 @@ tasks.named('preBuild') {
 }
 
 dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     lintChecks project(':audit')
     implementation platform('androidx.compose:compose-bom:2026.02.01')
     implementation 'androidx.compose.material3:material3'
@@ -80,6 +81,7 @@ android {
     }
 
     compileOptions {
+        coreLibraryDesugaringEnabled true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }

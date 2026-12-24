@@ -21,8 +21,42 @@ final class PracticeCheck {
         require(!random.maia(), "Incompatible Chess960 engine");
         play(store, context, random);
         manual(store, standard);
+        migrateRecall(store);
         deck(store, context);
         variation(context);
+    }
+
+    private static void migrateRecall(Store store) {
+        try (android.database.sqlite.SQLiteDatabase db = android.database.sqlite.SQLiteDatabase.create(null)) {
+            db.execSQL("CREATE TABLE grades(id INTEGER PRIMARY KEY, card INTEGER, session INTEGER, grade TEXT, "
+                    + "elapsed INTEGER, review INTEGER, stability REAL, difficulty REAL, time INTEGER,due INTEGER,learning INTEGER)");
+            db.execSQL("INSERT INTO grades VALUES(1,1,2,'GOOD',500,0,2.4,4.93,1000,172801000,0)");
+            db.execSQL("INSERT INTO grades VALUES(2,1,2,'AGAIN',500,1,1,5,172801000,172861000,1)");
+            store.onUpgrade(db, 4, 5);
+            long count = android.database.DatabaseUtils.longForQuery(db, "SELECT count(*) FROM grades WHERE "
+                    + "(id=1 AND introduced=1 AND due=172801000 AND abs(stability-2.3065)<0.0001) OR "
+                    + "(id=2 AND relearning=1 AND step=0 AND due=172861000)", null);
+            require(count == 2, "Recall migration changed due dates or lost learning state");
+        }
+    }
+
+    private static void settings(DeckStore deck, Recall.Card first) {
+        java.util.Map<RecallOptions.Key,String> draft = deck.load().options().edit(System.currentTimeMillis());
+        draft.put(RecallOptions.Key.LEECH, "1");
+        draft.put(RecallOptions.Key.ACTION, "Suspend");
+        draft.put(RecallOptions.Key.CAP, "2");
+        deck.save(new RecallOptions(draft, 0));
+        deck.grade(first, Schedule.Grade.EASY, 1, 4000);
+        Recall.Deck reviewed = deck.load();
+        require(reviewed.events().get(0).elapsed() == 2000, "Answer cap ignored");
+        draft.put(RecallOptions.Key.RETENTION, "95");
+        deck.save(new RecallOptions(draft, 0));
+        require(deck.load().cards().equals(reviewed.cards()), "Unexpected reschedule");
+        deck.grade(reviewed.cards().get(0), Schedule.Grade.AGAIN, 1, 500);
+        require(deck.load().leech(first.id()) && !deck.load().available(), "Leech action failed");
+        deck.undo(deck.load().events().get(0));
+        require(deck.load().cards().equals(reviewed.cards()), "Undo left leech suspended");
+        deck.undo(deck.load().events().get(0));
     }
 
     private static void play(Store store, Context context, Bot bot) throws IOException {
@@ -92,6 +126,7 @@ final class PracticeCheck {
         require(before.cards().equals(after.cards()) && before.events().equals(after.events()), "Import changed Recall");
         deck.undo(after.events().get(0));
         require(deck.load().fresh() == 1 && deck.load().events().isEmpty(), "Undo failed");
+        settings(deck, first);
         deck.change(first.id(), false);
         require(!deck.load().available(), "Suspension failed");
         deck.change(first.id(), true);

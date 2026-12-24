@@ -7,18 +7,22 @@ import org.junit.Test;
 
 public class PracticeTest {
     @Test public void scheduleUsesPersonalHistoryAndLearningSteps() {
-        long now = 100000;
+        RecallOptions options = RecallOptions.defaults();
+        long now = options.day(1000000000L).start() + 100000;
         Schedule fresh = Schedule.fresh();
-        Schedule good = fresh.grade(Schedule.Grade.GOOD, now);
-        assertEquals(2.4, good.stability(), .0001);
-        assertEquals(now + TimeUnit.DAYS.toMillis(2), good.due());
+        Schedule first = fresh.grade(Schedule.Grade.GOOD, now, options, 1);
+        assertEquals(2.3065, first.stability(), .0001);
+        assertEquals(now + TimeUnit.MINUTES.toMillis(10), first.due());
+        assertTrue(first.learning());
+        Schedule good = first.grade(Schedule.Grade.GOOD, first.due(), options, 1);
         assertFalse(good.learning());
-        Schedule again = good.grade(Schedule.Grade.AGAIN, good.due());
-        assertTrue(again.learning());
-        assertEquals(good.due() + 60000, again.due());
+        assertEquals(options.day(now).after(2), good.due());
+        Schedule again = good.grade(Schedule.Grade.AGAIN, good.due(), options, 1);
+        assertTrue(again.relearning());
+        assertEquals(good.due() + 600000, again.due());
         assertTrue(again.stability() < good.stability());
-        assertTrue(good.grade(Schedule.Grade.EASY, good.due()).stability()
-                > good.grade(Schedule.Grade.HARD, good.due()).stability());
+        assertTrue(good.grade(Schedule.Grade.EASY, good.due(), options, 1).stability()
+                > good.grade(Schedule.Grade.HARD, good.due(), options, 1).stability());
     }
 
     @Test public void checkmateAndResignationUseFrozenEstimate() {

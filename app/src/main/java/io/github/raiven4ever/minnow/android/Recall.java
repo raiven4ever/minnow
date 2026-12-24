@@ -5,6 +5,7 @@ import io.github.raiven4ever.minnow.chess.Chess;
 import io.github.raiven4ever.minnow.chess.Pgn;
 import io.github.raiven4ever.minnow.training.RecallAnswers;
 import io.github.raiven4ever.minnow.training.Schedule;
+import io.github.raiven4ever.minnow.training.RecallOptions;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -14,7 +15,7 @@ public final class Recall {
     public record Card(long id, String fen, boolean bottom, String answer, boolean suspended,
                        Schedule schedule, long version) {}
     public record Event(long id, long card, long session, String grade, long elapsed, boolean review,
-                        long time, long due) {}
+                        long time, long due, boolean first, boolean interday, boolean leech) {}
     public record Stats(long session, int attempts, long reviews, long correct, long millis) {}
     public record Source(long item, String title) {
         static Source read(android.database.Cursor row) {
@@ -41,7 +42,7 @@ public final class Recall {
         }
     }
 
-    public record Deck(List<Card> cards, List<Event> events, Map<Long,Source> sources) {
+    public record Deck(List<Card> cards, List<Event> events, Map<Long,Source> sources, RecallOptions options) {
         public Deck {
             sources = Collections.unmodifiableMap(new java.util.concurrent.ConcurrentHashMap<>(sources));
             cards = Collections.unmodifiableList(new ArrayList<>(cards));
@@ -59,30 +60,19 @@ public final class Recall {
             return result;
         }
 
-        public Optional<Card> firstReady(long now) {
-            return cards.stream().filter(c -> !c.suspended && c.schedule.due() <= now).findFirst();
-        }
-
-        public long nextDue(long now) {
-            return cards.stream().filter(c -> !c.suspended).mapToLong(c -> c.schedule.due())
-                    .filter(time -> time > now).min().orElse(0);
-        }
-
+        public RecallQueue queue(long now) { return RecallQueue.build(this, now); }
+        public long nextDue(long now) { return queue(now).nextDue(); }
+        public boolean available() { return queue(System.currentTimeMillis()).first().isPresent(); }
         public long fresh() { return cards.stream().filter(c -> !c.suspended && c.version == 0).count(); }
-        public long learning() { return cards.stream().filter(c -> !c.suspended && c.schedule.learning()).count(); }
-        public long due(long now) {
-            return cards.stream().filter(c -> !c.suspended && c.version != 0 && !c.schedule.learning()
-                    && c.schedule.due() <= now).count();
-        }
-        public boolean available() { return firstReady(System.currentTimeMillis()).isPresent(); }
+        public boolean leech(long id) { return events.stream().anyMatch(e -> e.card == id && e.leech); }
     }
 
     private final Practice host;
     private final DeckStore store;
     private final StudyBoard input = new StudyBoard();
     public final Actions actions = new Actions();
-    private Deck deck = new Deck(Collections.emptyList(), Collections.emptyList(), Collections.emptyMap());
-    private long session, elapsed, started;
+    private Deck deck = new Deck(Collections.emptyList(), Collections.emptyList(), Collections.emptyMap(), RecallOptions.defaults());
+    private long session, elapsed, started, feedback, feedbackStart;
     private Card current;
     private Chess board, displayed;
     private Optional<RecallAnswers> answers = Optional.empty();
@@ -111,6 +101,16 @@ public final class Recall {
         long now = SystemClock.elapsedRealtime();
         if (started != 0) elapsed += now - started;
         started = start && response.isEmpty() ? now : 0;
+        if (feedbackStart != 0) feedback += now - feedbackStart;
+        feedbackStart = start && !response.isEmpty() ? now : 0;
+    }
+
+    public long timerSeconds() {
+        long now = SystemClock.elapsedRealtime();
+        long total = elapsed + (started == 0 ? 0 : now - started);
+        if (!deck.options.enabled(RecallOptions.Key.STOP))
+            total += feedback + (feedbackStart == 0 ? 0 : now - feedbackStart);
+        return Math.min(total / 1000, deck.options.number(RecallOptions.Key.CAP));
     }
 
     public record View(Card card, TrainingController.Position position, boolean white, boolean promoting,
@@ -123,7 +123,8 @@ public final class Recall {
     }
 
     public void next() {
-        Optional<Card> card = deck.firstReady(System.currentTimeMillis());
+        if (host.jobs.busy()) return;
+        Optional<Card> card = deck.queue(System.currentTimeMillis()).first();
         if (!card.isPresent()) { refresh(); return; }
         current = card.get();
         board = Chess.parse(current.fen);
@@ -133,6 +134,8 @@ public final class Recall {
         correct = false;
         graded = false;
         elapsed = 0;
+        feedback = 0;
+        feedbackStart = 0;
         started = 0;
         response = answers.isPresent() ? "" : "Saved answer unavailable · ungraded";
         clock(host.visible);
@@ -145,9 +148,32 @@ public final class Recall {
         input.clear();
         correct = move != null && answers.get().accepts(move);
         response = move == null ? "Gave up" : board.san(move);
+        clock(host.visible);
         if (correct) displayed = board.play(move);
         if (correct) host.emit();
         else actions.grade(Schedule.Grade.AGAIN);
+    }
+
+    public void analyze(RecallLab.Task task, Map<RecallOptions.Key,String> values,
+                        java.util.function.Consumer<RecallLab.Result> done) {
+        Deck snapshot = deck;
+        host.work(() -> RecallLab.run(task, snapshot, new RecallOptions(values, 0),
+                System.currentTimeMillis()), result -> {
+            done.accept(result);
+            host.emit();
+        });
+    }
+
+    public void save(Map<RecallOptions.Key,String> values) {
+        RecallOptions draft = new RecallOptions(values, 0);
+        RecallOptions settings = new RecallOptions(values, draft.day(System.currentTimeMillis()).start());
+        host.work(() -> {
+            store.save(settings);
+            return store.load();
+        }, updated -> {
+            deck = updated;
+            host.show(Practice.Page.DECK);
+        });
     }
 
     public final class Actions {

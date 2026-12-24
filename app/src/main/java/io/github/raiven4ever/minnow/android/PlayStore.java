@@ -27,7 +27,7 @@ final class PlayStore {
         db.execSQL("CREATE TABLE match_state(slot INTEGER PRIMARY KEY, skill TEXT,title TEXT,start TEXT,"
                 + " moves TEXT, bot TEXT, white INTEGER, rated INTEGER, points REAL, games INTEGER)");
         shortcuts(db);
-        DeckStore.install(db);
+        RecallStorage.install(db);
     }
 
     static void upgradeShortcuts(SQLiteDatabase db) {

@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 // Accessed on the single training worker. The first unfinished row owns the active attempt.
 final class Store extends SQLiteOpenHelper {
     private static final int ORIGINAL_SCHEMA = 1;
-    private static final int LINE_SCHEMA = 4;
+    private static final int RECALL_SCHEMA = 5;
     private static final int PRACTICE_SCHEMA = 3;
     private static final int SINGLE_EXERCISE = 1;
 
@@ -23,7 +23,7 @@ final class Store extends SQLiteOpenHelper {
 
     Store(Context context) { this(context, "minnow.db"); }
 
-    Store(Context context, String database) { super(context, database, null, LINE_SCHEMA); }
+    Store(Context context, String database) { super(context, database, null, RECALL_SCHEMA); }
 
     @Override public void onCreate(SQLiteDatabase db) {
         LibraryTraining.createTrainingTables(db);
@@ -35,6 +35,8 @@ final class Store extends SQLiteOpenHelper {
         if (oldVersion == ORIGINAL_SCHEMA) LibraryRows.migrate(db);
         if (oldVersion < PRACTICE_SCHEMA && newVersion >= PRACTICE_SCHEMA) PlayStore.install(db);
         else if (oldVersion == PRACTICE_SCHEMA) PlayStore.upgradeShortcuts(db);
+        if (oldVersion >= PRACTICE_SCHEMA && oldVersion < RECALL_SCHEMA && newVersion >= RECALL_SCHEMA)
+            RecallStorage.upgrade(db);
     }
 
     int pending() {
