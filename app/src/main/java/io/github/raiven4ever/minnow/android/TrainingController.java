@@ -283,14 +283,14 @@ public final class TrainingController {
         jobs.work(ticket -> {
             if (item.game() && !store.training.trained(item.id(), white)) {
                 Pgn pgn = new Pgn(item.raw());
-                Map<Integer,Evaluation> found = Exercises.extract(pgn, white,
+                Map<Integer,Evaluation> found = Exercises.analyze(pgn, white,
                         (c, m) -> engines.evaluate(c, m, Stockfish.Mode.IMPORT),
                         (i, n) -> imports.progress(ticket, item.title(), i, n));
                 if (jobs.current(ticket)) store.training.train(item.id(), pgn, white, found);
             }
             return store.training.resumeItem(item.id(), white);
         }, session -> {
-            if (session == null) { home("No pending blunders for this side."); return; }
+            if (session == null) { home("No pending positions match your Survival filter for this side."); return; }
             Game game = new Game(session, null);
             active = Optional.of(game);
             game.render();
@@ -331,12 +331,14 @@ public final class TrainingController {
             jobs.work(ticket -> {
                 if (remember) store.remember(name);
                 if (store.contains(pgn.key(white))) return "This game has already been imported.";
-                Map<Integer,Evaluation> found = Exercises.extract(pgn, white,
+                Map<Integer,Evaluation> found = Exercises.analyze(pgn, white,
                         (c, m) -> engines.evaluate(c, m, Stockfish.Mode.IMPORT),
                         (i, n) -> progress(ticket, player, i, n));
                 if (jobs.current(ticket)) store.add(pgn, white, found);
-                return found.isEmpty() ? "No blunders found in this game."
-                        : found.size() + (found.size() == 1 ? " new position added." : " new positions added.");
+                var selected = store.settings.getSurvivalGrades();
+                long count = found.values().stream().filter(move -> selected.contains(move.grade())).count();
+                return count == 0 ? "No moves match your Survival filter."
+                        : count + (count == 1 ? " new position added." : " new positions added.");
             }, TrainingController.this::home);
         }
     }

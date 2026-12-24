@@ -35,7 +35,7 @@ internal fun ColumnScope.HomeScreen(state: Home, controller: TrainingController,
     val enabled = state.count >= 0
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("minnow", Modifier.weight(1f), fontSize = 32.sp, fontWeight = FontWeight.Black)
-        GameSettingsButton(host.settings)
+        GameSettingsButton(host.settings) { controller.home("") }
         TextButton(onClick = controller.navigation::library, enabled = enabled) { Text("Library") }
     }
     Spacer(Modifier.height(4.dp))

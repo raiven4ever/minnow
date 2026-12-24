@@ -42,7 +42,7 @@ public final class Practice {
         this.publish = publish;
         this.engines = engines;
         this.store = store;
-        settings = new GameSettings(parent.context);
+        settings = store.settings;
         games = new PlayStore(store, settings::isAutoSave);
         bots = new Bots(parent.context);
         library = new Library(store);

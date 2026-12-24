@@ -15,20 +15,28 @@ import java.util.function.Consumer;
 // Accessed on the single training worker. The first unfinished row owns the active attempt.
 final class Store extends SQLiteOpenHelper {
     private static final int ORIGINAL_SCHEMA = 1;
+    static final int FILTER_SCHEMA = 6;
     private static final int RECALL_SCHEMA = 5;
     private static final int PRACTICE_SCHEMA = 3;
     private static final int SINGLE_EXERCISE = 1;
 
+    final GameSettings settings;
     final LibraryTraining training = new LibraryTraining(this);
 
     Store(Context context) { this(context, "minnow.db"); }
 
-    Store(Context context, String database) { super(context, database, null, RECALL_SCHEMA); }
+    Store(Context context, String database) { this(context, database, new GameSettings(context)); }
+
+    Store(Context context, String database, GameSettings settings) {
+        super(context, database, null, FILTER_SCHEMA);
+        this.settings = settings;
+    }
 
     @Override public void onCreate(SQLiteDatabase db) {
-        LibraryTraining.createTrainingTables(db);
+        LibraryTraining.Schema.createTrainingTables(db);
         LibraryRows.install(db);
         PlayStore.install(db);
+        LibraryTraining.Schema.installFilter(db, 0, FILTER_SCHEMA);
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
@@ -37,6 +45,7 @@ final class Store extends SQLiteOpenHelper {
         else if (oldVersion == PRACTICE_SCHEMA) PlayStore.upgradeShortcuts(db);
         if (oldVersion >= PRACTICE_SCHEMA && oldVersion < RECALL_SCHEMA && newVersion >= RECALL_SCHEMA)
             RecallStorage.upgrade(db);
+        LibraryTraining.Schema.installFilter(db, oldVersion, newVersion);
     }
 
     int pending() {
@@ -44,7 +53,7 @@ final class Store extends SQLiteOpenHelper {
         LibraryRows.purge(db, System.currentTimeMillis());
         return (int) DatabaseUtils.longForQuery(db, "SELECT count(*) FROM exercises e "
                 + "JOIN games g ON e.game=g.id JOIN library l ON g.item=l.id "
-                + "WHERE l.deleted=0 AND e.outcome IS NULL", null);
+                + "WHERE l.deleted=0 AND e.outcome IS NULL " + training.filter(), null);
     }
 
     String name() {

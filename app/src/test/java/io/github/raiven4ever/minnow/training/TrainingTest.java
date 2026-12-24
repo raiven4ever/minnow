@@ -5,6 +5,7 @@ import io.github.raiven4ever.minnow.chess.Pgn;
 import io.github.raiven4ever.minnow.engine.Evaluation;
 import io.github.raiven4ever.minnow.engine.Stockfish;
 import java.util.Map;
+import java.util.EnumSet;
 import org.junit.Test;
 
 import static io.github.raiven4ever.minnow.chess.PgnTest.PGN;
@@ -19,17 +20,19 @@ public class TrainingTest {
 
     @Test public void importOnlyUser() throws Exception {
         Pgn game = new Pgn(PGN);
-        Map<Integer,Evaluation> found = Exercises.extract(game, true,(c,m) -> {
+        Map<Integer,Evaluation> found = Exercises.analyze(game, true,(c,m) -> {
             assertTrue(c.isWhiteToMove());
             return eval(c, c.san(m), c.getFullmoveNumber() == 1 ? "f3" : "e3");
         }, (i,n) -> assertEquals(2,n));
-        assertEquals(1,found.size());
+        assertEquals(2,found.size());
+        assertEquals(Best,found.get(0).grade());
+        assertEquals(EnumSet.of(Mistake, Blunder), Exercises.DEFAULT_GRADES);
         assertEquals(Blunder,found.get(2).grade());
         assertTrue(game.getPositions().get(2).fen().endsWith(" w KQkq e6 0 2"));
-        assertTrue(Exercises.extract(game, false,(c,m) -> {
+        assertEquals(2, Exercises.analyze(game, false,(c,m) -> {
             assertFalse(c.isWhiteToMove());
             return eval(c,c.san(m),c.san(m));
-        }, (i,n) -> {}).isEmpty());
+        }, (i,n) -> {}).size());
         assertEquals("Black wins by checkmate",game.getPositions().get(4).outcome());
     }
 
@@ -95,7 +98,7 @@ public class TrainingTest {
     @Test public void importFailureDoesNotReturnPartialQueue() {
         Pgn pgn = new Pgn(PGN);
         int firstTurn = pgn.getPositions().get(0).getFullmoveNumber();
-        assertThrows(java.io.IOException.class, () -> Exercises.extract(pgn, true, (c,m) -> {
+        assertThrows(java.io.IOException.class, () -> Exercises.analyze(pgn, true, (c,m) -> {
             if (c.getFullmoveNumber() != firstTurn) throw new java.io.IOException("analysis stopped");
             return eval(c,"f3","e4");
         }, (i,n) -> {}));

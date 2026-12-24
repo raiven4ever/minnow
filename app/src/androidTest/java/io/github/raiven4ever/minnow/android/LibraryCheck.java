@@ -2,6 +2,8 @@ package io.github.raiven4ever.minnow.android;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.DatabaseUtils;
 import android.database.SQLException;
 import android.database.sqlite.SQLiteDatabase;
@@ -25,11 +27,16 @@ final class LibraryCheck {
 
     static void run(Instrumentation runner) {
         Bundle result = new Bundle();
-        try (Store store = new Store(runner.getTargetContext(), null)) {
+        Context context = runner.getTargetContext();
+        SharedPreferences prefs = context.getSharedPreferences("test_survival_filter", Context.MODE_PRIVATE);
+        prefs.edit().clear().apply();
+        try (Store store = new Store(context, null, new GameSettings(prefs))) {
+            SurvivalFilterCheck.run(context, prefs);
+            prefs.edit().clear().apply();
             migrate(store);
             exercise(store);
             PracticeCheck.run(store, runner.getTargetContext());
-            result.putString("library", "Migration, membership, duplicate, selected launch, expiry, bot play and Recall passed");
+            result.putString("library", "Migration, membership, duplicate, selected launch, expiry, Survival filters, bot play and Recall passed");
         } catch (IllegalStateException | IllegalArgumentException | SQLException | java.io.IOException failure) {
             result.putString("failure", failure.toString());
             runner.finish(Activity.RESULT_CANCELED, result);
@@ -44,10 +51,13 @@ final class LibraryCheck {
 
     private static void migrate(Store store) {
         try (SQLiteDatabase db = SQLiteDatabase.create(null)) {
-            LibraryTraining.createTrainingTables(db);
+            LibraryTraining.Schema.createTrainingTables(db);
             db.execSQL("INSERT INTO games(id,pgn,white) VALUES(14,?,1)", new Object[]{PGN});
             db.execSQL("INSERT INTO exercises(game,ply,target,streak) VALUES(14,2,7,3)");
             store.onUpgrade(db, 1, 2);
+            store.onUpgrade(db, 5, 6);
+            require(DatabaseUtils.longForQuery(db, "SELECT count(*) FROM exercises WHERE "
+                    + "sourceGrade='Blunder' AND target=7 AND streak=3", null) == 1, "Missing migrated blunder");
             String query = "SELECT e.streak FROM exercises e JOIN games g ON e.game=g.id "
                     + "JOIN library l ON l.id=g.item WHERE l.raw=? AND g.id=14";
             require(DatabaseUtils.longForQuery(db, query, new String[]{PGN}) == 3, "Migration lost a game");

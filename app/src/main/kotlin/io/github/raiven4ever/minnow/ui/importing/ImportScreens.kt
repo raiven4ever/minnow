@@ -58,7 +58,7 @@ internal fun ColumnScope.ImportProgress(state: Importing, controller: TrainingCo
     Heading("Import PGN")
     Space()
     Title("Analyzing game")
-    Copy("Stockfish is checking your moves for blunders.")
+    Copy("Stockfish is classifying your moves for Survival.")
     Copy(state.player, green, 14)
     Title(if (state.total == 0) "…" else stringResource(R.string.progress, state.done, state.total))
     val bar = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
