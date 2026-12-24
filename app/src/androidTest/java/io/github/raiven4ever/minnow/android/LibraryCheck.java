@@ -33,10 +33,11 @@ final class LibraryCheck {
         try (Store store = new Store(context, null, new GameSettings(prefs))) {
             SurvivalFilterCheck.run(context, prefs);
             prefs.edit().clear().apply();
+            new SurvivalCompletionCheck(runner, store.settings).run();
             migrate(store);
             exercise(store);
             PracticeCheck.run(store, runner.getTargetContext());
-            result.putString("library", "Migration, membership, duplicate, selected launch, expiry, Survival filters, bot play and Recall passed");
+            result.putString("library", "Migration, membership, duplicate, selected launch, expiry, Survival filters and progression, bot play and Recall passed");
         } catch (IllegalStateException | IllegalArgumentException | SQLException | java.io.IOException failure) {
             result.putString("failure", failure.toString());
             runner.finish(Activity.RESULT_CANCELED, result);

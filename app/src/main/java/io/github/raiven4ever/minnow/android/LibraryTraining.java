@@ -107,7 +107,6 @@ final class LibraryTraining {
 
     Survival resumeItem(long item, boolean white) {
         String id = Long.toString(item);
-        String[] args = {id, white ? "1" : "0"};
         try (Cursor c = store.getReadableDatabase().rawQuery("SELECT fen FROM library "
                 + "WHERE id=? AND game=0 AND deleted=0", new String[]{id})) {
             if (c.moveToFirst()) {
@@ -116,7 +115,13 @@ final class LibraryTraining {
                 return firstPending("AND g.item=?", new String[]{id});
             }
         }
-        return firstPending("AND g.item=? AND g.white=?", args);
+        return pendingGame(item, white);
+    }
+
+    // Advancing must never create a fresh attempt for a completed standalone position.
+    Survival pendingGame(long item, boolean white) {
+        return firstPending("AND g.item=? AND g.white=? AND g.pgn IS NOT NULL",
+                new String[]{Long.toString(item), white ? "1" : "0"});
     }
 
     Survival firstPending(String selection, String[] args) {

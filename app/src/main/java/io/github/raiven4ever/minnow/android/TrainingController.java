@@ -47,6 +47,7 @@ public final class TrainingController {
         }
     }
 
+    private static final Loading LOADING_SURVIVAL = new Loading("Survival");
     public static final int SLIDE_MS = 310;
     final Context context;
     public final LibraryController library;
@@ -64,9 +65,13 @@ public final class TrainingController {
     private boolean foreground;
 
     public TrainingController(Context context, Consumer<State> publish) {
+        this(context, publish, new Store(context.getApplicationContext()));
+    }
+
+    TrainingController(Context context, Consumer<State> publish, Store store) {
         this.context = context.getApplicationContext();
         this.publish = publish;
-        store = new Store(this.context);
+        this.store = store;
         engines = new Engines(this.context);
         library = new LibraryController(this, store, publish);
         practice = new Practice(this, engines, store, publish);
@@ -144,17 +149,14 @@ public final class TrainingController {
     }
 
     public void start(Bundle saved) {
-        page(new Loading("Survival"));
+        page(LOADING_SURVIVAL);
         sourceId = saved == null ? 0 : saved.getLong("libraryId");
         sourceWhite = saved != null && saved.getBoolean("librarySide");
         long id = sourceId;
         boolean white = sourceWhite;
         jobs.work(ticket -> id == 0 ? store.resume() : store.training.resumeItem(id, white), session -> {
             if (session == null) { home(""); return; }
-            Game game = new Game(session, saved);
-            active = Optional.of(game);
-            game.render();
-            game.resumeTurn();
+            new Game(session, saved).activate();
         });
     }
 
@@ -190,6 +192,7 @@ public final class TrainingController {
         void saved(long id) {
             page(new Loading("Library"));
             library.open(id);
+            sourceId = 0;
         }
 
         void analyze(Chess board, boolean bottom) {
@@ -200,12 +203,9 @@ public final class TrainingController {
 
         void standalone(Chess board) {
             if (board.outcome() != null) throw new IllegalArgumentException("This position has already ended.");
-            page(new Loading("Survival"));
+            page(LOADING_SURVIVAL);
             sourceId = 0;
-            Game game = new Game(Survival.begin(-1, board, 100, Survival.target(100)), null);
-            active = Optional.of(game);
-            game.render();
-            game.resumeTurn();
+            new Game(Survival.begin(-1, board, 100, Survival.target(100)), null).activate();
         }
         private Navigation() {}
 
@@ -265,19 +265,27 @@ public final class TrainingController {
                 if (screen.opened() != 0) library.show(0);
                 else leaveLibrary();
             } else if (study.active()) study.back();
-            else if (sourceId != 0) returnToItem();
+            else if (sourceId != 0) saved(sourceId);
             else home("");
         }
 
-        private void returnToItem() {
-            page(new Loading("Library"));
-            library.open(sourceId);
-            sourceId = 0;
+        private void nextPosition() {
+            if (sourceId == 0) {
+                start(null);
+                return;
+            }
+            long item = sourceId;
+            boolean white = sourceWhite;
+            page(LOADING_SURVIVAL);
+            jobs.work(ticket -> store.training.pendingGame(item, white), next -> {
+                if (next == null) start(null);
+                else new Game(next, null).activate();
+            });
         }
     }
 
     void startItem(Library.Item item, boolean white) {
-        page(new Loading("Survival"));
+        page(LOADING_SURVIVAL);
         sourceId = item.id();
         sourceWhite = white;
         jobs.work(ticket -> {
@@ -291,10 +299,7 @@ public final class TrainingController {
             return store.training.resumeItem(item.id(), white);
         }, session -> {
             if (session == null) { home("No pending positions match your Survival filter for this side."); return; }
-            Game game = new Game(session, null);
-            active = Optional.of(game);
-            game.render();
-            game.resumeTurn();
+            new Game(session, null).activate();
         });
     }
 
@@ -356,6 +361,12 @@ public final class TrainingController {
                 pending = Optional.of(session.board().resolve(saved.getString("move")));
         }
 
+        private void activate() {
+            active = Optional.of(this);
+            render();
+            resumeTurn();
+        }
+
         void stopAnalysis() {
             analysis.ifPresent(Analysis::cancel);
             analysis = Optional.empty();
@@ -376,8 +387,8 @@ public final class TrainingController {
             if (busy() || action.orElse(null) != requested) return;
             switch (requested) {
                 case RESTART -> update(session::restart);
-                case NEXT -> start(null);
-                case LIBRARY -> navigation.returnToItem();
+                case NEXT -> navigation.nextPosition();
+                case LIBRARY -> navigation.saved(sourceId);
                 case HOME -> home("");
                 case RETRY_ANALYSIS -> submit(pending.get());
                 case RETRY_MAIA -> opponent();
@@ -458,12 +469,10 @@ public final class TrainingController {
                 emit();
                 jobs.later(this::showBoard, remaining);
             } else showBoard();
-            if (s.phase() == Survival.Phase.COMPLETE && sourceId != 0) {
-                action = Optional.of(Action.LIBRARY);
-                emit();
-            } else if (s.phase() == Survival.Phase.COMPLETE) {
+            if (s.phase() == Survival.Phase.COMPLETE) {
+                Action exit = sourceId == 0 ? Action.HOME : Action.LIBRARY;
                 jobs.work(ticket -> store.pending(), n -> {
-                    action = Optional.of(n > 0 ? Action.NEXT : Action.HOME);
+                    action = Optional.of(n > 0 ? Action.NEXT : exit);
                     emit();
                 });
             }
