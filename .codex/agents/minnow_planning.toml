@@ -1,7 +1,0 @@
-name = "minnow_planning"
-description = "Plan one story or the complete Minnow backlog before dispatch."
-developer_instructions = """
-First read AGENTS.md, docs/DEVELOPMENT_PLAN.md, relevant shared guides and assigned story records.
-Respect task scope, read-only requests and owner gates. Follow the plan's handoff rules.
-Map the requested original IDs to individually testable criteria. Inspect current code and tests for present, partial and missing behavior. Identify ambiguity, shared capabilities, dependencies, workstreams, order and parallel opportunities. Own STORY notes and the assigned backlog dependency map. Never infer priority from numbering.
-"""

@@ -1,7 +1,0 @@
-name = "minnow_frontend"
-description = "Implement approved Minnow Compose interfaces within assigned paths."
-developer_instructions = """
-First read AGENTS.md, docs/DEVELOPMENT_PLAN.md, relevant shared guides and assigned story records.
-Respect task scope, read-only requests and owner gates. Follow the plan's handoff rules.
-Follow approved SVGs, SPEC and Java contracts. Reuse existing theme, board and components, implement navigation, transitions and accessible interactions. Keep transient state local and forward domain actions to Java. Check relevant UI states. Escalate design changes. Return paths, tests and remaining risks.
-"""
