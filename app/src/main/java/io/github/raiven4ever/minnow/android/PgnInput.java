@@ -26,7 +26,7 @@ public final class PgnInput {
         return text;
     }
 
-    static String payload(Context context, Intent intent) throws IOException {
+    public static String payload(Context context, Intent intent) throws IOException {
         Uri uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri.class);
         if (uri == null) uri = intent.getData();
         if (uri == null && hasClip(intent)) uri = intent.getClipData().getItemAt(0).getUri();

@@ -11,7 +11,7 @@ permissions:
   contents: write
 concurrency: minnow-release
 jobs:
-  release:
+  android:
     if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -33,6 +33,8 @@ jobs:
       - name: Prepare Android SDK
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
+      - run: python3 tools/boundaries.py
+      - run: ./gradlew -p core check
       - run: ./gradlew :audit:test testDebugUnitTest lintDebug lintRelease staticAnalysis assembleRelease
       - name: Sign and verify phone APK
         env:
@@ -48,10 +50,72 @@ jobs:
             --out Minnow.apk app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
           "$signer" verify --verbose --print-certs Minnow.apk
           sha256sum Minnow.apk > Minnow.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            Minnow.apk
+            Minnow.apk.sha256
+          if-no-files-found: error
+          retention-days: 1
+  windows:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: python tools/boundaries.py
+      - name: Package and verify Windows x64
+        env:
+          TAG: ${{ inputs.version || github.ref_name }}
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Bad version' }
+          $wix = Join-Path $env:RUNNER_TEMP 'wix'
+          curl.exe -fsSL --retry 3 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip' -o wix.zip
+          if ((Get-FileHash wix.zip).Hash -ne '6AC824E1642D6F7277D0ED7EA09411A508F6116BA6FAE0AA5F2C7DAA2FF43D31') { throw 'Bad WiX checksum' }
+          Expand-Archive -Path wix.zip -DestinationPath $wix
+          $env:PATH = "$wix;$env:PATH"
+          .\tools\windows.ps1 -Version $env:TAG.Substring(1)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: desktop/build/release-*/*-windows-x64.msi*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  publish:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.version || github.ref_name }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: windows
+      - name: Verify downloaded artifacts
+        run: |
+          sha256sum -c Minnow.apk.sha256
+          cd "$(dirname "$(find windows -name '*.msi' -print -quit)")"
+          sha256sum -c *.sha256
+          cp *.msi *.sha256 "$GITHUB_WORKSPACE/"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" Minnow.apk Minnow.apk.sha256 --target "$GITHUB_SHA" \
+          gh release create "$TAG" Minnow.apk Minnow.apk.sha256 *-windows-x64.msi *-windows-x64.msi.sha256 --target "$GITHUB_SHA" \
             --title "Minnow $TAG" --generate-notes \
-            --notes "Android 7+ ARM64. Download Minnow.apk. See [engine sources and build instructions](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/engines.md)."
+            --notes "Android 7+ ARM64 and Windows 10/11 x64. The Windows installer is unsigned and may trigger SmartScreen. Check the SHA-256 file before installing. To pair, open Sync on both devices on the same LAN. See [engine sources and build instructions](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/engines.md)."

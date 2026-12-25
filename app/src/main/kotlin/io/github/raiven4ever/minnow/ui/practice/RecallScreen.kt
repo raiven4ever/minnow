@@ -23,9 +23,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.raiven4ever.minnow.android.Practice
-import io.github.raiven4ever.minnow.android.Practice.Page
-import io.github.raiven4ever.minnow.android.Recall
+import io.github.raiven4ever.minnow.session.Practice
+import io.github.raiven4ever.minnow.session.Practice.Page
+import io.github.raiven4ever.minnow.session.Recall
 import io.github.raiven4ever.minnow.chess.Chess
 import io.github.raiven4ever.minnow.training.Schedule
 import io.github.raiven4ever.minnow.ui.board.ChessBoard

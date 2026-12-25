@@ -14,10 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.raiven4ever.minnow.android.Editor
-import io.github.raiven4ever.minnow.android.PlaySetup.Side
-import io.github.raiven4ever.minnow.android.Practice
-import io.github.raiven4ever.minnow.android.Practice.Page
+import io.github.raiven4ever.minnow.session.Editor
+import io.github.raiven4ever.minnow.session.PlaySetup.Side
+import io.github.raiven4ever.minnow.session.Practice
+import io.github.raiven4ever.minnow.session.Practice.Page
 import io.github.raiven4ever.minnow.chess.BoardDraft
 import io.github.raiven4ever.minnow.ui.board.PreviewPieces
 import io.github.raiven4ever.minnow.ui.components.Command

@@ -1,6 +1,6 @@
 # Minnow
 
-Practice positions from your own chess games on Android. Share a PGN or choose a file, select your username and start Survival. Stockfish 19 classifies your moves during import and grades training moves at depth 16 by default. While you think, Maia 3 predicts likely moves so Stockfish can check them in advance. Maia plays the opponent at 2000. Everything runs locally.
+Practice positions from your own chess games on Android and Windows. Share a PGN or choose a file, select your username and start Survival. Stockfish 19 classifies your moves during import and grades training moves at depth 16 by default. While you think, Maia 3 predicts likely moves so Stockfish can check them in advance. Maia plays the opponent at 2000. Everything runs locally.
 
 In **Home → Settings → Survival analysis**, select Time (milliseconds), Depth or Nodes. Edit any of the three values and tap Save. Minnow remembers all three and applies the selected limit to each Stockfish search. While you think, it works through the remaining legal moves in Maia’s predicted order. Only Time mode imposes a time limit. High depth and node settings can increase grading time and battery use. PGN import keeps its own 40,000-node limit.
 
@@ -11,6 +11,29 @@ The working tree also includes a Library for PGNs and FENs, standalone Analysis,
 **Home → Settings → Survival moves** lets you choose any combination of Best, Excellent, Good, Inaccuracy, Mistake and Blunder. Mistake and Blunder are selected by default. Changes apply to unfinished game positions and preserve your progress. Reopen a previously trained game from Library → Survive and choose your side to classify moves missing from older versions. Standalone positions always remain available.
 
 [Download the latest ARM64 APK](https://github.com/raiven4ever/minnow/releases/latest/download/Minnow.apk) · Android 7 or newer
+
+[Download the Windows x64 installer](https://github.com/raiven4ever/minnow/releases/latest) for Windows 10 or 11. The MSI includes Java and the chess engines. It is unsigned, so Windows may show a SmartScreen warning. Compare the result of `Get-FileHash .\Minnow-0.6.0-windows-x64.msi` with the matching SHA-256 file before installation.
+
+## Sync a phone and PC
+
+1. Put both devices on the same private network. Open **Home > Sync > Pair phone** on Windows.
+2. In **Home > Sync** on Android, grant local network access if requested. Scan the QR code, or tap **Find nearby PC** and confirm the matching six digits on both devices. Keep the QR code private.
+3. Leave both apps open to exchange changes automatically. **Sync now** checks for changes and **Unpair** removes access. To pair again, unpair on both devices. The PC uses TCP and UDP port 47591. Guest Wi-Fi with client isolation can prevent pairing.
+
+One paired phone and PC exchange Library items, collections, favorites, shortcuts, bots, ratings, paused games, Survival attempts, Recall cards, review history and training preferences. Engine limits stay local. Keep both device clocks accurate. The latest edit wins per card or attempt. If a game forks, the newer continuation keeps the rating and the other line goes into the Library as an unrated copy. To see changes on an already open board, return Home and reopen it.
+
+## Windows development
+
+Use JDK 25 x64 and Python 3. The desktop and core builds run without an Android SDK. From the repository root run
+
+```powershell
+.\desktop\gradlew.bat -p desktop build
+.\desktop\gradlew.bat -p core check
+py -3 tools/boundaries.py
+.\tools\windows.ps1 -Version 0.6.0
+```
+
+Packaging requires WiX 3.14 on PATH, curl and tar. The script verifies engine downloads, creates a runtime image, exercises all three engines with that runtime and builds the per-user MSI and checksum under `desktop/build/release-0.6.0`. Drop a PGN on Home to import into the Library. Ctrl+O starts a Survival import. Escape goes back and Left/Right navigate analysis.
 
 ## Development
 
@@ -36,14 +59,16 @@ For optional x86-64 emulator support see [engine build notes](docs/engines.md). 
 
 ## Source map
 
-The app uses the `io.github.raiven4ever.minnow` namespace. Java packages under [app/src/main/java](app/src/main/java/io/github/raiven4ever/minnow) have matching [JVM tests](app/src/test/java/io/github/raiven4ever/minnow).
+The app uses the `io.github.raiven4ever.minnow` namespace. Both Gradle builds consume [core](core/src/main/java/io/github/raiven4ever/minnow) with its [JVM tests](core/src/test/java/io/github/raiven4ever/minnow). The [boundary audit](tools/boundaries.py) runs negative fixtures and checks both apps and core for forbidden imports, qualified names and Gradle references.
 
 | Package | Owns | May depend on |
 | --- | --- | --- |
 | `chess` | Positions, legal moves, notation, game results and PGN parsing | No other app package |
 | `engine` | Evaluation, Stockfish, Maia and search coordination | `chess` |
 | `training` | Extracting exercises from games and running Survival sessions | `chess`, `engine` |
-| `android` | Controller, jobs, file handling, engine setup and SQLite | All three portable packages |
+| session | Shared controllers, database schema, scheduling and LAN sync | chess, engine, training |
+| android | Android storage, file handling, lifecycle and engine setup | core |
+| desktop | Windows UI, files, SQLite JDBC, pairing identity and engine paths | core |
 
 [MainActivity](app/src/main/kotlin/io/github/raiven4ever/minnow/MainActivity.kt) handles Android lifecycle and intents. [MinnowScreen](app/src/main/kotlin/io/github/raiven4ever/minnow/ui/MinnowScreen.kt) routes controller state to Home, PGN import and Survival screens. The board, shared components and theme live alongside those features in `ui/`.
 
@@ -67,8 +92,8 @@ Run `./gradlew staticAnalysis` from the repository root to generate HTML and XML
 
 | Task | Scope |
 | --- | --- |
-| `pmdJava` | Java source and tests in the app and audit modules, using `gradle/pmd.xml` |
-| `spotbugs` | Production Java bytecode from the debug app and audit module, at medium or higher confidence |
+| `pmdJava` | Java source and tests in core, app and audit, using `gradle/pmd.xml` |
+| `spotbugs` | Production Java bytecode from core, the debug app and audit module, at medium or higher confidence |
 | `detekt` | Kotlin source and tests under `app/src`, using Detekt defaults with Compose exceptions in `gradle/detekt.yml` |
 
 Any PMD, SpotBugs or Detekt finding fails `staticAnalysis`. Both `./gradlew check` and `./gradlew build` run it alongside tests and Android Lint, where warnings count as errors. Use `build` to also assemble debug and release APKs.

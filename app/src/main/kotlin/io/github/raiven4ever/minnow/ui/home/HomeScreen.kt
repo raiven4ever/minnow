@@ -16,9 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.raiven4ever.minnow.android.Practice.Page
-import io.github.raiven4ever.minnow.android.TrainingController
-import io.github.raiven4ever.minnow.android.TrainingController.Home
+import io.github.raiven4ever.minnow.session.Practice.Page
+import io.github.raiven4ever.minnow.session.TrainingController
+import io.github.raiven4ever.minnow.session.TrainingController.Home
 import io.github.raiven4ever.minnow.ui.board.BoardPreview
 import io.github.raiven4ever.minnow.ui.components.Command
 import io.github.raiven4ever.minnow.ui.components.Copy
@@ -73,6 +73,7 @@ internal fun ColumnScope.HomeScreen(state: Home, controller: TrainingController,
         }
     }
     if (enabled) HomeActions(host)
+    SyncButton()
     Space()
     Copy("You can also share a PGN from Chess.com.", size = 14)
     Command("Import game or position", enabled = enabled, click = controller.library.imports::start)

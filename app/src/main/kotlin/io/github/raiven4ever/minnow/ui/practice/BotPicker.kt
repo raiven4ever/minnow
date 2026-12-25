@@ -22,8 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.raiven4ever.minnow.android.Bots
-import io.github.raiven4ever.minnow.android.PlaySetup
+import io.github.raiven4ever.minnow.session.Bots
+import io.github.raiven4ever.minnow.session.PlaySetup
 import io.github.raiven4ever.minnow.training.Bot
 import io.github.raiven4ever.minnow.ui.components.Command
 import io.github.raiven4ever.minnow.ui.components.Copy

@@ -1,4 +1,4 @@
-name: Android CI
+name: Minnow CI
 on:
   push:
     branches: ['**']
@@ -24,6 +24,8 @@ jobs:
       - name: Prepare Android SDK
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
+      - run: python3 tools/boundaries.py
+      - run: ./gradlew -p core check
       - run: ./gradlew :audit:test testDebugUnitTest lintDebug staticAnalysis assembleDebug
       - uses: actions/upload-artifact@v4
         if: always()
@@ -36,4 +38,24 @@ jobs:
           name: minnow-debug-${{ github.sha }}
           path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
           if-no-files-found: error
+          retention-days: 7
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: python tools/boundaries.py
+      - run: .\desktop\gradlew.bat -p desktop build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-screens
+          path: desktop/build/screens
           retention-days: 7

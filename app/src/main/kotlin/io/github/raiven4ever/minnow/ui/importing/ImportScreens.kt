@@ -20,9 +20,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.raiven4ever.minnow.R
-import io.github.raiven4ever.minnow.android.TrainingController
-import io.github.raiven4ever.minnow.android.TrainingController.Choose
-import io.github.raiven4ever.minnow.android.TrainingController.Importing
+import io.github.raiven4ever.minnow.session.TrainingController
+import io.github.raiven4ever.minnow.session.TrainingController.Choose
+import io.github.raiven4ever.minnow.session.TrainingController.Importing
 import io.github.raiven4ever.minnow.ui.components.Command
 import io.github.raiven4ever.minnow.ui.components.Copy
 import io.github.raiven4ever.minnow.ui.components.Heading

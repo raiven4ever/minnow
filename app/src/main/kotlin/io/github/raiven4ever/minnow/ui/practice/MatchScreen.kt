@@ -18,11 +18,11 @@ import io.github.raiven4ever.minnow.ui.library.PgnExport
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.raiven4ever.minnow.android.PlayGame
-import io.github.raiven4ever.minnow.android.PlaySetup
-import io.github.raiven4ever.minnow.android.PlaySetup.Side
-import io.github.raiven4ever.minnow.android.Practice
-import io.github.raiven4ever.minnow.android.Practice.Page
+import io.github.raiven4ever.minnow.session.PlayGame
+import io.github.raiven4ever.minnow.session.PlaySetup
+import io.github.raiven4ever.minnow.session.PlaySetup.Side
+import io.github.raiven4ever.minnow.session.Practice
+import io.github.raiven4ever.minnow.session.Practice.Page
 import io.github.raiven4ever.minnow.chess.Chess
 import io.github.raiven4ever.minnow.ui.board.ChessBoard
 import io.github.raiven4ever.minnow.ui.board.PreviewPieces

@@ -42,8 +42,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.createBitmap
-import io.github.raiven4ever.minnow.android.TrainingController
-import io.github.raiven4ever.minnow.android.TrainingController.Position
+import io.github.raiven4ever.minnow.session.TrainingController
+import io.github.raiven4ever.minnow.session.TrainingController.Position
 import io.github.raiven4ever.minnow.chess.Chess
 import io.github.raiven4ever.minnow.ui.components.artwork
 import kotlin.math.PI

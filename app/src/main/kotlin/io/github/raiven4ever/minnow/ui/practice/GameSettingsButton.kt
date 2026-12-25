@@ -31,7 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import io.github.raiven4ever.minnow.android.GameSettings
+import io.github.raiven4ever.minnow.session.GameSettings
 import io.github.raiven4ever.minnow.engine.Evaluation.Grade
 import io.github.raiven4ever.minnow.engine.SearchLimit.Kind
 import io.github.raiven4ever.minnow.training.Exercises

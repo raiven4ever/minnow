@@ -18,9 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.raiven4ever.minnow.android.Library.Item
-import io.github.raiven4ever.minnow.android.LibraryController
-import io.github.raiven4ever.minnow.android.LibraryController.Screen
+import io.github.raiven4ever.minnow.session.Library.Item
+import io.github.raiven4ever.minnow.session.LibraryController
+import io.github.raiven4ever.minnow.session.LibraryController.Screen
 import io.github.raiven4ever.minnow.ui.board.BoardPreview
 import io.github.raiven4ever.minnow.ui.components.Command
 import io.github.raiven4ever.minnow.ui.components.Copy

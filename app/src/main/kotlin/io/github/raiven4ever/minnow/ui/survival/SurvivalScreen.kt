@@ -25,9 +25,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.raiven4ever.minnow.R
 import io.github.raiven4ever.minnow.training.Survival
-import io.github.raiven4ever.minnow.android.TrainingController
-import io.github.raiven4ever.minnow.android.TrainingController.Action
-import io.github.raiven4ever.minnow.android.TrainingController.Playing
+import io.github.raiven4ever.minnow.session.TrainingController
+import io.github.raiven4ever.minnow.session.TrainingController.Action
+import io.github.raiven4ever.minnow.session.TrainingController.Playing
 import io.github.raiven4ever.minnow.engine.Evaluation.Grade
 import io.github.raiven4ever.minnow.ui.board.ChessBoard
 import io.github.raiven4ever.minnow.ui.components.Command

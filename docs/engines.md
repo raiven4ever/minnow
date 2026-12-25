@@ -19,7 +19,7 @@ Put the resulting executable in the x86_64 JNI directory. Keep both ABI builds s
 
 - [Maia 3 reference](https://github.com/CSSLab/maia3/tree/1e13597c42d4858b7cfd7cfdae01e297263364b2) with self/opponent ratings 2000/2000 for replies and 1600/2000 for predictions. The 5M ONNX export comes from [maia3-js 0.2.0](https://registry.npmjs.org/maia3-js/-/maia3-js-0.2.0.tgz), member `package/models/maia3_5m.onnx`, SHA-256 `f7bd01b3e41dceb5e93eb9f4c61e9c4db8b35411effd1d8c984b006cd74bb804`.
 - [Lichess judgments](https://github.com/lichess-org/lila/blob/9755ac6263a82997aa39c3c23808a4db04d8da93/modules/tree/src/main/Advice.scala), [accuracy](https://github.com/lichess-org/lila/blob/9755ac6263a82997aa39c3c23808a4db04d8da93/modules/analyse/src/main/AccuracyPercent.scala) and [win percentage](https://github.com/lichess-org/scalachess/blob/19e9ef9fb99d2bb4dff8968d733335850f4a99d1/core/src/main/scala/eval.scala) are pinned independently of Stockfish.
-- The optional [EngineCheck](../app/src/test/java/io/github/raiven4ever/minnow/engine/EngineCheck.java) main class accepts an executable path and an ONNX file path. Run `io.github.raiven4ever.minnow.engine.EngineCheck` with the desktop ONNX Runtime JAR on the classpath. Windows testing used 1.20.0 after the newer desktop DLL failed to initialize. The Android APK uses 1.23.2 and was tested directly on the emulator.
+- The optional [EngineCheck](../core/src/test/java/io/github/raiven4ever/minnow/engine/EngineCheck.java) main class accepts an executable path and an ONNX file path. Run `io.github.raiven4ever.minnow.engine.EngineCheck` with the desktop ONNX Runtime JAR on the classpath. Windows testing used 1.20.0 after the newer desktop DLL failed to initialize. The Android APK uses 1.23.2 and was tested directly on the emulator.
 
 ## Survival analysis
 
@@ -43,7 +43,7 @@ With a debug test device connected, run the following from the repository root. 
 
 ```sh
 ./gradlew installDebug installDebugAndroidTest
-adb shell am instrument -w io.github.raiven4ever.minnow.test/io.github.raiven4ever.minnow.android.AnalysisBenchmark
+adb shell am instrument -w io.github.raiven4ever.minnow.test/io.github.raiven4ever.minnow.session.AnalysisBenchmark
 adb logcat -d -s Minnow:D
 ```
 
@@ -72,3 +72,7 @@ clang++ --target=${target}-linux-android24 src/patricia.cpp src/fathom/src/tbpro
 ```
 
 Preparation requests every legal move at depth 6. If Patricia reports incomplete scores or another line beats its own bestmove, search again at increasing depths through 10. Each attempt uses its own complete set of scores. Fail without enrolling the card if none agrees. Existing answers never trigger this search.
+
+## Windows x64
+
+[Windows packaging](../tools/windows.ps1) verifies the [Stockfish 19 universal Windows archive](https://github.com/official-stockfish/Stockfish/releases/tag/sf_19), [Patricia 5.1 x86-64-v2](https://github.com/Adam-Kulju/Patricia/releases/tag/5.1) and the same Maia model used on Android. The [Windows credits](../desktop/src/main/resources/CREDITS.txt) and license texts are bundled in the installer. The packaged runtime uses ONNX Runtime 1.20.0. The smoke test checks a PGN blunder, a Maia reply and a Patricia Recall answer before MSI creation.

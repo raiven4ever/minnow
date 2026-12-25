@@ -15,10 +15,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.raiven4ever.minnow.android.StudyController.Study
-import io.github.raiven4ever.minnow.android.StudyOptions
-import io.github.raiven4ever.minnow.android.StudyOptions.Role
-import io.github.raiven4ever.minnow.android.TrainingController
+import io.github.raiven4ever.minnow.session.StudyController.Study
+import io.github.raiven4ever.minnow.session.StudyOptions
+import io.github.raiven4ever.minnow.session.StudyOptions.Role
+import io.github.raiven4ever.minnow.session.TrainingController
 import io.github.raiven4ever.minnow.ui.components.Command
 import io.github.raiven4ever.minnow.ui.components.Copy
 import io.github.raiven4ever.minnow.ui.components.MenuLine

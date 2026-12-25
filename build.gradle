@@ -7,6 +7,14 @@ plugins {
 
 apply from: 'gradle/quality.gradle'
 
+tasks.register('platformAudit', Exec) {
+    def python = providers.gradleProperty('pythonExecutable').orNull
+    if (python) commandLine python, 'tools/boundaries.py'
+    else if (System.getProperty('os.name').startsWith('Windows')) commandLine 'py', '-3', 'tools/boundaries.py'
+    else commandLine 'python3', 'tools/boundaries.py'
+}
+check.dependsOn platformAudit
+
 tasks.register('dependencyFreshness') {
     group = 'verification'
     description = 'Run Android Lint dependency update checks separately.'

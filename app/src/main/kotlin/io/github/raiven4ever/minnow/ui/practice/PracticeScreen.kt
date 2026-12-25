@@ -25,9 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.raiven4ever.minnow.android.PlaySetup
-import io.github.raiven4ever.minnow.android.Practice
-import io.github.raiven4ever.minnow.android.Practice.Page
+import io.github.raiven4ever.minnow.session.PlaySetup
+import io.github.raiven4ever.minnow.session.Practice
+import io.github.raiven4ever.minnow.session.Practice.Page
 import io.github.raiven4ever.minnow.chess.Chess
 import io.github.raiven4ever.minnow.ui.board.BoardPreview
 import io.github.raiven4ever.minnow.ui.board.PieceIcon

@@ -2,11 +2,13 @@ import groovy.xml.XmlSlurper
 
 // Keep analyzer dependencies off the Android and lint-detector classpaths.
 configurations {
+    coreLibraries { canBeConsumed = false }
     spotbugsCli { canBeConsumed = false }
     detektCli { canBeConsumed = false }
 }
 
 dependencies {
+    coreLibraries 'com.google.code.gson:gson:2.13.2'
     spotbugsCli 'com.github.spotbugs:spotbugs:4.10.5'
     detektCli('io.gitlab.arturbosch.detekt:detekt-cli:1.23.8:all') { transitive = false }
 }
@@ -22,7 +24,7 @@ pmd {
 tasks.register('pmdJava', Pmd) {
     group = 'verification'
     description = 'Check handwritten Java in both modules, including tests.'
-    source fileTree('app/src'), fileTree('audit/src')
+    source fileTree('app/src'), fileTree('core/src'), fileTree('audit/src')
     include '**/*.java'
     classpath = files(
         javaLauncher.map { it.metadata.installationPath.file('lib/jrt-fs.jar') },
@@ -57,10 +59,11 @@ tasks.register('spotbugsXml', JavaExec) {
     description = 'Inspect compiled production Java in the debug app and lint module.'
     classpath = configurations.spotbugsCli
     mainClass = 'edu.umd.cs.findbugs.LaunchAppropriateUI'
+    dependsOn gradle.includedBuild('core').task(':classes')
     def compilers = [project(':app').tasks.named('compileDebugJavaWithJavac', JavaCompile),
                      project(':audit').tasks.named('compileJava', JavaCompile)]
-    def classes = files(compilers.collect { it.flatMap { compiler -> compiler.destinationDirectory } })
-    def libraries = files(compilers.collect { it.map { compiler -> compiler.classpath } })
+    def classes = files('core/build/classes/java/main', compilers.collect { it.flatMap { compiler -> compiler.destinationDirectory } })
+    def libraries = files(configurations.coreLibraries, compilers.collect { it.map { compiler -> compiler.classpath } })
     inputs.files(classes, libraries)
     outputs.file(spotbugsXml)
     args '-textui', '-effort:max', '-medium', "-xml:withMessages=${spotbugsXml}"
@@ -114,4 +117,4 @@ tasks.register('staticAnalysis') {
         }
     }
 }
-tasks.named('check') { dependsOn 'staticAnalysis' }
+tasks.named('check') { dependsOn 'staticAnalysis', gradle.includedBuild('core').task(':check') }

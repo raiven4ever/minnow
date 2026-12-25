@@ -21,9 +21,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.raiven4ever.minnow.android.StudyController
-import io.github.raiven4ever.minnow.android.StudyController.Study
-import io.github.raiven4ever.minnow.android.TrainingController
+import io.github.raiven4ever.minnow.session.StudyController
+import io.github.raiven4ever.minnow.session.StudyController.Study
+import io.github.raiven4ever.minnow.session.TrainingController
 import io.github.raiven4ever.minnow.ui.board.ChessBoard
 import io.github.raiven4ever.minnow.ui.components.Command
 import io.github.raiven4ever.minnow.ui.components.Copy

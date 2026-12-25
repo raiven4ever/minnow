@@ -19,8 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import io.github.raiven4ever.minnow.android.Practice
-import io.github.raiven4ever.minnow.android.Practice.Page
+import io.github.raiven4ever.minnow.session.Practice
+import io.github.raiven4ever.minnow.session.Practice.Page
 import io.github.raiven4ever.minnow.ui.board.BoardPreview
 import io.github.raiven4ever.minnow.ui.components.Command
 import io.github.raiven4ever.minnow.ui.components.MenuLine

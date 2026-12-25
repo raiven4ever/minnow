@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
-import io.github.raiven4ever.minnow.android.Library.Item
+import io.github.raiven4ever.minnow.session.Library.Item
 import io.github.raiven4ever.minnow.training.Preview
 import io.github.raiven4ever.minnow.ui.board.BoardPreview
 import io.github.raiven4ever.minnow.ui.board.PreviewPieces
