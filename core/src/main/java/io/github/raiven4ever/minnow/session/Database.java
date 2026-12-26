@@ -14,19 +14,18 @@ public interface Database {
     }
 
     interface Statement extends AutoCloseable {
-        void bindLong(int index, long value);
-        void bindDouble(int index, double value);
-        void bindString(int index, String value);
-        void executeInsert();
-        void executeUpdateDelete();
+        void execute(Object... values);
         @Override void close();
     }
 
     void beginTransaction();
     void setTransactionSuccessful();
     void endTransaction();
-    void execSQL(String sql, Object[] args);
-    default void execSQL(String sql) { execSQL(sql, new Object[0]); }
+    void execSQL(String sql, Object... args);
+    default long insertRow(String sql, Object... values) {
+        execSQL(sql, values);
+        return DatabaseUtils.longForQuery(this, "SELECT last_insert_rowid()", null);
+    }
     Cursor rawQuery(String sql, String[] args);
     Statement compileStatement(String sql);
 
@@ -44,8 +43,7 @@ public interface Database {
 
     default long insert(String table, Map<String,Object> row, boolean ignore) {
         String placeholders = String.join(",", Collections.nCopies(row.size(), "?"));
-        execSQL((ignore ? "INSERT OR IGNORE INTO " : "INSERT INTO ") + table + "("
+        return insertRow((ignore ? "INSERT OR IGNORE INTO " : "INSERT INTO ") + table + "("
                 + String.join(",", row.keySet()) + ") VALUES(" + placeholders + ")", row.values().toArray());
-        return DatabaseUtils.longForQuery(this, "SELECT last_insert_rowid()", null);
     }
 }

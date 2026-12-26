@@ -42,7 +42,9 @@ return function()
     local label = if mate then "Checkmate" else `{turn} to move`
     UI.copy(`{label}  ·  {seat} at bottom`, 16)
     if view.timer then
-        UI.text(Recall.elapsed())
+        App.tick(1000)
+        local elapsed = Recall.elapsed()
+        UI.text(string.format("%02d:%02d", elapsed // 60, elapsed % 60))
     end
     UI.board("review", Recall.tap)
     UI.space()

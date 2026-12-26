@@ -42,7 +42,6 @@ public final class LibraryController {
     private Screen state = CLOSED;
     public final Imports imports = new Imports();
     private Optional<Draft> draft = Optional.empty();
-    public Practice getPractice() { return host.practice; }
     public final Items items = new Items();
 
     LibraryController(TrainingController host, Store store, Consumer<TrainingController.State> publish) {

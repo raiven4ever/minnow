@@ -260,13 +260,8 @@ public final class TrainingController {
             });
         }
 
-        public void back(State state) {
-            if (state instanceof Practice.Screen) practice.routes.back();
-            else if (state instanceof LibraryController.Screen screen) {
-                if (screen.opened() != 0) library.show(0);
-                else leaveLibrary();
-            } else if (study.active()) study.back();
-            else if (sourceId != 0) saved(sourceId);
+        void leaveSurvival() {
+            if (sourceId != 0) saved(sourceId);
             else home("");
         }
 

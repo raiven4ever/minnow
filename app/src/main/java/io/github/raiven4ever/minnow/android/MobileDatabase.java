@@ -30,7 +30,7 @@ public final class MobileDatabase implements Database, AutoCloseable {
     @Override public void beginTransaction() { db.beginTransaction(); }
     @Override public void setTransactionSuccessful() { db.setTransactionSuccessful(); }
     @Override public void endTransaction() { db.endTransaction(); }
-    @Override public void execSQL(String sql, Object[] args) { db.execSQL(sql, args); }
+    @Override public void execSQL(String sql, Object... args) { db.execSQL(sql, args); }
     @Override public Cursor rawQuery(String sql, String[] args) { return new Rows(db.rawQuery(sql, args)); }
     @Override public Statement compileStatement(String sql) { return new Bound(db.compileStatement(sql)); }
     @Override public void close() { db.close(); }
@@ -45,11 +45,11 @@ public final class MobileDatabase implements Database, AutoCloseable {
     }
 
     private record Bound(SQLiteStatement statement) implements Statement {
-        @Override public void bindLong(int index, long value) { statement.bindLong(index, value); }
-        @Override public void bindDouble(int index, double value) { statement.bindDouble(index, value); }
-        @Override public void bindString(int index, String value) { statement.bindString(index, value); }
-        @Override public void executeInsert() { statement.executeInsert(); }
-        @Override public void executeUpdateDelete() { statement.executeUpdateDelete(); }
+        @Override public void execute(Object... values) {
+            for (int i = 0; i < values.length; i++)
+                android.database.DatabaseUtils.bindObjectToProgram(statement, i + 1, values[i]);
+            statement.execute();
+        }
         @Override public void close() { statement.close(); }
     }
 }

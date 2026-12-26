@@ -39,13 +39,18 @@ local function favorites()
         end)
     end)
     UI.column(function()
+        local empty = true
         for _, link in Library.bookmarks() do
             local visible = if manual then link.pinned else link.favorite
             if visible then
+                empty = false
                 UI.menu(link.title, function()
                     actions.open(link)
                 end, { detail = link.label, fen = link.fen, size = 62 })
             end
+        end
+        if empty and App.desktop then
+            UI.copy(if manual then "Pin a position for quick access." else "Star games in your Library to see them here.", 14)
         end
     end)
 end
@@ -86,5 +91,7 @@ return function()
     UI.space()
     UI.copy(if App.desktop then "Drop a PGN here or press Ctrl+O for Survival."
         else "You can also share a PGN from Chess.com.", 14)
-    UI.command("Import game or position", Library.newImport, { enabled = ready })
+    UI.command("Import game or position", function()
+        Library.newImport()
+    end, { enabled = ready })
 end

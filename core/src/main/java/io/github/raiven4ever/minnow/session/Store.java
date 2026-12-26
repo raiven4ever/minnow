@@ -79,17 +79,11 @@ final class Store implements AutoCloseable {
 
     void save(Survival s) {
         transaction(db -> {
-            var v = new java.util.LinkedHashMap<String,Object>();
-            v.put("target", s.target());
-            v.put("streak", s.streak());
-            v.put("line", s.line());
-            v.put("attempted", s.attempted());
-            v.put("grade", s.grade() == null ? null : s.grade().name());
-            v.put("accuracy", s.accuracy());
-            v.put("recommendation", s.recommendation() == null ? null : s.recommendation().uci());
-            v.put("outcome", s.outcome());
-            int changed = db.update("exercises", v, "id=? AND outcome IS NULL", new String[]{Long.toString(s.id())});
-            if (changed != SINGLE_EXERCISE)
+            db.execSQL("UPDATE exercises SET target=?,streak=?,line=?,attempted=?,grade=?,accuracy=?,recommendation=?,outcome=?"
+                    + " WHERE id=? AND outcome IS NULL", s.target(), s.streak(), s.line(), s.attempted(),
+                    s.grade() == null ? null : s.grade().name(), s.accuracy(),
+                    s.recommendation() == null ? null : s.recommendation().uci(), s.outcome(), s.id());
+            if (DatabaseUtils.longForQuery(db, "SELECT changes()", null) != SINGLE_EXERCISE)
                 throw new IllegalStateException("Exercise has already ended");
             db.execSQL("UPDATE player SET effective=? WHERE id=1", new Object[]{s.window()});
         });

@@ -69,37 +69,22 @@ final class LibraryTraining {
 
     static void insertTraining(Database db, long item, Pgn pgn, boolean white,
                                Map<Integer,Evaluation> found, String identity) {
-        var game = new java.util.LinkedHashMap<String,Object>();
-        game.put("identity", identity);
-        game.put("item", item);
-        game.put("pgn", pgn.raw);
-        game.put("white", white);
-        game.put("imported", System.currentTimeMillis());
-        game.put("classified", 1);
-        long id = db.insert("games", game, false);
+        long id = db.insertRow("INSERT INTO games(identity,item,pgn,white,imported,classified) VALUES(?,?,?,?,?,1)",
+                identity, item, pgn.raw, white, System.currentTimeMillis());
         insertMoves(db, id, pgn, found);
     }
 
     private static void insertMoves(Database db, long id, Pgn pgn, Map<Integer,Evaluation> found) {
         List<Chess> positions = pgn.getPositions();
-        var row = new java.util.LinkedHashMap<String,Object>();
-        for (Map.Entry<Integer,Evaluation> evaluation : found.entrySet()) {
-            int ply = evaluation.getKey();
-            Chess root = positions.get(ply);
-            Chess.Move move = positions.get(ply + 1).getLastMove();
-            Evaluation e = evaluation.getValue();
-            row.clear();
-            row.put("game", id);
-            row.put("ply", ply);
-            row.put("fen", root.fen());
-            row.put("original", move.uci());
-            row.put("san", root.san(move));
-            row.put("best", e.best().uci());
-            row.put("optimal", e.optimal().toString());
-            row.put("played", e.played().toString());
-            row.put("originalAccuracy", e.accuracy());
-            row.put("sourceGrade", e.grade().name());
-            db.insert("exercises", row, true);
+        String sql = "INSERT OR IGNORE INTO exercises(game,ply,fen,original,san,best,optimal,played,originalAccuracy,sourceGrade)"
+                + " VALUES(?,?,?,?,?,?,?,?,?,?)";
+        try (Database.Statement insert = db.compileStatement(sql)) {
+            found.forEach((ply, e) -> {
+                Chess root = positions.get(ply);
+                Chess.Move move = positions.get(ply + 1).getLastMove();
+                insert.execute(id, ply, root.fen(), move.uci(), root.san(move), e.best().uci(),
+                        e.optimal().toString(), e.played().toString(), e.accuracy(), e.grade().name());
+            });
         }
     }
 
@@ -155,15 +140,8 @@ final class LibraryTraining {
         if (DatabaseUtils.longForQuery(db, sql, new String[]{Long.toString(item)}) != 0) return;
         Chess start = Chess.parse(fen);
         if (start.outcome() != null) throw new IllegalArgumentException("This position has already ended.");
-        var game = new java.util.LinkedHashMap<String,Object>();
-        game.put("item", item);
-        game.put("white", start.isWhiteToMove());
-        game.put("imported", System.currentTimeMillis());
-        long id = db.insert("games", game, false);
-        var row = new java.util.LinkedHashMap<String,Object>();
-        row.put("game", id);
-        row.put("ply", 0);
-        row.put("fen", fen);
-        db.insert("exercises", row, false);
+        long id = db.insertRow("INSERT INTO games(item,white,imported) VALUES(?,?,?)",
+                item, start.isWhiteToMove(), System.currentTimeMillis());
+        db.execSQL("INSERT INTO exercises(game,ply,fen) VALUES(?,0,?)", id, fen);
     }
 }

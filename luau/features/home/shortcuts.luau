@@ -4,7 +4,7 @@ local App = require("@minnow/app")
 local Library = require("@minnow/library")
 
 local function group(links: {Library.Bookmark}, manual: boolean, active: boolean)
-    local entries = {}
+    local entries: {Library.Bookmark} = {}
     for _, link in links do
         local selected = if manual then link.pinned else link.favorite
         if active == selected then

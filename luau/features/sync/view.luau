@@ -77,6 +77,7 @@ return function()
     if not panel.open then
         return
     end
+    App.tick(500)
     local function close()
         if not Sync.status().paired then
             Sync.cancel()

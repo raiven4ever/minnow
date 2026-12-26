@@ -61,13 +61,8 @@ final class LibraryRows {
     }
 
     static long insert(Database db, LibraryEntry entry, String title) {
-        var row = new java.util.LinkedHashMap<String,Object>();
-        row.put("title", title);
-        row.put("game", entry.game());
-        row.put("raw", entry.raw());
-        row.put("fen", entry.fen());
-        row.put("contentKey", entry.key());
-        long id = db.insert("library", row, false);
+        long id = db.insertRow("INSERT INTO library(title,game,raw,fen,contentKey) VALUES(?,?,?,?,?)",
+                title, entry.game(), entry.raw(), entry.fen(), entry.key());
         source(db, id, entry.raw());
         return id;
     }

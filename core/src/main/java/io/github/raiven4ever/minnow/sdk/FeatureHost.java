@@ -15,15 +15,13 @@ public final class FeatureHost implements AutoCloseable {
     private final ReentrantLock lifecycle = new ReentrantLock();
     private final Executor worker;
     private final Executor main;
-    private final FeatureBundle.Interpreter interpreter;
     private final Consumer<FeatureBundle> publish;
     private final Consumer<String> error;
 
-    public FeatureHost(Executor worker, Executor main, FeatureBundle.Interpreter interpreter,
+    public FeatureHost(Executor worker, Executor main,
                        Consumer<FeatureBundle> publish, Consumer<String> error) {
         this.worker = worker;
         this.main = main;
-        this.interpreter = interpreter;
         this.publish = publish;
         this.error = error;
     }
@@ -41,7 +39,7 @@ public final class FeatureHost implements AutoCloseable {
         worker.execute(() -> {
             if (generation.get() != ticket) return;
             try {
-                FeatureBundle bundle = FeatureBundle.load(source.open(), interpreter);
+                FeatureBundle bundle = FeatureBundle.load(source.open());
                 main.execute(() -> {
                     if (generation.get() == ticket) publish.accept(bundle);
                 });

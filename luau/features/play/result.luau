@@ -21,8 +21,16 @@ return function(game: Play.Game, result: Play.Result)
     else
         UI.preview(item.fen, 254, game.bottom)
     end
-    UI.title(result.title)
-    UI.copy(result.detail, 16)
+    local title, reason = result.outcome:match("^(.-) by (.+)$")
+    local details: {string} = {}
+    if reason then
+        table.insert(details, (reason:gsub("^%l", string.upper)))
+    end
+    if result.move ~= "" then
+        table.insert(details, result.move)
+    end
+    UI.title(title or result.outcome)
+    UI.copy(table.concat(details, " · "), 16)
     UI.space()
     if result.rating then
         rating(game.title, result.rating)

@@ -74,11 +74,7 @@ final class RecallStorage {
         String put = "INSERT OR REPLACE INTO recall_options VALUES(?,?)";
         db.execSQL(put, new Object[]{DAY, options.overrideDay});
         try (Database.Statement statement = db.compileStatement(put)) {
-            for (Key key : Key.values()) {
-                statement.bindString(1, key.name());
-                statement.bindString(2, options.get(key));
-                statement.executeInsert();
-            }
+            for (Key key : Key.values()) statement.execute(key.name(), options.get(key));
         }
         if (Arrays.asList(Key.PARAMS, Key.RETENTION, Key.HISTORICAL, Key.CUTOFF, Key.MAX)
                 .stream().anyMatch(key -> !options.get(key).equals(old.get(key)))) {
@@ -121,11 +117,7 @@ final class RecallStorage {
                     double interval = options.model.interval(memory.stability(), options.number(Key.RETENTION));
                     due = day.after(Schedule.reviewDays(interval, day, options, card));
                 }
-                update.bindDouble(1, memory.stability());
-                update.bindDouble(2, memory.difficulty());
-                update.bindLong(3, due);
-                update.bindLong(4, row.getLong(0));
-                update.executeUpdateDelete();
+                update.execute(memory.stability(), memory.difficulty(), due, row.getLong(0));
             }
         }
     }

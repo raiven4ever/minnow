@@ -38,7 +38,7 @@ local function details(game: Survival.Session)
     UI.section("Move history")
     UI.column(function()
         UI.text(if game.history == "" then "Starting position" else game.history, { lineHeight = 25, color = "ink" })
-    end, 0, 20)
+    end, 0, 20, { fill = true })
     UI.section("Survival target")
     UI.column(function()
         UI.progress(game.streak / math.max(game.target, 1), 0, "green")
@@ -48,7 +48,7 @@ local function details(game: Survival.Session)
             else `Survive {left} more moves`
         UI.text(label, { top = 10, color = "muted" })
         UI.text("Stockfish 19   /   " .. game.limit, { color = "muted", size = 14 })
-    end, 0, 20)
+    end, 0, 20, { fill = true })
 end
 
 local function controls(game: Survival.Session)

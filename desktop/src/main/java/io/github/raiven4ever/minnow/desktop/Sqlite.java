@@ -56,7 +56,7 @@ final class Sqlite implements Database.Connection, Database {
         handle = null;
     }
 
-    @Override public void execSQL(String query, Object[] values) {
+    @Override public void execSQL(String query, Object... values) {
         sql(() -> {
             try (PreparedStatement statement = handle.prepareStatement(query)) {
                 bind(statement, values);
@@ -95,12 +95,12 @@ final class Sqlite implements Database.Connection, Database {
     }
 
     private record Bound(PreparedStatement statement) implements Database.Statement {
-        @Override public void bindLong(int i, long value) { bind(i, value); }
-        @Override public void bindDouble(int i, double value) { bind(i, value); }
-        @Override public void bindString(int i, String value) { bind(i, value); }
-        private void bind(int index, Object value) { sql(() -> { statement.setObject(index, value); return null; }); }
-        @Override public void executeInsert() { sql(statement::executeUpdate); }
-        @Override public void executeUpdateDelete() { sql(statement::executeUpdate); }
+        @Override public void execute(Object... values) {
+            sql(() -> {
+                bind(statement, values);
+                return statement.executeUpdate();
+            });
+        }
         @Override public void close() { sql(() -> { statement.close(); return null; }); }
     }
 

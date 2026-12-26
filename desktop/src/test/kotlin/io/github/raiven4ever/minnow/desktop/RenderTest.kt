@@ -5,7 +5,9 @@ import io.github.raiven4ever.minnow.sdk.*
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import io.github.raiven4ever.minnow.chess.Chess
-import io.github.raiven4ever.minnow.desktop.ui.MinnowScreen
+import io.github.raiven4ever.minnow.presentation.Display
+import io.github.raiven4ever.minnow.session.Bindings
+import io.github.raiven4ever.minnow.session.Workspace
 import io.github.raiven4ever.minnow.session.PeerSync
 import io.github.raiven4ever.minnow.session.TrainingController
 import io.github.raiven4ever.minnow.training.Survival
@@ -48,10 +50,16 @@ class RenderTest {
             override val lifecycle = androidx.lifecycle.LifecycleRegistry.createUnsafe(this)
         }
         owner.lifecycle.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
-        val bundle = FeatureBundle.load(DesktopFeatures.packaged(), Interpreter::evaluate)
+        val bundle = FeatureBundle.load(DesktopFeatures.packaged())
+        val sdk = Bindings(controller, true)
+        sdk.connect(peer)
+        var frame: Workspace.Frame? = null
+        val workspace = Workspace(sdk, ::Lute, { frame = it }, { error(it) })
+        workspace.update(state)
+        workspace.load(bundle)
         val scene = ImageComposeScene(width, height, Density(1f)) {
-            CompositionLocalProvider(LocalFeatures provides bundle, LocalSync provides peer, androidx.lifecycle.compose.LocalLifecycleOwner provides owner) {
-                MinnowScreen(state, controller, {}, {})
+            CompositionLocalProvider(androidx.lifecycle.compose.LocalLifecycleOwner provides owner) {
+                Display(checkNotNull(frame), workspace, null)
             }
         }
         try {
@@ -63,6 +71,7 @@ class RenderTest {
             }
         } finally {
             scene.close()
+            workspace.close()
             owner.lifecycle.currentState = androidx.lifecycle.Lifecycle.State.DESTROYED
         }
     }

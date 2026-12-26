@@ -44,6 +44,7 @@ def luau = { String operation, String output ->
         if (gradle.startParameter.offline) args '--offline'
     }
 }
+processResources.exclude('minnow.dll')
 processResources.dependsOn luau('desktop', 'features.zip')
-if (windows) processResources.dependsOn luau('windows', 'minnow.dll')
+if (windows) processResources.dependsOn luau('windows', 'lute.exe')
 run { systemProperty 'minnow.workspace', file('../luau').absolutePath }

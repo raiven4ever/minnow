@@ -124,29 +124,7 @@ public final class Practice {
         }
 
         public List<Library.Item> getItems() { return libraryData.items(); }
-        public List<Bookmarks.Link> getLinks() { return Collections.unmodifiableList(links); }
         public boolean isPaused() { return paused.isPresent(); }
-        public void library() { parent.navigation.library(); }
         public void resume() { paused.ifPresent(game::resume); }
-        private void leave() {
-            if (page == Page.ADD || page == Page.PREPARE) {
-                jobs.invalidate();
-                page = Page.MODES;
-                recall.actions.cancel();
-            } else if (page == Page.BOTS) show(Page.MATCH);
-            else if (page == Page.FAVORITES) show(Page.OPENINGS);
-            else if (page == Page.HISTORY || page == Page.REVIEW || page == Page.STATS) recall.refresh();
-            else parent.home("");
-        }
-
-        public void back() {
-            switch (page) {
-                case WEAKEST -> show(Page.MATERIAL);
-                case LINE -> show(editor.view().opening() ? Page.OPENINGS : Page.CUSTOM);
-                case MATCH, CUSTOM, MATERIAL, OPENINGS -> show(Page.MODES);
-                case EDITOR -> show(Page.CUSTOM);
-                default -> leave();
-            }
-        }
     }
 }
