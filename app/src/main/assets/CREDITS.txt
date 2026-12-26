@@ -19,3 +19,6 @@ The launcher icon adds a green background to the knight.
 
 Patricia by Adam Kulju, including Fathom. MIT licenses in Patricia-LICENSE.txt.
 https://github.com/Adam-Kulju/Patricia/tree/a2169f30ed4bb53a1d7ad98b2a105f09ffa2ecb8
+
+Luau 0.751 by Roblox Corporation, based on Lua. MIT licenses in Luau-LICENSE.txt and Lua-LICENSE.txt.
+https://github.com/luau-lang/luau/tree/0.751

@@ -13,6 +13,7 @@ build/
 *.log
 .env*
 .kotlin/
+__pycache__/
 .cxx/
 .externalNativeBuild/
 .DS_Store

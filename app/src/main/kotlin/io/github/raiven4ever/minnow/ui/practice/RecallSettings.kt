@@ -31,6 +31,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.raiven4ever.minnow.session.Practice
+import io.github.raiven4ever.minnow.LocalFeatures
 import io.github.raiven4ever.minnow.session.Recall
 import io.github.raiven4ever.minnow.session.RecallLab
 import io.github.raiven4ever.minnow.training.Fsrs
@@ -118,8 +119,9 @@ private fun SettingsDialog(host: Practice, deck: Recall.Deck, busy: Boolean, clo
 
 @Composable
 private fun SectionFields(section: Section, draft: MutableMap<Key, String>, recall: Recall) {
-    val keys = Key.entries.filter { it.section == section }
-    val hint = when (section) {
+    val description = LocalFeatures.current?.fields(section)
+    val keys = description?.keys() ?: Key.entries.filter { it.section == section }
+    val hint = description?.hint() ?: when (section) {
         Section.LIMITS -> "New puzzles count toward reviews by default. Leave today’s fields blank to use daily limits."
         Section.LEARNING -> "Separate steps with spaces, e.g. 1m 10m. Use s, m, h or d. Leave blank for FSRS timing."
         Section.SCHEDULE -> "Choose lighter days for future reviews. Some puzzles may still fall on those days."
@@ -130,7 +132,7 @@ private fun SectionFields(section: Section, draft: MutableMap<Key, String>, reca
     }
     Text(hint, style = MaterialTheme.typography.bodyMedium)
     keys.forEach { field ->
-        OptionField(field, draft.getValue(field)) { draft[field] = it }
+        key(field) { OptionField(field, draft.getValue(field)) { draft[field] = it } }
     }
     if (section == Section.ADVANCED) LabControls(recall, draft)
     TextButton(onClick = { keys.forEach { draft[it] = it.initial } }) { Text("Reset section") }
