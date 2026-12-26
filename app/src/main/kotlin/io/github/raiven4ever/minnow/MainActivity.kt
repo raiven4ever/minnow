@@ -2,7 +2,8 @@ package io.github.raiven4ever.minnow
 
 import android.content.Intent
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
+import io.github.raiven4ever.minnow.sdk.LocalFeatures
+import io.github.raiven4ever.minnow.sdk.StartupError
 import io.github.raiven4ever.minnow.android.LuauRuntime
 import io.github.raiven4ever.minnow.sdk.FeatureBundle
 import io.github.raiven4ever.minnow.session.PeerSync
@@ -22,9 +23,9 @@ import io.github.raiven4ever.minnow.android.PgnInput
 import io.github.raiven4ever.minnow.session.TrainingController
 import io.github.raiven4ever.minnow.ui.MinnowScreen
 
-internal val LocalFeatures = compositionLocalOf<FeatureBundle?> { null }
 
 class MainActivity : ComponentActivity() {
+    private var problem by mutableStateOf<String?>(null)
     private lateinit var runtime: LuauRuntime
     private var features by mutableStateOf<FeatureBundle?>(null)
     private lateinit var sync: PeerSync
@@ -42,7 +43,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val platform = Mobile(this)
-        runtime = LuauRuntime(this) { features = it }
+        runtime = LuauRuntime(this, { features = it }, { problem = it })
         controller = TrainingController(platform) { screen = it }
         sync = PeerSync(platform, controller.sync, null) {
             runOnUiThread { if (!isDestroyed && screen is TrainingController.Home) controller.home("") }
@@ -50,9 +51,10 @@ class MainActivity : ComponentActivity() {
         controller.open(savedInstanceState?.let(Mobile::restore),
             if (PgnInput.hasShare(intent)) { { PgnInput.payload(this, intent) } } else null)
         setContent {
+            val bundle = features ?: return@setContent StartupError(problem)
             val current = screen ?: return@setContent
             BackHandler(current !is TrainingController.Home) { controller.navigation.back(current) }
-            CompositionLocalProvider(LocalSync provides sync, LocalFeatures provides features) {
+            CompositionLocalProvider(LocalSync provides sync, LocalFeatures provides bundle) {
                 MinnowScreen(current, controller, { picker.launch(arrayOf("*/*")) }) {
                     libraryPicker.launch(arrayOf("*/*"))
                 }

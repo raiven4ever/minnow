@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.desktop.ui.practice
 
+import io.github.raiven4ever.minnow.sdk.Render
 import io.github.raiven4ever.minnow.desktop.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,15 +58,25 @@ internal fun ColumnScope.EditorScreen(host: Practice, source: Editor.View, view:
         else Destinations(host, source) { panel = "" }
         return
     }
-    LibraryBar("Set up", host.routes::back) { TextButton(onClick = { panel = "Options" }) { Text("Options") } }
     val draft = host.editor.draft
-    Palette(host, view)
-    if (source.last > 0) PlySteps(host.editor, source)
     val issue = draft.problem()
-    if (issue.isNotEmpty()) Copy(issue, MaterialTheme.colorScheme.error, 16)
-    else Copy(toolHint(view.tool), size = 15)
-    Space()
-    Command("Use position", primary = true, enabled = issue.isEmpty()) { panel = "Use" }
+    Render("editor/setup") { part ->
+        when (part.id) {
+            "header" -> {
+                LibraryBar(part[0], host.routes::back) { TextButton(onClick = { panel = "Options" }) { Text(part[1]) } }
+            }
+            "palette" -> Palette(host, view)
+            "moves" -> {
+                if (source.last > 0) PlySteps(host.editor, source)
+            }
+            "validation" -> {
+                if (issue.isNotEmpty()) Copy(issue, MaterialTheme.colorScheme.error, 16)
+                else Copy(toolHint(view.tool), size = 15)
+            }
+            "space" -> Space()
+            "use" -> Command(part[0], primary = true, enabled = issue.isEmpty()) { panel = "Use" }
+        }
+    }
 }
 
 private fun toolHint(piece: Char): String {
@@ -107,34 +118,45 @@ private fun Palette(host: Practice, view: BoardDraft.View) {
 @Composable
 private fun BoardOptions(host: Practice, view: BoardDraft.View, close: () -> Unit) {
     val draft = host.editor.draft
+
     var format by remember { mutableStateOf("") }
-    LibraryBar("Board options", close) { TextButton(onClick = close) { Text("Done") } }
-    Section("Turn")
-    val color = if (view.white) "White" else "Black"
-    Choices(listOf("White", "Black"), color) { if (it != color) { draft.turn(); host.show(Page.EDITOR) } }
-    Section("Castling rights")
-    Column {
-        listOf("White short", "White long", "Black short", "Black long").forEachIndexed { i, label ->
-            val flag = "KQkq"[i]
-            MenuLine(label, value = if (flag in view.rights) "On" else "Off") {
-                draft.toggle(flag)
-                host.show(Page.EDITOR)
+    Render("editor/options") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(part[0], close) { TextButton(onClick = close) { Text(part[1]) } }
+            "turn" -> {
+                Section(part[0])
+                val color = if (view.white) "White" else "Black"
+                Choices(listOf("White", "Black"), color) { if (it != color) { draft.turn(); host.show(Page.EDITOR) } }
+            }
+            "rights" -> {
+                Section(part[0])
+                Column {
+                    listOf("White short", "White long", "Black short", "Black long").forEachIndexed { i, label ->
+                        val flag = "KQkq"[i]
+                        MenuLine(label, value = if (flag in view.rights) "On" else "Off") {
+                            draft.toggle(flag)
+                            host.show(Page.EDITOR)
+                        }
+                    }
+                }
+            }
+            "notation" -> {
+                Section(part[0])
+                Column {
+                    MenuLine("Load FEN") { format = "FEN" }
+                    MenuLine("Choose a move from PGN") { format = "PGN" }
+                    MenuLine("Copy FEN") {
+                        io.github.raiven4ever.minnow.desktop.DesktopFiles.copy(view.fen)
+                    }
+                }
+                if (format.isNotEmpty()) {
+                    var text by remember { mutableStateOf("") }
+                    AlertDialog(onDismissRequest = { format = "" }, title = { Text("Load $format") },
+                        text = { OutlinedTextField(text, { text = it }, label = { Text(format) }, maxLines = 8) },
+                        confirmButton = { TextButton(onClick = { host.editor.load(text); close() }) { Text("Load") } })
+                }
             }
         }
-    }
-    Section("Notation")
-    Column {
-        MenuLine("Load FEN") { format = "FEN" }
-        MenuLine("Choose a move from PGN") { format = "PGN" }
-        MenuLine("Copy FEN") {
-            io.github.raiven4ever.minnow.desktop.DesktopFiles.copy(view.fen)
-        }
-    }
-    if (format.isNotEmpty()) {
-        var text by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { format = "" }, title = { Text("Load $format") },
-            text = { OutlinedTextField(text, { text = it }, label = { Text(format) }, maxLines = 8) },
-            confirmButton = { TextButton(onClick = { host.editor.load(text); close() }) { Text("Load") } })
     }
 }
 
@@ -142,12 +164,20 @@ private fun BoardOptions(host: Practice, view: BoardDraft.View, close: () -> Uni
 private fun Destinations(host: Practice, source: Editor.View, close: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var replace by remember { mutableStateOf(false) }
-    LibraryBar("Use position", close)
-    BoardPreview(host.editor.draft.view().fen, Modifier.size(220.dp))
-    Command("Play from here", primary = true) { host.editor.play(Side.WHITE, false) }
-    ActionPair("Analyze", "Survive", { host.editor.use("Analyze", "") }, { host.editor.use("Survive", "") })
-    Command("Save new position") { saving = true }
-    if (source.link.item > 0 && source.last == 0) MenuLine("Replace original") { replace = true }
+    Render("editor/use") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(part[0], close)
+            "preview" -> BoardPreview(host.editor.draft.view().fen, Modifier.size(220.dp))
+            "play" -> Command(part[0], primary = true) { host.editor.play(Side.WHITE, false) }
+            "tools" -> {
+                ActionPair(part[0], part[1], { host.editor.use("Analyze", "") }, { host.editor.use("Survive", "") })
+            }
+            "save" -> Command(part[0]) { saving = true }
+            "replace" -> {
+                if (source.link.item > 0 && source.last == 0) MenuLine(part[0]) { replace = true }
+            }
+        }
+    }
     if (saving) NameDialog("Save position", "", { saving = false }) {
         saving = false
         host.editor.use("Save", it)

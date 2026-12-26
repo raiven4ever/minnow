@@ -39,11 +39,13 @@ Packaging requires WiX 3.14 on PATH, curl and tar. The script verifies engine do
 
 For user-story work, start with the [Minnow development workflow](docs/DEVELOPMENT_PLAN.md). The [architecture map](docs/ARCHITECTURE.md) and [Android design guide](docs/DESIGN_SYSTEM.md) describe the current implementation. Story sources and work records are local to the primary checkout.
 
-Use JDK 25, Android SDK 37, Python 3 and curl. From the project root run
+Use JDK 25, Android SDK 37, NDK r28c (28.2.13676358), Python 3 and curl. Set `ANDROID_HOME` to the SDK directory or point `ANDROID_NDK_HOME` at the NDK. From the project root run
 
 ```sh
 ./gradlew check assembleDebug
 ```
+
+Android builds also download and verify pinned Luau sources and the matching analyzer on first use. For [Recall feature development](docs/LUAU.md), open the debug app and run `py -3 tools/luau_dev.py` on Windows or `python3 tools/luau_dev.py` elsewhere. Saving a strict Luau module updates the running app. The [pilot report](docs/LUAU_PILOT.md) covers timing, device checks and limits.
 
 Android Studio and command-line builds run Gradle's `prepareEngines` task automatically. The first build needs internet access to download Stockfish for ARM64 and the Maia model. Gradle reuses verified files and fetches replacements if they are missing or fail the pinned SHA-256 checks in [tools/engines.py](tools/engines.py). With `--offline`, missing or invalid files stop the build.
 

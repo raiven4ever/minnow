@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.desktop.ui.home
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -36,26 +37,34 @@ internal fun SyncButton() {
     AlertDialog(onDismissRequest = dismiss, title = { Text("Sync with Android") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(status.message)
-                if (status.last > 0) Text("Last sync " + DateFormat.getDateTimeInstance().format(Date(status.last)))
-                when {
-                    status.paired -> {
-                        Text("Keep both apps open on the same network to sync automatically.")
-                        TextButton(onClick = peer::syncNow) { Text("Sync now") }
-                        TextButton(onClick = peer::revoke) { Text("Unpair phone") }
-                    }
-                    status.code.isNotEmpty() -> {
-                        Text("Confirm only if both devices show this code.")
-                        Text(status.code, fontSize = 32.sp)
-                        TextButton(onClick = peer::confirm) { Text("Codes match") }
-                    }
-                    status.qr.isNotEmpty() -> {
-                        Qr(status.qr)
-                        Text("Open Sync on your phone and scan this code or choose Find nearby PC.")
-                    }
-                    else -> {
-                        Text("Pairing shares your games and training history over the local network.")
-                        TextButton(onClick = { peer.pair("") }) { Text("Pair phone") }
+                Render("sync/pairing") { part ->
+                    when (part.id) {
+                        "status" -> {
+                            Text(status.message)
+                            if (status.last > 0) Text("Last sync " + DateFormat.getDateTimeInstance().format(Date(status.last)))
+                        }
+                        "connection" -> {
+                            when {
+                                status.paired -> {
+                                    Text("Keep both apps open on the same network to sync automatically.")
+                                    TextButton(onClick = peer::syncNow) { Text("Sync now") }
+                                    TextButton(onClick = peer::revoke) { Text("Unpair phone") }
+                                }
+                                status.code.isNotEmpty() -> {
+                                    Text("Confirm only if both devices show this code.")
+                                    Text(status.code, fontSize = 32.sp)
+                                    TextButton(onClick = peer::confirm) { Text("Codes match") }
+                                }
+                                status.qr.isNotEmpty() -> {
+                                    Qr(status.qr)
+                                    Text("Open Sync on your phone and scan this code or choose Find nearby PC.")
+                                }
+                                else -> {
+                                    Text("Pairing shares your games and training history over the local network.")
+                                    TextButton(onClick = { peer.pair("") }) { Text("Pair phone") }
+                                }
+                            }
+                        }
                     }
                 }
             }

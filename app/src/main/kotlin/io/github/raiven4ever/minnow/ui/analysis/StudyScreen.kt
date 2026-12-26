@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.analysis
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -58,33 +59,53 @@ internal fun ColumnScope.StudyScreen(state: Study, host: TrainingController) {
 @Composable
 private fun ColumnScope.AnalysisBoard(state: Study, host: TrainingController, open: (String) -> Unit) {
     val study = host.study
-    LibraryBar("Analysis", study::back) { TextButton(onClick = { open("Settings") }) { Text("Settings") } }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(state.options.analyst.name, color = green, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text(state.evaluation, Modifier.weight(1f), textAlign = TextAlign.End,
-            fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
-    }
-    ChessBoard(state.position, Modifier.widthIn(max = 520.dp), study::tap)
-    MoveLabel(state.notation.ifEmpty { "Starting position" })
     val nav = state.navigation
-    Steps(listOf("First", "Prev", "Next", "Last"),
-        listOf(nav.canPrevious, nav.canPrevious, nav.canNext, nav.canNext)) {
-        listOf(study::first, study::previous, study::next, study::last)[it]()
-    }
-    if (state.error.isNotEmpty()) MenuLine("Retry", state.error, action = study::retry)
     val manual = state.options.white.manual() && state.options.black.manual()
-    when {
-        !manual -> MenuLine(turn(state), value = "Stop replies", action = study::stopReplies)
-        nav.returnLabel.isNotEmpty() -> MenuLine("Alternative line", value = nav.returnLabel, action = study::restore)
-        else -> Turn(state, study)
-    }
     val tools = { open("Tools") }
-    if (manual) ActionPair("Replies off", "Tools", { open("Replies") }, tools)
-    else ActionPair("Save to Recall", "Tools", {
-        host.practice.recall.actions.position(study.position, state.position.white)
-    }, tools)
-    if (host.game() != null) Copy("Back returns to Survival", size = 14)
-    if (state.promoting) PromotionDialog(study::promote)
+    Render("analysis/board") { part ->
+        when (part.id) {
+            "header" -> {
+                LibraryBar(part[0], study::back) { TextButton(onClick = { open("Settings") }) { Text(part[1]) } }
+            }
+            "evaluation" -> {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(state.options.analyst.name, color = green, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(state.evaluation, Modifier.weight(1f), textAlign = TextAlign.End,
+                        fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            "board" -> ChessBoard(state.position, Modifier.widthIn(max = 520.dp), study::tap)
+            "notation" -> MoveLabel(state.notation.ifEmpty { part[0] })
+            "moves" -> {
+                Steps(listOf("First", "Prev", "Next", "Last"),
+                    listOf(nav.canPrevious, nav.canPrevious, nav.canNext, nav.canNext)) {
+                    listOf(study::first, study::previous, study::next, study::last)[it]()
+                }
+            }
+            "retry" -> {
+                if (state.error.isNotEmpty()) MenuLine(part[0], state.error, action = study::retry)
+            }
+            "turn" -> {
+                when {
+                    !manual -> MenuLine(turn(state), value = "Stop replies", action = study::stopReplies)
+                    nav.returnLabel.isNotEmpty() -> MenuLine("Alternative line", value = nav.returnLabel, action = study::restore)
+                    else -> Turn(state, study)
+                }
+            }
+            "actions" -> {
+                if (manual) ActionPair(part[0], part[1], { open("Replies") }, tools)
+                else ActionPair(part[2], part[1], {
+                    host.practice.recall.actions.position(study.position, state.position.white)
+                }, tools)
+            }
+            "returnHint" -> {
+                if (host.game() != null) Copy(part[0], size = 14)
+            }
+            "promotion" -> {
+                if (state.promoting) PromotionDialog(study::promote)
+            }
+        }
+    }
 }
 
 private fun turn(state: Study) = if (state.whiteToMove) "White to move" else "Black to move"
@@ -97,33 +118,47 @@ private fun Turn(state: Study, study: StudyController) {
 @Composable
 private fun Tools(state: Study, host: TrainingController, close: () -> Unit) {
     val study = host.study
-    LibraryBar("Analysis tools", close) { TextButton(onClick = close) { Text("Done") } }
-    Section("Position")
-    Turn(state, study)
-    Notice("The board stays in place. Changing turns clears en passant and starts a trial line.")
-    Column {
-        MenuLine("Restore original line") { study.restore(); close() }
-        MenuLine("Set up position") { host.practice.routes.edit(study.position) }
-        MenuLine("Add position to Recall") {
-            host.practice.recall.actions.position(study.position, state.position.white)
+    Render("analysis/tools") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(part[0], close) { TextButton(onClick = close) { Text(part[1]) } }
+            "position" -> Section(part[0])
+            "turn" -> Turn(state, study)
+            "hint" -> Notice(part[0])
+            "tools" -> {
+                Column {
+                    MenuLine("Restore original line") { study.restore(); close() }
+                    MenuLine("Set up position") { host.practice.routes.edit(study.position) }
+                    MenuLine("Add position to Recall") {
+                        host.practice.recall.actions.position(study.position, state.position.white)
+                    }
+                }
+            }
+            "open" -> Section(part[0])
+            "sources" -> {
+                Column {
+                    MenuLine("Starting position", action = host.navigation::analysis)
+                    MenuLine("From library", "Choose a game or position", action = host.navigation::library)
+                }
+            }
         }
-    }
-    Section("Open")
-    Column {
-        MenuLine("Starting position", action = host.navigation::analysis)
-        MenuLine("From library", "Choose a game or position", action = host.navigation::library)
     }
 }
 
 @Composable
 private fun ColumnScope.Blocked(state: Study, study: StudyController, close: () -> Unit) {
     BackHandler(onBack = close)
-    LibraryBar("Change turn", close)
-    ChessBoard(state.position, Modifier.widthIn(max = 520.dp)) {}
-    Turn(state, study)
-    val side = if (state.whiteToMove) "White" else "Black"
-    val other = if (state.whiteToMove) "Black" else "White"
-    Notice("$side is in check. The turn cannot pass to $other until $side gets out of check.", "Turn unchanged", true)
-    Space()
-    Command("Return to analysis", primary = true, click = close)
+    Render("analysis/blocked") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(part[0], close)
+            "board" -> ChessBoard(state.position, Modifier.widthIn(max = 520.dp)) {}
+            "turn" -> Turn(state, study)
+            "warning" -> {
+                val side = if (state.whiteToMove) "White" else "Black"
+                val other = if (state.whiteToMove) "Black" else "White"
+                Notice("$side is in check. The turn cannot pass to $other until $side gets out of check.", "Turn unchanged", true)
+            }
+            "space" -> Space()
+            "back" -> Command(part[0], primary = true, click = close)
+        }
+    }
 }

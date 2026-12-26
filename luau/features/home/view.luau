@@ -1,0 +1,90 @@
+--!strict
+local UI = require("@minnow/ui")
+local App = require("@minnow/app")
+local Library = require("@minnow/library")
+local Play = require("@minnow/play")
+local Study = require("@minnow/study")
+local Recall = require("@minnow/recall")
+local actions = require("./actions")
+local settings = require("../play/settings")
+local sync = require("../sync/view")
+
+local function playLabel(home: App.Home): string
+    if home.paused then
+        return `Resume game · {home.paused}`
+    elseif home.recent and home.recent.standard then
+        return "Play Standard · Last played"
+    end
+    return "Play Standard"
+end
+
+local function training(count: number)
+    local due = Recall.due()
+    UI.section("Your training")
+    UI.column(function()
+        UI.menu("Survive", actions.train, {
+            detail = if count == 1 then "1 position to train" else `{count} positions to train`,
+        })
+        UI.menu("Recall", Recall.open, {
+            detail = if due == 1 then "1 puzzle due" else `{due} puzzles due`,
+        })
+    end)
+end
+
+local function favorites()
+    local manual = Library.preferences().manual
+    UI.section(if manual then "Pinned" else "Favorites", function()
+        UI.link("Edit shortcuts", function()
+            Play.open("shortcuts")
+        end)
+    end)
+    UI.column(function()
+        for _, link in Library.bookmarks() do
+            local visible = if manual then link.pinned else link.favorite
+            if visible then
+                UI.menu(link.title, function()
+                    actions.open(link)
+                end, { detail = link.label, fen = link.fen, size = 62 })
+            end
+        end
+    end)
+end
+
+return function()
+    local home = App.home()
+    local ready = home.positions >= 0
+    if App.desktop then
+        UI.board("initial", actions.explore)
+    end
+    UI.brand("minnow", function()
+        if App.desktop then
+            sync()
+        end
+        settings(App.refresh)
+        UI.link("Library", Library.browse, ready)
+    end)
+    UI.space(4)
+    UI.command(playLabel(home), actions.play, { primary = true, enabled = ready })
+    UI.pair("Play modes", function()
+        Play.open("modes")
+    end, "Analysis", Study.start)
+
+    local recent = home.recent
+    if recent and not recent.standard then
+        UI.menu(recent.title, Play.replay, { detail = recent.detail, fen = recent.start, size = 56 })
+    end
+    if home.message ~= "" then
+        UI.copy(home.message, 15)
+    end
+    training(math.max(0, home.positions))
+    if ready then
+        favorites()
+    end
+    if not App.desktop then
+        sync()
+    end
+    UI.space()
+    UI.copy(if App.desktop then "Drop a PGN here or press Ctrl+O for Survival."
+        else "You can also share a PGN from Chess.com.", 14)
+    UI.command("Import game or position", Library.newImport, { enabled = ready })
+end

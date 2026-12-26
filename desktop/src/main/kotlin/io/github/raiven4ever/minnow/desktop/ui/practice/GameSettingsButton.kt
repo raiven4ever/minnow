@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.desktop.ui.practice
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,17 +54,27 @@ internal fun GameSettingsButton(settings: GameSettings, onSaved: () -> Unit = {}
         title = { Text("Game settings") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SurvivalLimits(active, amounts) { active = it }
-                HorizontalDivider()
-                SurvivalFilter(grades) { grades = it }
-                HorizontalDivider()
-                Text("Save completed games to Library")
-                Choices(choices, if (automatic) choices.first() else choices.last()) {
-                    automatic = it == choices.first()
+                Render("play/settings") { part ->
+                    when (part.id) {
+                        "limits" -> {
+                            SurvivalLimits(active, amounts) { active = it }
+                            HorizontalDivider()
+                        }
+                        "filter" -> {
+                            SurvivalFilter(grades) { grades = it }
+                            HorizontalDivider()
+                        }
+                        "saving" -> {
+                            Text(part[0])
+                            Choices(choices, if (automatic) choices.first() else choices.last()) {
+                                automatic = it == choices.first()
+                            }
+                            Text(if (automatic) "Every finished game appears in Games."
+                                else "Tap Save to Library on the result screen to keep a game.")
+                            Text("You can always share a PGN. Recall stays opt-in.")
+                        }
+                    }
                 }
-                Text(if (automatic) "Every finished game appears in Games."
-                    else "Tap Save to Library on the result screen to keep a game.")
-                Text("You can always share a PGN. Recall stays opt-in.")
             }
         },
         confirmButton = {

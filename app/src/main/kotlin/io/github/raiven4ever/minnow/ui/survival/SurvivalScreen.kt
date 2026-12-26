@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.survival
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -41,54 +42,72 @@ import io.github.raiven4ever.minnow.ui.theme.muted
 @Composable
 internal fun ColumnScope.SurvivalScreen(state: Playing, controller: TrainingController, modifier: Modifier) {
     val session = state.session
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { controller.navigation.back(state) }) { Symbol("arrow_back", ink, "Back") }
-        Text("Maia · 2000", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.progress, session.streak, session.target),
-            color = green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-    }
-    Text(state.status, Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        color = muted, textAlign = TextAlign.Center)
-    ChessBoard(state.position, modifier, { controller.game()?.tap(it) })
-    val grade = session.grade
-    if (!state.grading && grade != null) {
-        val style = grade.style()
-        val feedback = "%.1f%%".format(session.accuracy)
-        val label = "${session.attempted}   ·   $grade   ·   $feedback"
-        Row(Modifier.padding(horizontal = 12.dp).clearAndSetSemantics {
-            contentDescription = "$label accuracy"
-            liveRegion = LiveRegionMode.Polite
-        }, verticalAlignment = Alignment.CenterVertically) {
-            Symbol(style.symbol, style.color)
-            Text(label, Modifier.padding(start = 8.dp), color = style.color,
-                fontWeight = FontWeight.Black, fontSize = 18.sp)
+    Render("survival/session") { part ->
+        when (part.id) {
+            "header" -> {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { controller.navigation.back(state) }) { Symbol("arrow_back", ink, "Back") }
+                    Text("Maia · 2000", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.progress, session.streak, session.target),
+                        color = green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            "status" -> {
+                Text(state.status, Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    color = muted, textAlign = TextAlign.Center)
+            }
+            "board" -> ChessBoard(state.position, modifier, { controller.game()?.tap(it) })
+            "grade" -> {
+                val grade = session.grade
+                if (!state.grading && grade != null) {
+                    val style = grade.style()
+                    val feedback = "%.1f%%".format(session.accuracy)
+                    val label = "${session.attempted}   ·   $grade   ·   $feedback"
+                    Row(Modifier.padding(horizontal = 12.dp).clearAndSetSemantics {
+                        contentDescription = "$label accuracy"
+                        liveRegion = LiveRegionMode.Polite
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                        Symbol(style.symbol, style.color)
+                        Text(label, Modifier.padding(start = 8.dp), color = style.color,
+                            fontWeight = FontWeight.Black, fontSize = 18.sp)
+                    }
+                }
+                session.recommendation?.let { Copy(stringResource(R.string.recommendation, session.board.san(it)), ink) }
+                session.outcome?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Symbol("task_alt", green)
+                        Copy(it, ink)
+                    }
+                }
+            }
+            "space" -> Space()
+            "navigation" -> {
+                if (!state.grading && session.phase() != Survival.Phase.OPPONENT) {
+                    TextButton(onClick = { controller.practice.recall.actions.position(session.board, state.position.white) }) {
+                        Text("Add shown position to Recall")
+                    }
+                }
+            }
+            "inspect" -> {
+                if (state.action == Action.RESTART) {
+                    Command(part[0], click = controller.navigation::inspect)
+                }
+            }
+            "options" -> {
+                if (!state.grading && session.phase() == Survival.Phase.PLAYER) {
+                    TextButton(onClick = controller.navigation::library) { Text("From library") }
+                }
+                state.action?.let { action ->
+                    Command(actionTitle(action), primary = true) {
+                        controller.game()?.perform(action)
+                    }
+                }
+            }
+            "promotion" -> {
+                if (state.promoting) PromotionDialog { controller.game()?.promote(it) }
+            }
         }
     }
-    session.recommendation?.let { Copy(stringResource(R.string.recommendation, session.board.san(it)), ink) }
-    session.outcome?.let {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Symbol("task_alt", green)
-            Copy(it, ink)
-        }
-    }
-    Space()
-    if (!state.grading && session.phase() != Survival.Phase.OPPONENT) {
-        TextButton(onClick = { controller.practice.recall.actions.position(session.board, state.position.white) }) {
-            Text("Add shown position to Recall")
-        }
-    }
-    if (state.action == Action.RESTART) {
-        Command("Analyze blunder", click = controller.navigation::inspect)
-    }
-    if (!state.grading && session.phase() == Survival.Phase.PLAYER) {
-        TextButton(onClick = controller.navigation::library) { Text("From library") }
-    }
-    state.action?.let { action ->
-        Command(actionTitle(action), primary = true) {
-            controller.game()?.perform(action)
-        }
-    }
-    if (state.promoting) PromotionDialog { controller.game()?.promote(it) }
 }
 
 private fun actionTitle(action: Action) = when (action) {

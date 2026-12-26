@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.practice
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,26 +37,42 @@ internal fun ColumnScope.LinePreview(host: Practice, source: Editor.View, view: 
     var side by remember { mutableStateOf(Side.WHITE) }
     val opening = source.opening
     val turn = if (view.white) "White" else "Black"
-    LibraryBar(if (opening) "Openings" else "Custom Positions", host.routes::back) {
-        if (opening) TextButton(onClick = {
-            host.show(Page.FAVORITES)
-        }) { Text("Favorites") }
+    Render("play/line") { part ->
+        when (part.id) {
+            "header" -> {
+                LibraryBar(if (opening) part[0] else part[1], host.routes::back) {
+                    if (opening) TextButton(onClick = {
+                        host.show(Page.FAVORITES)
+                    }) { Text("Favorites") }
+                }
+            }
+            "variation" -> {
+                if (opening) VariationPicker(host, source)
+                else ActionPair("Library", "Set up", { host.show(Page.CUSTOM) }, { host.editor.use("Edit", "") })
+            }
+            "space" -> Space()
+            "preview" -> {
+                PreviewPieces(view.board, Modifier.size(if (opening) 246.dp else 256.dp), side != Side.BLACK)
+            }
+            "name" -> {
+                if (!opening) Title(source.name)
+            }
+            "turn" -> Copy("${source.move}  ·  $turn to move", ink, 16)
+            "moves" -> {
+                if (source.last > 0 && !opening) PlySteps(host.editor, source)
+            }
+            "gap" -> Space()
+            "seat" -> Seat(side) { side = it }
+            "opponent" -> {
+                if (opening) MenuLine(part[0], value = part[1]) {
+                    host.editor.play(side, true)
+                }
+                else Copy("$turn will play first.", size = 15)
+            }
+            "footer" -> Space()
+            "match" -> Command(part[0], primary = true) { host.editor.play(side, false) }
+        }
     }
-    if (opening) VariationPicker(host, source)
-    else ActionPair("Library", "Set up", { host.show(Page.CUSTOM) }, { host.editor.use("Edit", "") })
-    Space()
-    PreviewPieces(view.board, Modifier.size(if (opening) 246.dp else 256.dp), side != Side.BLACK)
-    if (!opening) Title(source.name)
-    Copy("${source.move}  ·  $turn to move", ink, 16)
-    if (source.last > 0 && !opening) PlySteps(host.editor, source)
-    Space()
-    Seat(side) { side = it }
-    if (opening) MenuLine("Opponent", value = "Automatic") {
-        host.editor.play(side, true)
-    }
-    else Copy("$turn will play first.", size = 15)
-    Space()
-    Command("Review game", primary = true) { host.editor.play(side, false) }
 }
 
 @Composable

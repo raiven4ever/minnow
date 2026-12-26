@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.home
 
+import io.github.raiven4ever.minnow.sdk.Render
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -48,13 +49,21 @@ internal fun SyncButton() {
     AlertDialog(onDismissRequest = dismiss, title = { Text("Sync with Windows") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(status.message)
-                if (status.last > 0) Text("Last sync " + DateFormat.getDateTimeInstance().format(Date(status.last)))
-                if (status.paired) {
-                    Text("Chess data syncs while both apps are open on this network.")
-                    TextButton(onClick = peer::syncNow) { Text("Sync now") }
-                    TextButton(onClick = peer::revoke) { Text("Unpair PC") }
-                } else PairPhone(peer, status)
+                Render("sync/pairing") { part ->
+                    when (part.id) {
+                        "status" -> {
+                            Text(status.message)
+                            if (status.last > 0) Text("Last sync " + DateFormat.getDateTimeInstance().format(Date(status.last)))
+                        }
+                        "connection" -> {
+                            if (status.paired) {
+                                Text("Chess data syncs while both apps are open on this network.")
+                                TextButton(onClick = peer::syncNow) { Text("Sync now") }
+                                TextButton(onClick = peer::revoke) { Text("Unpair PC") }
+                            } else PairPhone(peer, status)
+                        }
+                    }
+                }
             }
         },
         confirmButton = { TextButton(onClick = dismiss) { Text("Close") } })

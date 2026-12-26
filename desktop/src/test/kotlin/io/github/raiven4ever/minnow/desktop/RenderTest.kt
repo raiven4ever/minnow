@@ -1,6 +1,7 @@
 package io.github.raiven4ever.minnow.desktop
 
 import androidx.compose.runtime.CompositionLocalProvider
+import io.github.raiven4ever.minnow.sdk.*
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import io.github.raiven4ever.minnow.chess.Chess
@@ -47,8 +48,9 @@ class RenderTest {
             override val lifecycle = androidx.lifecycle.LifecycleRegistry.createUnsafe(this)
         }
         owner.lifecycle.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+        val bundle = FeatureBundle.load(DesktopFeatures.packaged(), Interpreter::evaluate)
         val scene = ImageComposeScene(width, height, Density(1f)) {
-            CompositionLocalProvider(LocalSync provides peer, androidx.lifecycle.compose.LocalLifecycleOwner provides owner) {
+            CompositionLocalProvider(LocalFeatures provides bundle, LocalSync provides peer, androidx.lifecycle.compose.LocalLifecycleOwner provides owner) {
                 MinnowScreen(state, controller, {}, {})
             }
         }

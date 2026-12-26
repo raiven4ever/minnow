@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.desktop.ui.analysis
 
+import io.github.raiven4ever.minnow.sdk.Render
 import io.github.raiven4ever.minnow.desktop.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -46,30 +47,42 @@ internal fun ColumnScope.Settings(state: Study, host: TrainingController, close:
         }
         return
     }
-    LibraryBar("Analysis settings", close) {
-        TextButton(onClick = { host.study.configure(options); close() }) { Text("Done") }
-    }
-    Section("Analyst")
-    Column {
-        MenuLine("Engine", value = options.analyst.name) { editing = "Analyst" }
-        DepthRows(options.analyst, "Depth") { options = options.changeAnalyst(it) }
-    }
-    Section("Players")
-    Column {
-        listOf(true, false).forEach { white ->
-            val role = if (white) options.white else options.black
-            val side = if (white) "White" else "Black"
-            MenuLine(side, if (white == opponent) "Opponent" else "Your side", role.name) { editing = side }
+    Render("analysis/settings") { part ->
+        when (part.id) {
+            "header" -> {
+                LibraryBar(part[0], close) {
+                    TextButton(onClick = { host.study.configure(options); close() }) { Text("Done") }
+                }
+            }
+            "analyst" -> {
+                Section(part[0])
+                Column {
+                    MenuLine("Engine", value = options.analyst.name) { editing = part[0] }
+                    DepthRows(options.analyst, "Depth") { options = options.changeAnalyst(it) }
+                }
+            }
+            "players" -> {
+                Section(part[0])
+                Column {
+                    listOf(true, false).forEach { white ->
+                        val role = if (white) options.white else options.black
+                        val side = if (white) "White" else "Black"
+                        MenuLine(side, if (white == opponent) "Opponent" else "Your side", role.name) { editing = side }
+                    }
+                    if (!linked && player.depth > 0) DepthRows(player, "Opponent depth") {
+                        options = options.change(opponent, it, false)
+                    }
+                }
+            }
+            "link" -> {
+                Section(part[0])
+                Choices(listOf("Independent", "Linked"), if (linked) "Linked" else "Independent") {
+                    options = options.change(opponent, player, it == "Linked")
+                }
+            }
+            "hint" -> Copy(part[0], size = 15)
         }
-        if (!linked && player.depth > 0) DepthRows(player, "Opponent depth") {
-            options = options.change(opponent, it, false)
-        }
     }
-    Section("Link analyst and opponent")
-    Choices(listOf("Independent", "Linked"), if (linked) "Linked" else "Independent") {
-        options = options.change(opponent, player, it == "Linked")
-    }
-    Copy("Link to use the analyst’s engine and settings for the opponent’s replies.", size = 15)
 }
 
 @Composable
@@ -101,27 +114,35 @@ private fun ColumnScope.RolePage(
     val analyst = name == "Analyst"
     var current by remember { mutableStateOf(initial) }
     var saved by remember { mutableStateOf(false) }
-    LibraryBar(if (analyst) name else "$name replies", close)
-    Section(if (analyst) "Engine" else if ((name == "White") == host.study.whiteAtBottom) "Your side" else "Opponent")
-    val entries = buildList {
-        if (!analyst) add(StudyOptions.MANUAL)
-        add(Role.stockfish(current.depth.takeIf { it > 0 } ?: 16))
-        add(StudyOptions.MINNOW)
-    }
-    Column {
-        entries.forEach { role ->
-            MenuLine(role.name, value = if (current == role) "Selected" else "") { current = role }
+    Render("analysis/role") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(if (analyst) name else "$name replies", close)
+            "engines" -> {
+                Section(if (analyst) "Engine" else if ((name == "White") == host.study.whiteAtBottom) "Your side" else "Opponent")
+                val entries = buildList {
+                    if (!analyst) add(StudyOptions.MANUAL)
+                    add(Role.stockfish(current.depth.takeIf { it > 0 } ?: 16))
+                    add(StudyOptions.MINNOW)
+                }
+                Column {
+                    entries.forEach { role ->
+                        MenuLine(role.name, value = if (current == role) "Selected" else "") { current = role }
+                    }
+                    MenuLine("Saved bot") { saved = !saved }
+                    if (saved) {
+                        val bots = host.practice.bots.saved()
+                        if (bots.isEmpty()) Copy("Save a bot in Play modes first.", size = 15)
+                        bots.forEach { bot -> MenuLine(bot.name, bot.details()) { current = Role.profile(bot) } }
+                    }
+                    DepthRows(current, "Depth") { current = it }
+                }
+            }
+            "hint" -> {
+                if (!analyst) Notice(if (current.manual()) "Play both sides yourself."
+                    else "${current.name} will move when it is $name’s turn. Choose Manual to stop replies.")
+            }
+            "space" -> Space()
+            "apply" -> Command(if (analyst) part[0] else part[1], primary = true) { apply(current) }
         }
-        MenuLine("Saved bot") { saved = !saved }
-        if (saved) {
-            val bots = host.practice.bots.saved()
-            if (bots.isEmpty()) Copy("Save a bot in Play modes first.", size = 15)
-            bots.forEach { bot -> MenuLine(bot.name, bot.details()) { current = Role.profile(bot) } }
-        }
-        DepthRows(current, "Depth") { current = it }
     }
-    if (!analyst) Notice(if (current.manual()) "Play both sides yourself."
-        else "${current.name} will move when it is $name’s turn. Choose Manual to stop replies.")
-    Space()
-    Command(if (analyst) "Use engine" else "Apply to current line", primary = true) { apply(current) }
 }

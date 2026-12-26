@@ -37,6 +37,8 @@ The phone initiates TLS to a private IPv4 address. A QR invitation pins the PC c
 
 ## Extension boundaries
 
+Android permits [strict Luau composition](LUAU.md) under `luau/features/` and a C++ compiler and VM bridge in `native/runtime.cpp`. `MainActivity` owns the Java `LuauRuntime` lifetime. The portable Java `sdk` package validates descriptions, binds domain data and publishes whole snapshots. Only the Android host knows JNI. Compose keeps rendering, input, navigation and drafts. Java owns business logic, validation and automated tests. Windows uses its existing screens and the same Java domain model without loading Luau.
+
 Reuse the [Java packages](../core/src/main/java/io/github/raiven4ever/minnow) under `io.github.raiven4ever.minnow`. Each layer can depend on the preceding portable layers.
 
 | Package | Reuse and constraints |

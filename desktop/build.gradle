@@ -28,3 +28,22 @@ tasks.register('platformAudit', Exec) {
 }
 check.dependsOn platformAudit
 application { mainClass = 'io.github.raiven4ever.minnow.desktop.WindowKt' }
+
+kotlin.sourceSets.main.kotlin.srcDir('../shared')
+sourceSets.main.resources.srcDir(layout.buildDirectory.dir('generated/luau'))
+def python = providers.gradleProperty('pythonExecutable').orNull
+def windows = System.getProperty('os.name').startsWith('Windows')
+def luau = { String operation, String output ->
+    tasks.register("luau" + operation.capitalize(), Exec) {
+        workingDir '..'
+        inputs.file('../tools/luau_build.py')
+        inputs.dir(operation == 'desktop' ? '../luau' : '../native')
+        outputs.file(layout.buildDirectory.file('generated/luau/' + output))
+        commandLine(python ? [python] : (windows ? ['py', '-3'] : ['python3']))
+        args 'tools/luau_build.py', operation
+        if (gradle.startParameter.offline) args '--offline'
+    }
+}
+processResources.dependsOn luau('desktop', 'features.zip')
+if (windows) processResources.dependsOn luau('windows', 'minnow.dll')
+run { systemProperty 'minnow.workspace', file('../luau').absolutePath }

@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.practice
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -26,7 +27,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.raiven4ever.minnow.session.Practice
 import io.github.raiven4ever.minnow.session.Practice.Page
 import io.github.raiven4ever.minnow.session.Recall
-import io.github.raiven4ever.minnow.LocalFeatures
+import io.github.raiven4ever.minnow.sdk.LocalFeatures
 import io.github.raiven4ever.minnow.sdk.Overview
 import io.github.raiven4ever.minnow.session.RecallQueue
 import io.github.raiven4ever.minnow.chess.Chess
@@ -99,7 +100,7 @@ private fun LearningWait(due: Long, message: Overview.Message) {
 private fun ColumnScope.DeckHome(host: Practice, deck: Recall.Deck, busy: Boolean) {
     val now = recallTime(deck::nextDue)
     val queue = remember(deck, now) { deck.queue(now) }
-    val layout = LocalFeatures.current?.overview() ?: Overview.DEFAULT
+    val layout = LocalFeatures.current.overview()
     LibraryBar(layout.title, host.routes::back) {
         RecallSettings(host, deck, busy)
         TextButton(onClick = { host.show(Page.STATS) }) { Text(layout.statistics) }
@@ -152,41 +153,61 @@ private fun ColumnScope.QueueStatus(queue: RecallQueue, layout: Overview) {
 private fun ColumnScope.Review(host: Practice, view: Recall.View, busy: Boolean) {
     val recall = host.recall
     val actions = recall.actions
-    LibraryBar("Recall", host.routes::back) {
-        if (recall.deck.events.isNotEmpty() && (view.graded || view.response.isEmpty())) {
-            TextButton(enabled = !busy, onClick = actions::undo) { Text("Undo") }
+    Render("recall/review") { part ->
+        when (part.id) {
+            "header" -> {
+                LibraryBar(part[0], host.routes::back) {
+                    if (recall.deck.events.isNotEmpty() && (view.graded || view.response.isEmpty())) {
+                        TextButton(enabled = !busy, onClick = actions::undo) { Text(part[1]) }
+                    }
+                }
+            }
+            "turn" -> {
+                val turn = if (view.white) "White" else "Black"
+                val seat = if (view.position.white) "White" else "Black"
+                val label = if (view.correct && view.response.endsWith("#")) "Checkmate" else "$turn to move"
+                Copy("$label  ·  $seat at bottom", size = 16)
+            }
+            "timer" -> StudyTimer(recall, view)
+            "board" -> ChessBoard(view.position, Modifier.widthIn(max = 520.dp), actions::tap)
+            "space" -> Space()
+            "answer" -> {
+                if (view.response.isEmpty()) {
+                    Title("Find one move")
+                    Copy("Play a ${turn.lowercase()} piece.", size = 15)
+                    Space()
+                    Command("Give up", click = actions::giveUp)
+                } else if (view.best.isEmpty()) Notice(view.response, "Answer unavailable", true)
+                else Feedback(view, recall, busy)
+            }
+            "promotion" -> {
+                if (view.promoting) PromotionDialog(actions::promote)
+            }
         }
     }
-    val turn = if (view.white) "White" else "Black"
-    val seat = if (view.position.white) "White" else "Black"
-    val label = if (view.correct && view.response.endsWith("#")) "Checkmate" else "$turn to move"
-    Copy("$label  ·  $seat at bottom", size = 16)
-    StudyTimer(recall, view)
-    ChessBoard(view.position, Modifier.widthIn(max = 520.dp), actions::tap)
-    Space()
-    if (view.response.isEmpty()) {
-        Title("Find one move")
-        Copy("Play a ${turn.lowercase()} piece.", size = 15)
-        Space()
-        Command("Give up", click = actions::giveUp)
-    } else if (view.best.isEmpty()) Notice(view.response, "Answer unavailable", true)
-    else Feedback(view, recall, busy)
-    if (view.promoting) PromotionDialog(actions::promote)
 }
 
 @Composable
 private fun ColumnScope.Feedback(view: Recall.View, recall: Recall, busy: Boolean) {
     val actions = recall.actions
-    Title(if (view.correct) "Correct  ·  ${view.response}" else "Again  ·  ${view.response}")
-    Copy("Patricia’s top move  ·  ${view.best}", ink, 16)
-    Space()
-    if (view.graded) {
-        Copy("Review recorded. Undo to restore the schedule.", size = 15)
-        Space()
-        Command("Next puzzle", primary = true, click = recall::next)
-    } else if (!busy && view.correct) {
-        MoveLabel("How quickly did you see it?")
-        Space()
-        Steps(listOf("Hard", "Good", "Easy"), List(3) { true }) { actions.grade(Schedule.Grade.entries[it + 1]) }
-    } else if (!busy) Command("Record Again") { actions.grade(Schedule.Grade.AGAIN) }
+    Render("recall/feedback") { part ->
+        when (part.id) {
+            "result" -> {
+                Title(if (view.correct) "Correct  ·  ${view.response}" else "Again  ·  ${view.response}")
+            }
+            "best" -> Copy("Patricia’s top move  ·  ${view.best}", ink, 16)
+            "space" -> Space()
+            "grade" -> {
+                if (view.graded) {
+                    Copy("Review recorded. Undo to restore the schedule.", size = 15)
+                    Space()
+                    Command("Next puzzle", primary = true, click = recall::next)
+                } else if (!busy && view.correct) {
+                    MoveLabel("How quickly did you see it?")
+                    Space()
+                    Steps(listOf("Hard", "Good", "Easy"), List(3) { true }) { actions.grade(Schedule.Grade.entries[it + 1]) }
+                } else if (!busy) Command("Record Again") { actions.grade(Schedule.Grade.AGAIN) }
+            }
+        }
+    }
 }

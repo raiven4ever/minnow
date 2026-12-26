@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.practice
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,62 +36,78 @@ internal fun ColumnScope.AddCards(host: Practice) {
     val actions = host.recall.actions
     var white by remember { mutableStateOf(actions.bottom) }
     val items = actions.selection
-    LibraryBar("Add to Recall", host.routes::back) {
-        TextButton(onClick = host.routes::back) { Text("Cancel") }
-    }
-    Section("Selected items")
-    Column {
-        items.forEach { item ->
-            MenuLine(item.title, if (item.game) "Turns from both sides" else "One saved position",
-                icon = { BoardPreview(item.fen, Modifier.size(62.dp)) })
+    Render("recall/add") { part ->
+        when (part.id) {
+            "header" -> {
+                LibraryBar(part[0], host.routes::back) {
+                    TextButton(onClick = host.routes::back) { Text("Cancel") }
+                }
+            }
+            "selected" -> {
+                Section(part[0])
+                Column {
+                    items.forEach { item ->
+                        MenuLine(item.title, if (item.game) "Turns from both sides" else "One saved position",
+                            icon = { BoardPreview(item.fen, Modifier.size(62.dp)) })
+                    }
+                }
+            }
+            "orientation" -> {
+                if (items.any { it.id != 0L }) {
+                    val options = listOf("White at bottom", "Black at bottom")
+                    Choices(options, if (white) options.first() else options.last()) { white = it == options.first() }
+                }
+            }
+            "space" -> Space()
+            "notice" -> Notice(part[0], part[1])
+            "gap" -> Space()
+            "hint" -> Copy(part[0], size = 15)
+            "create" -> Command(part[0], primary = true) { actions.bottom = white; actions.retry() }
         }
     }
-    if (items.any { it.id != 0L }) {
-        val options = listOf("White at bottom", "Black at bottom")
-        Choices(options, if (white) options.first() else options.last()) { white = it == options.first() }
-    }
-    Space()
-    Notice("Existing puzzles keep their review dates. New puzzles join your single queue.", "One deck")
-    Space()
-    Copy("Patricia will prepare one-move solutions.", size = 15)
-    Command("Add selected items", primary = true) { actions.bottom = white; actions.retry() }
 }
 
 @Composable
 internal fun ColumnScope.Preparing(host: Practice, state: Practice.Screen) {
     val actions = host.recall.actions
     val status = actions.status
-    LibraryBar("Add to Recall", host.routes::back)
-    Space()
-    BoardPreview(status.fen, Modifier.size(190.dp))
-    Space()
-    when {
-        state.busy -> {
-            Title("Creating cards")
-            Copy("Patricia is checking the legal moves.", size = 15)
-            Space()
-            val fraction = status.done.toFloat() / status.total.coerceAtLeast(1)
-            LinearProgressIndicator(progress = { fraction },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-            MoveLabel("${status.done} of ${status.total} positions ready")
-            Space()
-            Notice("Each card saves the best move and other accepted moves. Reviews use these saved answers " +
-                "without running Patricia.")
-            TextButton(onClick = host.recall::leave) { Text("Stop after current card") }
-        }
-        state.message.isNotEmpty() -> {
-            Title(status.title)
-            Copy(if (status.fen.contains(" w ")) "White to move" else "Black to move", size = 15)
-            Notice("${state.message} No card was added for this position. Existing review dates are unchanged.",
-                "Card creation failed", true)
-            Space()
-            ActionPair("Back to selection", "Retry creation", { host.show(Page.ADD) }, actions::retry)
-        }
-        else -> {
-            Title("Cards ready")
-            Copy(actions.progress, size = 16)
-            Space()
-            Command("Open Recall", primary = true) { host.routes.open(Page.DECK) }
+    Render("recall/prepare") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(part[0], host.routes::back)
+            "space" -> Space()
+            "preview" -> BoardPreview(status.fen, Modifier.size(190.dp))
+            "gap" -> Space()
+            "progress" -> {
+                when {
+                    state.busy -> {
+                        Title("Creating cards")
+                        Copy("Patricia is checking the legal moves.", size = 15)
+                        Space()
+                        val fraction = status.done.toFloat() / status.total.coerceAtLeast(1)
+                        LinearProgressIndicator(progress = { fraction },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+                        MoveLabel("${status.done} of ${status.total} positions ready")
+                        Space()
+                        Notice("Each card saves the best move and other accepted moves. Reviews use these saved answers " +
+                            "without running Patricia.")
+                        TextButton(onClick = host.recall::leave) { Text("Stop after current card") }
+                    }
+                    state.message.isNotEmpty() -> {
+                        Title(status.title)
+                        Copy(if (status.fen.contains(" w ")) "White to move" else "Black to move", size = 15)
+                        Notice("${state.message} No card was added for this position. Existing review dates are unchanged.",
+                            "Card creation failed", true)
+                        Space()
+                        ActionPair("Back to selection", "Retry creation", { host.show(Page.ADD) }, actions::retry)
+                    }
+                    else -> {
+                        Title("Cards ready")
+                        Copy(actions.progress, size = 16)
+                        Space()
+                        Command("Open Recall", primary = true) { host.routes.open(Page.DECK) }
+                    }
+                }
+            }
         }
     }
 }

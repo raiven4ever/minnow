@@ -30,10 +30,18 @@ public class FeatureHostTest {
     private static InputStream archive(String overview, String limits) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(buffer)) {
-            add(zip, "sdk/Recall.luau", "SDK");
+            add(zip, "sdk/UI.luau", "SDK");
             add(zip, "features/recall/overview.luau", overview);
             add(zip, "features/recall/settings/a.luau", limits);
             add(zip, "features/recall/settings/b.luau", ORDER);
+            for (Section section : Section.values()) {
+                if (section == Section.ORDER || section == Section.LIMITS) continue;
+                StringBuilder fields = new StringBuilder("0section\n" + section + "\nHint");
+                for (Key key : Key.values()) if (key.section == section) fields.append('\n').append(key);
+                add(zip, "features/recall/settings/" + section + ".luau", fields.toString());
+            }
+            for (String name : Screens.names())
+                add(zip, "features/" + name + ".luau", "0screen\nspace\n0");
         }
         return new ByteArrayInputStream(buffer.toByteArray());
     }

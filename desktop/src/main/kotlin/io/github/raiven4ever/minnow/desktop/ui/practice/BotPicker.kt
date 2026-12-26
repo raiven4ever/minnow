@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.desktop.ui.practice
 
+import io.github.raiven4ever.minnow.sdk.Render
 import io.github.raiven4ever.minnow.desktop.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -46,30 +47,42 @@ internal fun ColumnScope.BotPicker(bots: Bots, option: PlaySetup.Option, dismiss
         EditBot(bots, random, edit, { creating = false }, select)
         return
     }
-    LibraryBar("Choose a bot", dismiss) {
-        TextButton(onClick = { edit = null; creating = true }) { Text("New bot") }
-    }
-    Section("${option.title}  ·  ${option.rating.points.roundToInt()} Minnow Elo")
-    MenuLine("Automatic", "Nearest compatible estimate", if (option.automatic) "Selected" else "") { select(null) }
-    Section("Saved") {
-        TextButton(onClick = { searching = !searching }) { Text(if (searching) "Hide" else "All bots") }
-    }
-    if (searching) BotSearch(bots, random, select)
-    else {
-        bots.saved().filterNot { random && it.maia() }.forEach { bot ->
-            MenuLine(bot.name, bot.details() + " · Unrated") { select(bot) }
-            TextButton(onClick = { edit = bot; creating = true }) { Text("Edit ${bot.name}") }
+    Render("bots/picker") { part ->
+        when (part.id) {
+            "header" -> {
+                LibraryBar(part[0], dismiss) {
+                    TextButton(onClick = { edit = null; creating = true }) { Text("New bot") }
+                }
+            }
+            "rating" -> Section("${option.title}  ·  ${option.rating.points.roundToInt()} Minnow Elo")
+            "automatic" -> {
+                MenuLine(part[0], part[1], if (option.automatic) "Selected" else "") { select(null) }
+            }
+            "saved" -> {
+                Section(part[0]) {
+                    TextButton(onClick = { searching = !searching }) { Text(if (searching) "Hide" else "All bots") }
+                }
+            }
+            "bots" -> {
+                if (searching) BotSearch(bots, random, select)
+                else {
+                    bots.saved().filterNot { random && it.maia() }.forEach { bot ->
+                        MenuLine(bot.name, bot.details() + " · Unrated") { select(bot) }
+                        TextButton(onClick = { edit = bot; creating = true }) { Text("Edit ${bot.name}") }
+                    }
+                    val bot = option.opponent
+                    bot.estimate?.let {
+                        MenuLine(bot.name, (if (bot.maia()) "Maia 3" else "Stockfish 19") + " · Estimated strength",
+                            it.roundToInt().toString()) { select(bot) }
+                    }
+                }
+            }
+            "space" -> Space()
+            "hint" -> Notice(part[0])
+            "gap" -> Space()
+            "match" -> Command(part[0], primary = true) { select(null) }
         }
-        val bot = option.opponent
-        bot.estimate?.let {
-            MenuLine(bot.name, (if (bot.maia()) "Maia 3" else "Stockfish 19") + " · Estimated strength",
-                it.roundToInt().toString()) { select(bot) }
-        }
     }
-    Space()
-    Notice("Changing your opponent keeps the starting position and your color.")
-    Space()
-    Command("Use automatic matching", primary = true) { select(null) }
 }
 
 @Composable
@@ -106,31 +119,43 @@ private fun ColumnScope.EditBot(
             budget = if (maia) initial.budget.toString() else initial.budget.toInt().toString()
         }
     }
-    LibraryBar("Edit bot", cancel) { TextButton(onClick = cancel) { Text("Cancel") } }
-    Section("Name")
-    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp), singleLine = true)
-    Spacer(Modifier.height(14.dp))
-    BotFields(maia, level, budget, random) {
-        if (it == "engine") maia = !maia else field = it
-    }
-    if (field.isNotBlank()) {
-        val skill = field == "level"
-        val label = parameterLabel(skill, maia)
-        NameDialog(label, if (skill) level else budget, { field = "" }) {
-            if (skill) level = it else budget = it
-            field = ""
-        }
-    }
     val profile = remember(name, maia, level, budget) {
         runCatching { Bot.custom(name, maia, level.toInt(), budget.toDouble()) }.getOrNull()
     }
-    Space()
-    Notice("This bot has no current strength estimate. Games against it won’t affect your rating.", "Unrated")
-    if (profile == null && name.isNotBlank())
-        Copy("Check the name and engine settings.", MaterialTheme.colorScheme.error)
-    Space()
-    Command("Save bot", primary = true, enabled = profile != null) {
-        profile?.let { bots.save(it); select(it) }
+    Render("bots/edit") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(part[0], cancel) { TextButton(onClick = cancel) { Text(part[1]) } }
+            "name" -> {
+                Section(part[0])
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp), singleLine = true)
+                Spacer(Modifier.height(14.dp))
+            }
+            "parameters" -> {
+                BotFields(maia, level, budget, random) {
+                    if (it == "engine") maia = !maia else field = it
+                }
+                if (field.isNotBlank()) {
+                    val skill = field == "level"
+                    val label = parameterLabel(skill, maia)
+                    NameDialog(label, if (skill) level else budget, { field = "" }) {
+                        if (skill) level = it else budget = it
+                        field = ""
+                    }
+                }
+            }
+            "space" -> Space()
+            "unrated" -> Notice(part[0], part[1])
+            "validation" -> {
+                if (profile == null && name.isNotBlank())
+                    Copy("Check the name and engine settings.", MaterialTheme.colorScheme.error)
+            }
+            "gap" -> Space()
+            "save" -> {
+                Command(part[0], primary = true, enabled = profile != null) {
+                    profile?.let { bots.save(it); select(it) }
+                }
+            }
+        }
     }
 }
 

@@ -109,8 +109,51 @@ def build(abi, target):
                    cwd=obj, check=True)
 
 
+def windows():
+    base = f'https://codeload.github.com/luau-lang/luau/zip/refs/tags/{VERSION}'
+    src = unpack(base, SOURCE, 'src') / f'luau-{VERSION}'
+    finder = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
+    install = subprocess.check_output([finder, '-latest', '-products', '*', '-requires',
+                                       'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+                                       '-property', 'installationPath'], text=True).strip()
+    setup = Path(install) / 'VC/Auxiliary/Build/vcvars64.bat'
+    if not setup.exists():
+        raise SystemExit('Install Visual Studio Build Tools with Desktop development with C++')
+    env = subprocess.check_output(f'call "{setup}" >nul && set', shell=True, text=True)
+    for line in env.splitlines():
+        key, _, value = line.partition('=')
+        if key:
+            os.environ[key] = value
+    include = Path(os.environ['JAVA_HOME']) / 'include'
+    if not (include / 'jni.h').exists():
+        include = ROOT / 'build/jdk/include'
+    parts = ['Common', 'Ast', 'Bytecode', 'Compiler', 'VM']
+    flags = ['cl', '/nologo', '/std:c++17', '/O2', '/EHsc', '/MT', '/DNDEBUG', '/utf-8',
+             '/I' + str(include), '/I' + str(include / 'win32'),
+             *['/I' + str(src / part / 'include') for part in parts]]
+    cache = CACHE / ('win-' + sha256(str(flags).encode()).hexdigest()[:16])
+    cache.mkdir(exist_ok=True)
+    sources = [p for part in parts for p in sorted((src / part / 'src').glob('*.cpp'))]
+    sources.append(ROOT / 'native/runtime.cpp')
+    def compile_file(path):
+        obj = cache / (path.stem + '.obj')
+        if not obj.exists() or path.stat().st_mtime_ns > obj.stat().st_mtime_ns:
+            subprocess.run([*flags, '/c', path], cwd=cache, check=True)
+        return obj.name
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        objects = list(pool.map(compile_file, sources))
+    out = ROOT / 'desktop/build/generated/luau'
+    out.mkdir(parents=True, exist_ok=True)
+    subprocess.run(['link', '/nologo', '/DLL', '/OUT:' + str(out / 'minnow.dll'),
+                    '/IMPLIB:minnow.lib', *objects], cwd=cache, check=True)
+
+
 if __name__ == '__main__':
-    if 'native' in sys.argv:
+    if 'windows' in sys.argv:
+        windows()
+    elif 'desktop' in sys.argv:
+        bundle(ROOT / 'desktop/build/generated/luau/features.zip')
+    elif 'native' in sys.argv:
         for abi, target in [('x86_64', 'x86_64-linux-android'), ('arm64-v8a', 'aarch64-linux-android')]:
             build(abi, target)
     elif 'bundle' in sys.argv:

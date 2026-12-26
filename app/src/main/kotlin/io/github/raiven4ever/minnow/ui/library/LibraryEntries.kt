@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.library
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
@@ -131,25 +132,39 @@ internal fun SortPage(browser: Browser, entries: List<Item>, close: () -> Unit) 
     var replay by remember { mutableStateOf(browser.replay) }
     BackHandler(onBack = close)
     ScrollPage {
-        LibraryBar("Sort & view", close)
-        Section("Sort by")
-        Choices(listOf("Name", "Added"), order) { order = it }
-        Section("View")
-        Choices(listOf("List", "Details", "Small", "Large"), layout) { layout = it }
-        Section("Replay games")
-        Choices(listOf("All visible", "Selected only"), replay) { replay = it }
-        val sample = remember(entries, order) {
-            if (order == "Name") entries.sortedBy { it.title.lowercase() } else entries.sortedByDescending { it.id }
-        }
-        Sample(layout, sample)
-        Spacer(Modifier.weight(1f))
-        Copy(if (replay == "Selected only") "Tap a board to preview the game. Tap its title to open."
-            else "Only games replay. Positions stay still.", size = 14)
-        Command("Apply view", primary = true) {
-            browser.order = order
-            browser.layout = layout
-            browser.replay = replay
-            close()
+        Render("library/view") { part ->
+            when (part.id) {
+                "header" -> LibraryBar(part[0], close)
+                "order" -> {
+                    Section(part[0])
+                    Choices(listOf("Name", "Added"), order) { order = it }
+                }
+                "layout" -> {
+                    Section(part[0])
+                    Choices(listOf("List", "Details", "Small", "Large"), layout) { layout = it }
+                }
+                "replay" -> {
+                    Section(part[0])
+                    Choices(listOf("All visible", "Selected only"), replay) { replay = it }
+                }
+                "sample" -> {
+                    val sample = remember(entries, order) {
+                        if (order == "Name") entries.sortedBy { it.title.lowercase() } else entries.sortedByDescending { it.id }
+                    }
+                    Sample(layout, sample)
+                    Spacer(Modifier.weight(1f))
+                    Copy(if (replay == "Selected only") "Tap a board to preview the game. Tap its title to open."
+                        else "Only games replay. Positions stay still.", size = 14)
+                }
+                "apply" -> {
+                    Command(part[0], primary = true) {
+                        browser.order = order
+                        browser.layout = layout
+                        browser.replay = replay
+                        close()
+                    }
+                }
+            }
         }
     }
 }

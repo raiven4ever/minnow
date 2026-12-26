@@ -1,6 +1,7 @@
 package io.github.raiven4ever.minnow.desktop
 
 import androidx.compose.runtime.*
+import io.github.raiven4ever.minnow.sdk.*
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
@@ -31,6 +32,12 @@ internal fun BackHandler(enabled: Boolean = true, onBack: () -> Unit) {
 fun main() = application {
     val platform = remember { Windows.open() }
     var screen by remember { mutableStateOf<TrainingController.State?>(null) }
+    var features by remember { mutableStateOf<FeatureBundle?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(Unit) {
+        val runtime = DesktopFeatures({ features = it }, { problem = it; System.err.println(it) })
+        onDispose { runtime.close() }
+    }
     val controller = remember { TrainingController(platform) { screen = it } }
     val sync = remember {
         PeerSync(platform, controller.sync, ComputerIdentity.load(platform)) {
@@ -85,7 +92,11 @@ fun main() = application {
             }
         }
         CompositionLocalProvider(LocalWindow provides window, LocalBack provides back, LocalSync provides sync) {
-            screen?.let { MinnowScreen(it, controller, { filePicker = true }, { libraryPicker = true }) }
+            val active = features
+            if (active == null) StartupError(problem)
+            else CompositionLocalProvider(LocalFeatures provides active) {
+                screen?.let { MinnowScreen(it, controller, { filePicker = true }, { libraryPicker = true }) }
+            }
             if (filePicker || libraryPicker) {
                 LaunchedEffect(Unit) {
                     val dialog = FileDialog(window, "Open chess file", FileDialog.LOAD)

@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.home
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -34,47 +35,65 @@ import io.github.raiven4ever.minnow.ui.practice.GameSettingsButton
 internal fun ColumnScope.HomeScreen(state: Home, controller: TrainingController, pick: () -> Unit) {
     val host = controller.practice
     val enabled = state.count >= 0
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("minnow", Modifier.weight(1f), fontSize = 32.sp, fontWeight = FontWeight.Black)
-        GameSettingsButton(host.settings) { controller.home("") }
-        TextButton(onClick = controller.navigation::library, enabled = enabled) { Text("Library") }
-    }
-    Spacer(Modifier.height(4.dp))
     val recent = state.recent
     val paused = state.pausedTitle
-    val play = when {
-        paused != null -> "Resume game · $paused"
-        recent?.isStandard == true -> "Play Standard · Last played"
-        else -> "Play Standard"
-    }
-    Command(play, primary = true, enabled = enabled) {
-        when {
-            paused != null -> host.routes.open(Page.GAME)
-            recent?.isStandard == true -> host.routes.replay(recent)
-            else -> host.routes.open(Page.MATCH)
+    Render("home/main") { part ->
+        when (part.id) {
+            "brand" -> {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(part[0], Modifier.weight(1f), fontSize = 32.sp, fontWeight = FontWeight.Black)
+                    GameSettingsButton(host.settings) { controller.home("") }
+                    TextButton(onClick = controller.navigation::library, enabled = enabled) { Text(part[1]) }
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+            "play" -> {
+                val play = when {
+                    paused != null -> "${part[0]} · $paused"
+                    recent?.isStandard == true -> part[1]
+                    else -> part[2]
+                }
+                Command(play, primary = true, enabled = enabled) {
+                    when {
+                        paused != null -> host.routes.open(Page.GAME)
+                        recent?.isStandard == true -> host.routes.replay(recent)
+                        else -> host.routes.open(Page.MATCH)
+                    }
+                }
+            }
+            "shortcuts" -> {
+                ActionPair(part[0], part[1], { host.routes.open(Page.MODES) }, controller.navigation::analysis)
+            }
+            "recent" -> {
+                if (recent != null && !recent.isStandard) {
+                    MenuLine(recent.title, recent.detail(), icon = { BoardPreview(recent.start, Modifier.size(56.dp)) }) {
+                        host.routes.replay(recent)
+                    }
+                }
+            }
+            "message" -> {
+                if (state.message.isNotEmpty()) Copy(state.message, size = 15)
+            }
+            "training" -> Section(part[0])
+            "queues" -> {
+                Column {
+                    val count = state.count.coerceAtLeast(0)
+                    MenuLine(part[0], if (count == 1) "1 position to train" else "$count positions to train") {
+                        if (count > 0) controller.start(null) else pick()
+                    }
+                    val due = state.due(recallTime(state::nextDue))
+                    MenuLine(part[1], if (due == 1L) "1 puzzle due" else "$due puzzles due") {
+                        host.routes.open(Page.DECK)
+                    }
+                }
+            }
+            "favorites" -> {
+                if (enabled) HomeActions(host)
+            }
+            "sync" -> SyncButton()
+            "space" -> Space()
+            "importHint" -> Copy(part[0], size = 14)
+            "import" -> Command(part[0], enabled = enabled, click = controller.library.imports::start)
         }
     }
-    ActionPair("Play modes", "Analysis", { host.routes.open(Page.MODES) }, controller.navigation::analysis)
-    if (recent != null && !recent.isStandard) {
-        MenuLine(recent.title, recent.detail(), icon = { BoardPreview(recent.start, Modifier.size(56.dp)) }) {
-            host.routes.replay(recent)
-        }
-    }
-    if (state.message.isNotEmpty()) Copy(state.message, size = 15)
-    Section("Your training")
-    Column {
-        val count = state.count.coerceAtLeast(0)
-        MenuLine("Survive", if (count == 1) "1 position to train" else "$count positions to train") {
-            if (count > 0) controller.start(null) else pick()
-        }
-        val due = state.due(recallTime(state::nextDue))
-        MenuLine("Recall", if (due == 1L) "1 puzzle due" else "$due puzzles due") {
-            host.routes.open(Page.DECK)
-        }
-    }
-    if (enabled) HomeActions(host)
-    SyncButton()
-    Space()
-    Copy("You can also share a PGN from Chess.com.", size = 14)
-    Command("Import game or position", enabled = enabled, click = controller.library.imports::start)
 }

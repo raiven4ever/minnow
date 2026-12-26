@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.practice
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -51,36 +52,46 @@ internal fun ColumnScope.Shortcuts(host: Practice) {
     var manual by remember { mutableStateOf(host.stars.isManual) }
     var recent by remember { mutableStateOf(host.stars.isShowLastPlayed) }
     var links by remember { mutableStateOf(host.stars.available().toList()) }
-    LibraryBar("Home shortcuts", host.routes::back)
-    Row(
-        Modifier.fillMaxWidth().toggleable(recent, role = Role.Switch) { recent = it }.padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Show last played mode", Modifier.weight(1f))
-        Switch(checked = recent, onCheckedChange = null)
-    }
-    Choices(options, options[if (manual) 1 else 0]) { manual = it == options.last() }
-    Notice(if (manual) "Only pinned library items appear on Home. Your favorites stay in the library."
-        else "Favorite games, positions and opening lines appear on Home automatically.")
-    listOf(true, false).forEach { active ->
-        val entries = links.filter { (if (manual) it.pinned else it.favorite) == active }
-        if (entries.isNotEmpty()) {
-            Section(if (!active) "Available" else if (manual) "Pinned" else "Favorites")
-            Column {
-                entries.forEach { link ->
-                    val hint = if (manual) {
-                        if (active) "Unpin" else "Pin"
-                    } else if (active) "Remove favorite" else "Favorite"
-                    MenuLine(link.title, "${link.label().substringBefore('·').trim()}  ·  $hint",
-                        icon = { BoardPreview(link.fen, Modifier.size(62.dp)) }) {
-                        links = links.map { if (it == link) it.toggle(manual) else it }
-                    }
+    Render("home/shortcuts") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(part[0], host.routes::back)
+            "lastPlayed" -> {
+                Row(
+                    Modifier.fillMaxWidth().toggleable(recent, role = Role.Switch) { recent = it }.padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Show last played mode", Modifier.weight(1f))
+                    Switch(checked = recent, onCheckedChange = null)
                 }
             }
+            "display" -> {
+                Choices(options, options[if (manual) 1 else 0]) { manual = it == options.last() }
+                Notice(if (manual) "Only pinned library items appear on Home. Your favorites stay in the library."
+                    else "Favorite games, positions and opening lines appear on Home automatically.")
+            }
+            "pins" -> {
+                listOf(true, false).forEach { active ->
+                    val entries = links.filter { (if (manual) it.pinned else it.favorite) == active }
+                    if (entries.isNotEmpty()) {
+                        Section(if (!active) "Available" else if (manual) "Pinned" else "Favorites")
+                        Column {
+                            entries.forEach { link ->
+                                val hint = if (manual) {
+                                    if (active) "Unpin" else "Pin"
+                                } else if (active) "Remove favorite" else "Favorite"
+                                MenuLine(link.title, "${link.label().substringBefore('·').trim()}  ·  $hint",
+                                    icon = { BoardPreview(link.fen, Modifier.size(62.dp)) }) {
+                                    links = links.map { if (it == link) it.toggle(manual) else it }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (links.isEmpty()) MenuLine("Open library", "Save a game or position to get started.",
+                    action = host.routes::library)
+            }
+            "space" -> Space()
+            "save" -> Command(part[0], primary = true) { host.stars.save(manual, recent, links) }
         }
     }
-    if (links.isEmpty()) MenuLine("Open library", "Save a game or position to get started.",
-        action = host.routes::library)
-    Space()
-    Command("Save shortcuts", primary = true) { host.stars.save(manual, recent, links) }
 }

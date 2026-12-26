@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.library
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.activity.compose.BackHandler
 import io.github.raiven4ever.minnow.ui.components.Notice
 import io.github.raiven4ever.minnow.ui.components.MenuLine
@@ -69,26 +70,40 @@ private fun androidx.compose.foundation.layout.ColumnScope.ImportForm(
     draft: Draft, state: Screen, controller: LibraryController, pick: () -> Unit, cancel: () -> Unit
 ) {
     val incomplete = !draft.game && draft.raw.isNotBlank() && draft.raw.trim().split(Regex("\\s+")).size < 6
-    LibraryBar(if (incomplete) "Import position" else "Import", cancel) {
-        TextButton(enabled = !state.busy, onClick = cancel) { Text("Cancel") }
-    }
-    val formats = listOf("Game · PGN", "Position · FEN")
-    Choices(formats, if (draft.game) formats.first() else formats.last()) {
-        draft.game = it == formats.first()
-    }
-    FileInput(draft, incomplete, pick)
-    if (incomplete) {
-        Notice("Include the side to move, castling rights, en passant target and both counters.",
-            "Incomplete FEN", true)
-    } else {
-        if (state.message.isNotBlank()) Notice(state.message, error = true)
-        Collections(state, draft, controller)
-    }
-    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-    if (!incomplete) Copy("Saving leaves your review queue unchanged.", size = 14)
-    Command(if (draft.game) "Save game" else "Save position", primary = true,
-        enabled = !incomplete && !state.busy && draft.raw.isNotBlank()) {
-        controller.imports.save(draft.game, draft.raw, draft.title, draft.folder, false)
+    Render("library/import") { part ->
+        when (part.id) {
+            "header" -> {
+                LibraryBar(if (incomplete) part[0] else part[1], cancel) {
+                    TextButton(enabled = !state.busy, onClick = cancel) { Text("Cancel") }
+                }
+            }
+            "format" -> {
+                val formats = listOf("Game · PGN", "Position · FEN")
+                Choices(formats, if (draft.game) formats.first() else formats.last()) {
+                    draft.game = it == formats.first()
+                }
+            }
+            "input" -> FileInput(draft, incomplete, pick)
+            "metadata" -> {
+                if (incomplete) {
+                    Notice("Include the side to move, castling rights, en passant target and both counters.",
+                        "Incomplete FEN", true)
+                } else {
+                    if (state.message.isNotBlank()) Notice(state.message, error = true)
+                    Collections(state, draft, controller)
+                }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            }
+            "hint" -> {
+                if (!incomplete) Copy(part[0], size = 14)
+            }
+            "save" -> {
+                Command(if (draft.game) part[0] else part[1], primary = true,
+                    enabled = !incomplete && !state.busy && draft.raw.isNotBlank()) {
+                    controller.imports.save(draft.game, draft.raw, draft.title, draft.folder, false)
+                }
+            }
+        }
     }
 }
 
@@ -141,17 +156,27 @@ private fun androidx.compose.foundation.layout.ColumnScope.Duplicate(
     item: Item, cancel: () -> Unit, busy: Boolean, reuse: () -> Unit, keep: () -> Unit
 ) {
     val kind = if (item.game) "game" else "position"
-    LibraryBar("Duplicate $kind", cancel)
-    BoardPreview(item.fen, Modifier.size(190.dp))
-    Title("Already in your library")
-    Copy(item.title + "  ·  " + itemDescription(item), size = 15)
-    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-    Notice(if (item.game) "Both games start alike and have the same moves. Notes and variations may differ."
-        else "Both positions match, even if the move number differs.")
-    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-    Copy("Reuse keeps the original sources and your progress. Keep both starts a new record.", size = 16)
-    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-    Command("Reuse existing $kind", primary = true, enabled = !busy, click = reuse)
-    Command("Keep both", enabled = !busy, click = keep)
-    TextButton(enabled = !busy, onClick = cancel) { Text("Skip import") }
+    Render("library/duplicate") { part ->
+        when (part.id) {
+            "header" -> LibraryBar("Duplicate $kind", cancel)
+            "preview" -> BoardPreview(item.fen, Modifier.size(190.dp))
+            "title" -> Title(part[0])
+            "detail" -> {
+                Copy(item.title + "  ·  " + itemDescription(item), size = 15)
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            }
+            "warning" -> {
+                Notice(if (item.game) "Both games start alike and have the same moves. Notes and variations may differ."
+                    else "Both positions match, even if the move number differs.")
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            }
+            "hint" -> {
+                Copy(part[0], size = 16)
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            }
+            "reuse" -> Command("Reuse existing $kind", primary = true, enabled = !busy, click = reuse)
+            "keep" -> Command(part[0], enabled = !busy, click = keep)
+            "skip" -> TextButton(enabled = !busy, onClick = cancel) { Text(part[0]) }
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.desktop.ui.library
 
+import io.github.raiven4ever.minnow.sdk.Render
 import io.github.raiven4ever.minnow.desktop.ui.components.Notice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,30 +61,44 @@ internal fun androidx.compose.foundation.layout.ColumnScope.LibraryBrowser(
         return
     }
     val title = if (browser.trash) "Trash" else browser.folder.ifBlank { "Library" }
-    LibraryBar(title, back) {
-        if (browser.selecting) TextButton(onClick = browser::clearSelection) { Text("Done") }
-        else if (!browser.trash) {
-            TextButton(onClick = { browser.importing = true }) { Text("Import") }
+    Render("library/browser") { part ->
+        when (part.id) {
+            "header" -> {
+                LibraryBar(title, back) {
+                    if (browser.selecting) TextButton(onClick = browser::clearSelection) { Text("Done") }
+                    else if (!browser.trash) {
+                        TextButton(onClick = { browser.importing = true }) { Text("Import") }
+                    }
+                }
+            }
+            "tabs" -> {
+                if (browser.root && !browser.selecting) {
+                    Choices(listOf("Games", "Positions", "Collections"), browser.tab) { browser.tab = it }
+                }
+            }
+            "paste" -> {
+                if (browser.clip.isNotEmpty()) Paste(browser, controller)
+            }
+            "contents" -> {
+                if (browser.emptyTab(entries, screen)) {
+                    Spacer(Modifier.weight(1f))
+                    EmptyLibrary(browser, true)
+                    Spacer(Modifier.weight(1f))
+                    val format = if (browser.tab == "Positions") "FEN" else "PGN"
+                    Command("Import $format", primary = true) { browser.importing = true }
+                } else {
+                    BrowserTools(browser, entries) { sort = true }
+                    Column(Modifier.weight(1f)) {
+                        Entries(browser, screen, controller, entries)
+                    }
+                }
+            }
+            "restore" -> {
+                if (browser.trash && entries.isNotEmpty()) {
+                    Command("Restore all (${entries.size})", primary = true) { controller.items.restore(entries.map { it.id }) }
+                }
+            }
         }
-    }
-    if (browser.root && !browser.selecting) {
-        Choices(listOf("Games", "Positions", "Collections"), browser.tab) { browser.tab = it }
-    }
-    if (browser.clip.isNotEmpty()) Paste(browser, controller)
-    if (browser.emptyTab(entries, screen)) {
-        Spacer(Modifier.weight(1f))
-        EmptyLibrary(browser, true)
-        Spacer(Modifier.weight(1f))
-        val format = if (browser.tab == "Positions") "FEN" else "PGN"
-        Command("Import $format", primary = true) { browser.importing = true }
-        return
-    }
-    BrowserTools(browser, entries) { sort = true }
-    Column(Modifier.weight(1f)) {
-        Entries(browser, screen, controller, entries)
-    }
-    if (browser.trash && entries.isNotEmpty()) {
-        Command("Restore all (${entries.size})", primary = true) { controller.items.restore(entries.map { it.id }) }
     }
 }
 

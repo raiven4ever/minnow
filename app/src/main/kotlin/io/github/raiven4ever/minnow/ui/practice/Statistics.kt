@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.practice
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -36,28 +37,38 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ColumnScope.Statistics(host: Practice, deck: Recall.Deck) {
-    LibraryBar("Statistics", host.routes::back)
     val sessions = remember(deck) { deck.sessions().take(2).reversed() }
-    Section("Retention")
-    if (sessions.isEmpty()) Copy("Study a puzzle to start seeing your statistics.", size = 15)
-    sessions.forEach { row ->
-        val ratio = row.correct.toFloat() / row.reviews.coerceAtLeast(1)
-        val value = if (row.reviews == 0L) "—" else "${(100 * ratio).roundToInt()}%"
-        val label = if (row == sessions.last()) "This session" else "Last session"
-        val count = if (row.attempts == 1) "1 attempt" else "${row.attempts} attempts"
-        RateBar("$label  ·  $count", value, ratio)
-    }
-    Section("Average response time")
     val maxTime = sessions.maxOfOrNull { it.millis }?.coerceAtLeast(1) ?: 1L
-    sessions.forEach { row ->
-        RateBar(if (row == sessions.last()) "This session" else "Last session",
-            "%.1f s".format(row.millis / 1000.0), row.millis.toFloat() / maxTime)
+    Render("recall/stats") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(part[0], host.routes::back)
+            "retention" -> {
+                Section(part[0])
+                if (sessions.isEmpty()) Copy("Study a puzzle to start seeing your statistics.", size = 15)
+                sessions.forEach { row ->
+                    val ratio = row.correct.toFloat() / row.reviews.coerceAtLeast(1)
+                    val value = if (row.reviews == 0L) "—" else "${(100 * ratio).roundToInt()}%"
+                    val label = if (row == sessions.last()) "This session" else "Last session"
+                    val count = if (row.attempts == 1) "1 attempt" else "${row.attempts} attempts"
+                    RateBar("$label  ·  $count", value, ratio)
+                }
+            }
+            "time" -> {
+                Section(part[0])
+                sessions.forEach { row ->
+                    RateBar(if (row == sessions.last()) "This session" else "Last session",
+                        "%.1f s".format(row.millis / 1000.0), row.millis.toFloat() / maxTime)
+                }
+            }
+            "space" -> Space()
+            "hint" -> {
+                Notice("Retention counts correct reviews, excluding learning. Time runs from seeing the position to playing " +
+                    "a move, excluding pauses.", "About these numbers")
+            }
+            "gap" -> Space()
+            "history" -> MenuLine(part[0]) { host.show(Page.HISTORY) }
+        }
     }
-    Space()
-    Notice("Retention counts correct reviews, excluding learning. Time runs from seeing the position to playing " +
-        "a move, excluding pauses.", "About these numbers")
-    Space()
-    MenuLine("Browse puzzle history") { host.show(Page.HISTORY) }
 }
 
 @Composable
@@ -76,28 +87,40 @@ internal fun ColumnScope.History(host: Practice, deck: Recall.Deck) {
         return
     }
     BackHandler { selected = 0 }
-    LibraryBar("Puzzle history", { selected = 0 })
-    val board = remember(card) { Chess.parse(card.fen) }
-    PreviewPieces(board.board, Modifier.size(214.dp), card.bottom)
-    Title(if (board.isWhiteToMove) "White to move" else "Black to move")
-    SourceCaption(host, card, deck.sources[card.id])
-    Section("Past reviews")
-    val reviews = deck.events.filter { it.card == card.id }
-    if (reviews.isEmpty()) Copy("New")
-    Column {
-        reviews.forEach { event ->
-            val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(event.time))
-            MenuLine(date, "%.1f seconds".format(event.elapsed / 1000.0),
-                event.grade.lowercase().replaceFirstChar { it.uppercase() })
+    Render("recall/history") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(part[0], { selected = 0 })
+            "preview" -> {
+                val board = remember(card) { Chess.parse(card.fen) }
+                PreviewPieces(board.board, Modifier.size(214.dp), card.bottom)
+            }
+            "title" -> {
+                Title(if (board.isWhiteToMove) "White to move" else "Black to move")
+                SourceCaption(host, card, deck.sources[card.id])
+            }
+            "events" -> {
+                Section("Past reviews")
+                val reviews = deck.events.filter { it.card == card.id }
+                if (reviews.isEmpty()) Copy("New")
+                Column {
+                    reviews.forEach { event ->
+                        val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(event.time))
+                        MenuLine(date, "%.1f seconds".format(event.elapsed / 1000.0),
+                            event.grade.lowercase().replaceFirstChar { it.uppercase() })
+                    }
+                }
+            }
+            "space" -> Space()
+            "actions" -> {
+                var delete by remember { mutableStateOf(false) }
+                ActionPair(if (card.suspended) "Resume" else "Suspend", "Delete",
+                    { host.recall.actions.change(card.id, false) }, { delete = true })
+                if (delete) Confirm("Delete card?", "This also removes the review history.", { delete = false }) {
+                    delete = false
+                    host.recall.actions.change(card.id, true)
+                }
+            }
         }
-    }
-    Space()
-    var delete by remember { mutableStateOf(false) }
-    ActionPair(if (card.suspended) "Resume" else "Suspend", "Delete",
-        { host.recall.actions.change(card.id, false) }, { delete = true })
-    if (delete) Confirm("Delete card?", "This also removes the review history.", { delete = false }) {
-        delete = false
-        host.recall.actions.change(card.id, true)
     }
 }
 

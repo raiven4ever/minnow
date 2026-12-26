@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.desktop.ui.practice
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -63,23 +64,33 @@ internal fun ColumnScope.PracticeScreen(state: Practice.Screen, host: Practice) 
 
 @Composable
 private fun ColumnScope.Modes(host: Practice, loading: Boolean) {
-    LibraryBar("Play modes", host.routes::back) {
-        GameSettingsButton(host.settings)
-        TextButton(enabled = !loading, onClick = {
-            host.setup.standard(false)
-            host.show(Page.BOTS)
-        }) { Text("Bots") }
+    Render("play/modes") { part ->
+        if (loading && part.id != "header") return@Render
+        when (part.id) {
+            "header" -> {
+                LibraryBar(part[0], host.routes::back) {
+                    GameSettingsButton(host.settings)
+                    TextButton(enabled = !loading, onClick = {
+                        host.setup.standard(false)
+                        host.show(Page.BOTS)
+                    }) { Text(part[1]) }
+                }
+            }
+            "resume" -> {
+                if (host.routes.isPaused) Command(part[0], primary = true, click = host.routes::resume)
+            }
+            "standard" -> Mode('K', part[0], part[1]) { host.setup.standard(false) }
+            "random" -> Mode('N', part[0], part[1]) { host.setup.standard(true) }
+            "openings" -> Mode('B', part[0], part[1]) { host.show(Page.OPENINGS) }
+            "custom" -> Mode('R', part[0], part[1]) { host.show(Page.CUSTOM) }
+            "material" -> Mode('P', part[0], part[1]) { host.show(Page.MATERIAL) }
+            "space" -> Space()
+            "hint" -> {
+                Copy(part[0], size = 15)
+                Spacer(Modifier.height(16.dp))
+            }
+        }
     }
-    if (loading) return
-    if (host.routes.isPaused) Command("Resume game", primary = true, click = host.routes::resume)
-    Mode('K', "Standard", "From the starting position") { host.setup.standard(false) }
-    Mode('N', "Fischer Random", "A new Chess960 starting position") { host.setup.standard(true) }
-    Mode('B', "Openings", "Choose a variation and side") { host.show(Page.OPENINGS) }
-    Mode('R', "Custom Positions", "From your library or board editor") { host.show(Page.CUSTOM) }
-    Mode('P', "Reduced Material", "Practise a combination of pieces") { host.show(Page.MATERIAL) }
-    Space()
-    Copy("Your rating belongs to the skill you play.", size = 15)
-    Spacer(Modifier.height(16.dp))
 }
 
 @Composable
@@ -95,41 +106,40 @@ private fun Mode(piece: Char, name: String, detail: String, click: () -> Unit) {
 private fun Sources(host: Practice, page: Page) {
     val opening = page != Page.CUSTOM
     var favorites by remember { mutableStateOf(page == Page.FAVORITES) }
-    LibraryBar(if (opening) "Openings" else "Custom Positions", host.routes::back) {
-        if (opening) TextButton(onClick = { favorites = !favorites }) { Text(if (favorites) "All" else "Favorites") }
-    }
-    if (!opening) ActionPair("Library", "Set up", host.routes::library) { host.editor.fresh(Chess()) }
-    if (favorites) {
-        val lines = host.routes.links.filter { it.opening && it.favorite }
-        if (lines.isEmpty()) Copy("Star a variation to see it here.")
-        lines.forEach { link ->
-            MenuLine(link.title, link.label()) { host.stars.edit(link.item, true, link.ply, link.line) }
-        }
-    } else {
-        val sources = host.routes.items.filter { it.deleted == 0L && (it.game || !opening) }
-        if (sources.isEmpty()) MenuLine("Open library", "Save a game to get started.", action = host.routes::library)
-        sources.forEach { item ->
-            MenuLine(item.title, if (item.game) "Game" else "Position",
-                icon = { BoardPreview(item.fen, Modifier.size(62.dp)) }) { host.stars.edit(item.id, opening, -1, "") }
+    Render("play/sources") { part ->
+        when (part.id) {
+            "header" -> {
+                LibraryBar(if (opening) part[0] else part[1], host.routes::back) {
+                    if (opening) TextButton(onClick = { favorites = !favorites }) { Text(if (favorites) "All" else "Favorites") }
+                }
+            }
+            "setup" -> {
+                if (!opening) ActionPair(part[0], part[1], host.routes::library) { host.editor.fresh(Chess()) }
+            }
+            "sources" -> {
+                if (favorites) {
+                    val lines = host.routes.links.filter { it.opening && it.favorite }
+                    if (lines.isEmpty()) Copy("Star a variation to see it here.")
+                    lines.forEach { link ->
+                        MenuLine(link.title, link.label()) { host.stars.edit(link.item, true, link.ply, link.line) }
+                    }
+                } else {
+                    val sources = host.routes.items.filter { it.deleted == 0L && (it.game || !opening) }
+                    if (sources.isEmpty()) MenuLine("Open library", "Save a game to get started.", action = host.routes::library)
+                    sources.forEach { item ->
+                        MenuLine(item.title, if (item.game) "Game" else "Position",
+                            icon = { BoardPreview(item.fen, Modifier.size(62.dp)) }) { host.stars.edit(item.id, opening, -1, "") }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun ColumnScope.Material(host: Practice) {
-    LibraryBar("Reduced Material", host.routes::back)
-    Copy("Both sides always keep kings and pawns.", size = 15)
-    Command("Play weakest combination", primary = true) { host.setup.material(null) }
-    Section("Added pieces") { Text("Minnow Elo  ", color = muted, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
     val list = rememberLazyListState()
     val rows = remember { host.setup.rows() }
-    LazyColumn(Modifier.weight(1f), state = list) {
-        items(rows) { row ->
-            RateBar(row.label, row.rating.points.roundToInt().toString(), row.fraction) {
-                host.setup.material(row.group)
-            }
-        }
-    }
     val range by remember {
         derivedStateOf {
             val visible = list.layoutInfo.visibleItemsInfo.filter {
@@ -138,21 +148,44 @@ private fun ColumnScope.Material(host: Practice) {
             "${(visible.firstOrNull()?.index ?: 0) + 1}–${(visible.lastOrNull()?.index ?: 0) + 1} of ${rows.size}"
         }
     }
-    Copy(range, size = 14)
+    Render("play/material") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(part[0], host.routes::back)
+            "hint" -> Copy(part[0], size = 15)
+            "weakest" -> Command(part[0], primary = true) { host.setup.material(null) }
+            "ratings" -> {
+                Section(part[0]) { Text("Minnow Elo  ", color = muted, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                LazyColumn(Modifier.weight(1f), state = list) {
+                    items(rows) { row ->
+                        RateBar(row.label, row.rating.points.roundToInt().toString(), row.fraction) {
+                            host.setup.material(row.group)
+                        }
+                    }
+                }
+            }
+            "range" -> Copy(range, size = 14)
+        }
+    }
 }
 
 @Composable
 private fun ColumnScope.Weakest(host: Practice, option: PlaySetup.Option) {
-    LibraryBar("Weakest combination", host.routes::back)
-    BoardPreview(option.start.fen(), Modifier.size(294.dp))
-    Title(option.title)
-    val pieces = option.start.board.count { it.isUpperCase() }
-    Copy("${option.rating.points.roundToInt()} Minnow Elo  ·  $pieces pieces per side", size = 15)
-    Space()
-    Notice(option.reason)
-    Space()
-    MenuLine("Opponent", value = "Automatic") { host.show(Page.BOTS) }
-    Command("Review game", primary = true) { host.show(Page.MATCH) }
+    Render("play/weakest") { part ->
+        when (part.id) {
+            "header" -> LibraryBar(part[0], host.routes::back)
+            "preview" -> BoardPreview(option.start.fen(), Modifier.size(294.dp))
+            "name" -> Title(option.title)
+            "rating" -> {
+                val pieces = option.start.board.count { it.isUpperCase() }
+                Copy("${option.rating.points.roundToInt()} Minnow Elo  ·  $pieces pieces per side", size = 15)
+            }
+            "space" -> Space()
+            "reason" -> Notice(option.reason)
+            "gap" -> Space()
+            "opponent" -> MenuLine(part[0], value = part[1]) { host.show(Page.BOTS) }
+            "match" -> Command(part[0], primary = true) { host.show(Page.MATCH) }
+        }
+    }
 }
 
 @Composable

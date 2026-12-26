@@ -59,6 +59,7 @@ dependencies {
 
 android {
     sourceSets.main {
+        kotlin.srcDir(rootProject.file("shared"))
         assets.srcDir(layout.buildDirectory.dir('generated/luau/assets').get().asFile)
         jniLibs.srcDir(layout.buildDirectory.dir('generated/luau/jni').get().asFile)
     }

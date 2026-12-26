@@ -1,0 +1,44 @@
+--!strict
+local UI = require("@minnow/ui")
+local App = require("@minnow/app")
+local Play = require("@minnow/play")
+local settings = require("./settings")
+
+local function mode(piece: string, name: string, detail: string, choose: () -> ())
+    UI.space(22)
+    UI.menu(name, choose, { piece = piece, detail = detail })
+end
+
+return function()
+    UI.bar("Play modes", App.back, function()
+        settings()
+        UI.link("Bots", function()
+            Play.standard(false)
+            App.go("bots")
+        end, not App.busy())
+    end)
+    if App.busy() then
+        return
+    end
+    if Play.paused() then
+        UI.command("Resume game", Play.resume, { primary = true })
+    end
+    mode("K", "Standard", "From the starting position", function()
+        Play.standard(false)
+    end)
+    mode("N", "Fischer Random", "A new Chess960 starting position", function()
+        Play.standard(true)
+    end)
+    mode("B", "Openings", "Choose a variation and side", function()
+        App.go("openings")
+    end)
+    mode("R", "Custom Positions", "From your library or board editor", function()
+        App.go("custom")
+    end)
+    mode("P", "Reduced Material", "Practise a combination of pieces", function()
+        App.go("material")
+    end)
+    UI.space()
+    UI.copy("Your rating belongs to the skill you play.", 15)
+    UI.space(16)
+end

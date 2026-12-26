@@ -8,14 +8,6 @@ import java.util.List;
 
 /** Stable slots for the platform's queue, countdown and navigation bindings. */
 public final class Overview {
-    // Preserve access before boot and if a packaged module or native library is unavailable.
-    public static final Overview DEFAULT = new Overview(new String[]{
-        "overview", "Recall", "Statistics", "Your review queue", "NEW", "LEARNING", "DUE", "held by daily limits",
-        "Find one move", "Practise both colors from your side.", "Learning", "Next puzzle in",
-        "Daily limit reached", "Adjust today’s limits in Settings to study more.",
-        "Nothing due", "Choose a game or position to add puzzles.", "BROWSE", "UNDO", "PRIMARY",
-        "Browse puzzles", "History, suspension and deletion", "Undo last grade", "Study now", "Open library"
-    });
     public enum Count {
         NEW("New"), LEARNING("Learning"), DUE("Due");
         public final String label;

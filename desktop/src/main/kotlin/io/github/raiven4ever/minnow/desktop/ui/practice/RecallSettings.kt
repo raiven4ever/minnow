@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.desktop.ui.practice
 
+import io.github.raiven4ever.minnow.sdk.LocalFeatures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -118,16 +119,9 @@ private fun SettingsDialog(host: Practice, deck: Recall.Deck, busy: Boolean, clo
 
 @Composable
 private fun SectionFields(section: Section, draft: MutableMap<Key, String>, recall: Recall) {
-    val keys = Key.entries.filter { it.section == section }
-    val hint = when (section) {
-        Section.LIMITS -> "New puzzles count toward reviews by default. Leave today’s fields blank to use daily limits."
-        Section.LEARNING -> "Separate steps with spaces, e.g. 1m 10m. Use s, m, h or d. Leave blank for FSRS timing."
-        Section.SCHEDULE -> "Choose lighter days for future reviews. Some puzzles may still fall on those days."
-        Section.ORDER -> "Due learning steps come first. These options apply to the rest of your queue."
-        Section.STUDY -> "The time limit caps statistics. You can always take longer to solve."
-        Section.ADVANCED -> "FSRS-6 uses 21 weights. Leave blank for defaults. " +
-            "Rescheduling changes saved review dates when you change the model."
-    }
+    val description = LocalFeatures.current.fields(section)
+    val keys = description.keys()
+    val hint = description.hint()
     Text(hint, style = MaterialTheme.typography.bodyMedium)
     keys.forEach { field ->
         OptionField(field, draft.getValue(field)) { draft[field] = it }

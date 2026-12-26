@@ -1,0 +1,179 @@
+{
+  "release": "v0.6.0",
+  "commit": "1ae3c2fbbbc0bef470440d1bd585c74e57aab9f6",
+  "repository": "raiven4ever/minnow",
+  "lines": {
+    "Java": 6916,
+    "Kotlin": 7242
+  },
+  "duplicates": 22,
+  "tests": [
+    "io.github.raiven4ever.minnow.chess.ChessTest.cannotSwitchOutOfCheck",
+    "io.github.raiven4ever.minnow.chess.ChessTest.invalidFen",
+    "io.github.raiven4ever.minnow.chess.ChessTest.perft",
+    "io.github.raiven4ever.minnow.chess.ChessTest.switchTurnStartsAnIndependentRoot",
+    "io.github.raiven4ever.minnow.chess.ChessTest.whiteEnPassantAndCastle",
+    "io.github.raiven4ever.minnow.chess.FischerRandomTest.draftCanBeIncompleteAndFlipped",
+    "io.github.raiven4ever.minnow.chess.FischerRandomTest.kingCanStayOrSwapWithRook",
+    "io.github.raiven4ever.minnow.chess.FischerRandomTest.pinAndTransitBlockCastling",
+    "io.github.raiven4ever.minnow.chess.FischerRandomTest.startsHaveOppositeBishopsAndKingBetweenRooks",
+    "io.github.raiven4ever.minnow.chess.LibraryEntryTest.canonicalMainlineUsesStartVariantAndMoves",
+    "io.github.raiven4ever.minnow.chess.LibraryEntryTest.combiningConflictingNotesPreservesBothVersionsAndMovePaths",
+    "io.github.raiven4ever.minnow.chess.LibraryEntryTest.positionIdentityPreservesRawAndIgnoresOnlyFullmove",
+    "io.github.raiven4ever.minnow.chess.OpeningLinesTest.nestedBranchesStartBeforeAnnotatedMoveAndKeepTheirIdentity",
+    "io.github.raiven4ever.minnow.chess.PgnTest.identityAndReadOnlyHistory",
+    "io.github.raiven4ever.minnow.chess.PgnTest.invalidGames",
+    "io.github.raiven4ever.minnow.chess.PgnTest.setupAndSpecialMoves",
+    "io.github.raiven4ever.minnow.desktop.RenderTest.screenshots",
+    "io.github.raiven4ever.minnow.engine.AnalysisTest.bestAndRankedScoresAreReused",
+    "io.github.raiven4ever.minnow.engine.AnalysisTest.engineFailureDoesNotGradeAndCanRetry",
+    "io.github.raiven4ever.minnow.engine.AnalysisTest.matchingSearchContinues",
+    "io.github.raiven4ever.minnow.engine.AnalysisTest.predictionsOnlyRankLegalMovesForSideToMove",
+    "io.github.raiven4ever.minnow.engine.AnalysisTest.predictorFailureLeavesStockfishAvailable",
+    "io.github.raiven4ever.minnow.engine.AnalysisTest.rootFinishesBeforeRequiredSearch",
+    "io.github.raiven4ever.minnow.engine.AnalysisTest.slowPredictionDoesNotBlockSubmission",
+    "io.github.raiven4ever.minnow.engine.AnalysisTest.stalePredictionCannotQueueSearchesOrGrade",
+    "io.github.raiven4ever.minnow.engine.AnalysisTest.unexpectedMoveInterruptsAndTakesPriority",
+    "io.github.raiven4ever.minnow.engine.EvaluationTest.blackPerspective",
+    "io.github.raiven4ever.minnow.engine.EvaluationTest.judgement",
+    "io.github.raiven4ever.minnow.engine.MaiaTest.blackPerspectiveAndHistory",
+    "io.github.raiven4ever.minnow.engine.MaiaTest.blackPromotionIndex",
+    "io.github.raiven4ever.minnow.engine.SearchResultTest.cutoffChangesBestMove",
+    "io.github.raiven4ever.minnow.engine.SearchResultTest.mateForBlackUsesDistanceAndSan",
+    "io.github.raiven4ever.minnow.engine.SearchResultTest.readablePrincipalVariationFromEitherSide",
+    "io.github.raiven4ever.minnow.engine.SearchResultTest.survivalRequiresCompletedDepth16",
+    "io.github.raiven4ever.minnow.engine.StockfishTest.cancelledTurnDoesNotStartSearch",
+    "io.github.raiven4ever.minnow.engine.StockfishTest.cutoffKeepsExactScoreAndRejectsWrongCandidate",
+    "io.github.raiven4ever.minnow.engine.StockfishTest.importKeepsIndependentNodeLimitedSearch",
+    "io.github.raiven4ever.minnow.engine.StockfishTest.numericSettingsRejectInvalidLimits",
+    "io.github.raiven4ever.minnow.engine.StockfishTest.stopDrainsBestmoveBeforeNextSearch",
+    "io.github.raiven4ever.minnow.engine.StockfishTest.studyTimeoutRejectsPartialScoreAndAllowsRestart",
+    "io.github.raiven4ever.minnow.engine.StockfishTest.survivalLimitsAndRestrictedMoves",
+    "io.github.raiven4ever.minnow.session.GameBoardTest.blackPromotionCanBeDismissedAndRetried",
+    "io.github.raiven4ever.minnow.session.GameBoardTest.previewDoesNotCommitOrAcceptAnotherMove",
+    "io.github.raiven4ever.minnow.session.GameBoardTest.studyArrowUsesBoardCoordinatesAndDoesNotLeakToTheNextPuzzle",
+    "io.github.raiven4ever.minnow.session.PlaySetupTest.fixedColorRespectsThePositionTurn",
+    "io.github.raiven4ever.minnow.session.PlaySetupTest.randomDrawsOncePerGameAndKeepsColorAfterMoves",
+    "io.github.raiven4ever.minnow.session.RecallQueueTest.aheadOnlyAfterMainQueueAndNeverAcrossRollover",
+    "io.github.raiven4ever.minnow.session.RecallQueueTest.labUsesLaterReviewsAndLeavesDeckUntouched",
+    "io.github.raiven4ever.minnow.session.RecallQueueTest.orderAndCustomSteps",
+    "io.github.raiven4ever.minnow.session.RecallQueueTest.sharedBudgetReservesReviewsBeforeNewPuzzles",
+    "io.github.raiven4ever.minnow.session.RecallQueueTest.undoAndRolloverReleaseIntroductionsButRepeatsDoNotConsumeThem",
+    "io.github.raiven4ever.minnow.session.RecallTimingTest.homeCountsAllPuzzlesAtTheBoundary",
+    "io.github.raiven4ever.minnow.session.RecallTimingTest.learningUnlocksOnTheSameDeckWithoutReloading",
+    "io.github.raiven4ever.minnow.session.RecallTimingTest.newlyDuePuzzleTakesPriorityOverFreshCards",
+    "io.github.raiven4ever.minnow.session.StudyOptionsTest.linkingAndUnlinkingPreservesSettings",
+    "io.github.raiven4ever.minnow.session.SyncTest.finishedLineCannotScoreAgainstNewerPause",
+    "io.github.raiven4ever.minnow.session.SyncTest.incompleteTransferChangesNothing",
+    "io.github.raiven4ever.minnow.session.SyncTest.independentItemsAndCards",
+    "io.github.raiven4ever.minnow.session.SyncTest.manualPairing",
+    "io.github.raiven4ever.minnow.session.SyncTest.newerAttemptAndReviewWinWithoutDuplicatingHistory",
+    "io.github.raiven4ever.minnow.session.SyncTest.pauseForkAndFinish",
+    "io.github.raiven4ever.minnow.session.SyncTest.tlsPairAndRevoke",
+    "io.github.raiven4ever.minnow.training.AnalysisSessionTest.blunderDetourPreservesReviewAndMoveHistory",
+    "io.github.raiven4ever.minnow.training.AnalysisSessionTest.invalidActionsPreserveCursor",
+    "io.github.raiven4ever.minnow.training.AnalysisSessionTest.navigateBranchAndRejoinRecordedMove",
+    "io.github.raiven4ever.minnow.training.AnalysisSessionTest.replaySourceMoveRecoversFutureAfterReplacingVariation",
+    "io.github.raiven4ever.minnow.training.AnalysisSessionTest.switchRestoresVariationAndEnPassant",
+    "io.github.raiven4ever.minnow.training.FsrsTest.initialStatesMatchFsrsRs662InferenceExample",
+    "io.github.raiven4ever.minnow.training.FsrsTest.rejectInvalidFieldsBeforeSaving",
+    "io.github.raiven4ever.minnow.training.FsrsTest.retentionAndIntervalsStayConsistent",
+    "io.github.raiven4ever.minnow.training.FsrsTest.reviewButtonsStayOrderedAcrossFuzzAndDifferentRetentions",
+    "io.github.raiven4ever.minnow.training.MatchPgnTest.entireGameSurvivesBeyondVisibleNotation",
+    "io.github.raiven4ever.minnow.training.MatchPgnTest.mateAndDraw",
+    "io.github.raiven4ever.minnow.training.MatchPgnTest.nonstandardStartsAndCastling",
+    "io.github.raiven4ever.minnow.training.MatchPgnTest.resigningBeforeFirstMoveStillHasAResult",
+    "io.github.raiven4ever.minnow.training.PracticeTest.checkmateAndResignationUseFrozenEstimate",
+    "io.github.raiven4ever.minnow.training.PracticeTest.scheduleUsesPersonalHistoryAndLearningSteps",
+    "io.github.raiven4ever.minnow.training.PreviewTest.previewUsesPiecesWithoutRevalidatingAdvancedCounters",
+    "io.github.raiven4ever.minnow.training.RatingTest.inheritOnlyEstablishedPoints",
+    "io.github.raiven4ever.minnow.training.RatingTest.placementEndsAfterTenthResult",
+    "io.github.raiven4ever.minnow.training.RatingTest.retainPrecisionAndUseOnlyFiniteEstimates",
+    "io.github.raiven4ever.minnow.training.RecallAnswersTest.incompleteOrInconsistentSearchIsUngradable",
+    "io.github.raiven4ever.minnow.training.RecallAnswersTest.invalidOrMismatchedSnapshotIsUnavailable",
+    "io.github.raiven4ever.minnow.training.RecallAnswersTest.onlyEquallyFastWinsAndLongestDefenses",
+    "io.github.raiven4ever.minnow.training.RecallAnswersTest.savedUnderpromotionWinsTieWithoutSearching",
+    "io.github.raiven4ever.minnow.training.RecallAnswersTest.toleranceForBothColorsAndFrozenResults",
+    "io.github.raiven4ever.minnow.training.ReducedMaterialTest.allProperSubsetsOnOrdinarySquares",
+    "io.github.raiven4ever.minnow.training.ReducedMaterialTest.promotionCanIntroduceNewMaterial",
+    "io.github.raiven4ever.minnow.training.ReducedMaterialTest.tiesCanGoEitherWay",
+    "io.github.raiven4ever.minnow.training.ReducedMaterialTest.weakestUsesActualPiecesAndIndependentRatings",
+    "io.github.raiven4ever.minnow.training.TrainingTest.completion",
+    "io.github.raiven4ever.minnow.training.TrainingTest.everyErrorStopsBeforeReply",
+    "io.github.raiven4ever.minnow.training.TrainingTest.importFailureDoesNotReturnPartialQueue",
+    "io.github.raiven4ever.minnow.training.TrainingTest.importOnlyUser",
+    "io.github.raiven4ever.minnow.training.TrainingTest.reviewAndRestart"
+  ],
+  "android": {
+    "avd": "Medium_Phone_API_37.0",
+    "trace": [
+      [
+        null,
+        "Play Standard"
+      ],
+      [
+        "Play modes",
+        "Fischer Random"
+      ],
+      [
+        "Reduced Material",
+        "Play weakest combination"
+      ],
+      [
+        "Back",
+        "Fischer Random"
+      ],
+      [
+        "Back",
+        "Play Standard"
+      ],
+      [
+        "Recall",
+        "YOUR REVIEW QUEUE"
+      ],
+      [
+        "Settings",
+        "Daily limits"
+      ],
+      [
+        "Daily limits",
+        "New puzzles per day"
+      ],
+      [
+        "Back",
+        "Daily limits"
+      ],
+      [
+        "Cancel",
+        "YOUR REVIEW QUEUE"
+      ],
+      [
+        "Statistics",
+        "RETENTION"
+      ],
+      [
+        "Back",
+        "YOUR REVIEW QUEUE"
+      ],
+      [
+        "Open library",
+        "Collections"
+      ]
+    ],
+    "stockfish": "94b5330706c6cb5680cc475788a6cc6f965988e542b3d0e7b69d353add4028e8"
+  },
+  "screens": {
+    "android/Home.png": "af1aa47d4937730f8d7edf2f36115204d1efe0e8cc8a0bb190c9f268388f12e8",
+    "android/Library.png": "7c015c4cdf12a584c682e55d1311263a53994a5f22a34212141a2e9857707000",
+    "android/Limits.png": "fa0b137968a3bdd517c3f74482fe5298d3f551176bb97a17bf4534ddf8708b61",
+    "android/Material.png": "182305c2315711aa08e6b4b3f8d7b28917e2f09028581143b315605817d4b2b6",
+    "android/Modes.png": "44d26981c89d69ac20f48c212c1ac8b67cf941a2746f63c86669dec14ea9dccd",
+    "android/Recall.png": "db147e2d7eccab9e56e768a32424ba37cf0524f14ac07d7aaa6a020542de6890",
+    "android/RecallSettings.png": "beb8ef86b180e178f2aca76c165df5de368e4222c24b5490c6ea4a8cb61a35c0",
+    "android/Statistics.png": "0544b0e16c6b326a9da9b7993e5592b69b92a15cc8115f3a6c7f9f5cbfe92564",
+    "windows/Home-1024.png": "1c93627d2f0b67e7d360fe392c557f0d4b86c849d3a6e6a24d33a066b245739c",
+    "windows/Home-1440.png": "9ece38756519c547200cc63a12bac71ab0559634692a28522422e272165ce8ae",
+    "windows/Playing-1024.png": "171da584e656eafd6e7ff54c50939407c702c157de9bbd318a2d0a9437485575",
+    "windows/Playing-1440.png": "a07c31521a9ad2f0c16c76c96107b3c1d8a0afc74fd7a6d9967fdcef6b859efa"
+  }
+}

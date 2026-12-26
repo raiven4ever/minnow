@@ -25,7 +25,10 @@ public final class FeatureBundle {
     private static final int MODULE_LIMIT = 65536;
     private static final byte SUCCESS = '0';
     private final Map<Section, Fields> sections = new ConcurrentHashMap<>();
+    private final Map<String, List<Screens.Part>> screens = new ConcurrentHashMap<>();
     private Overview screen;
+
+    public List<Screens.Part> parts(String name) { return Objects.requireNonNull(screens.get(name), name); }
 
     private FeatureBundle() {}
 
@@ -35,8 +38,8 @@ public final class FeatureBundle {
 
     public static FeatureBundle load(InputStream stream, Interpreter interpreter) throws IOException {
         Map<String, byte[]> files = read(stream);
-        byte[] sdk = files.remove("sdk/Recall.luau");
-        if (sdk == null) throw new IOException("Expected sdk/Recall.luau");
+        byte[] sdk = files.remove("sdk/UI.luau");
+        if (sdk == null) throw new IOException("Expected sdk/UI.luau");
         FeatureBundle result = new FeatureBundle();
         for (Map.Entry<String, byte[]> file : files.entrySet()) {
             String path = file.getKey();
@@ -46,8 +49,9 @@ public final class FeatureBundle {
                 throw new IOException(path + " — " + problem.getMessage(), problem);
             }
         }
-        if (result.screen == null || !result.sections.keySet().containsAll(EnumSet.of(Section.LIMITS, Section.ORDER)))
-            throw new IOException("Incomplete Recall bundle: overview, limits and order are required");
+        if (result.screen == null || !result.sections.keySet().containsAll(EnumSet.allOf(Section.class))
+                || !result.screens.keySet().containsAll(Screens.names()))
+            throw new IOException("Missing screen or Recall section");
         return result;
     }
 
@@ -71,6 +75,11 @@ public final class FeatureBundle {
     private void register(String path, String[] tokens) {
         if (OVERVIEW_PATH.equals(path)) {
             screen = new Overview(tokens);
+            return;
+        }
+        if (path.startsWith("features/") && "screen".equals(tokens[0])) {
+            String name = path.substring("features/".length(), path.length() - ".luau".length());
+            screens.put(name, Screens.parse(name, tokens));
             return;
         }
         registerFields(path, tokens);
@@ -103,7 +112,7 @@ public final class FeatureBundle {
         try (ZipInputStream zip = new ZipInputStream(stream)) {
             for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
                 String name = entry.getName();
-                if (!name.endsWith(".luau") || files.size() >= 32 || files.containsKey(name))
+                if (!name.endsWith(".luau") || files.size() >= 128 || files.containsKey(name))
                     throw new IOException("Unexpected module " + name);
                 files.put(name, readModule(zip, name));
             }

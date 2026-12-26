@@ -38,8 +38,8 @@ void interrupt(lua_State* L, int gc) {
 int importSdk(lua_State* L) {
     size_t size;
     auto* name = luaL_checklstring(L, 1, &size);
-    if (std::string_view(name, size) != "@minnow/Recall")
-        luaL_error(L, "only @minnow/Recall is available");
+    if (std::string_view(name, size) != "@minnow/UI")
+        luaL_error(L, "only @minnow/UI is available");
     lua_pushvalue(L, lua_upvalueindex(1));
     return 1;
 }
@@ -69,8 +69,8 @@ std::string evaluate(const std::string& sdk, const std::string& feature) {
     luaL_openlibs(L);
     lua_callbacks(L)->userdata = &budget;
     lua_callbacks(L)->interrupt = interrupt;
-    run(L, budget, sdk, "@sdk/Recall.luau");
-    if (!lua_istable(L, -1)) throw std::runtime_error("invalid Recall SDK");
+    run(L, budget, sdk, "@sdk/UI.luau");
+    if (!lua_istable(L, -1)) throw std::runtime_error("invalid UI SDK");
     lua_pushcclosure(L, importSdk, "require", 1);
     lua_setglobal(L, "require");
     luaL_sandbox(L);
@@ -86,7 +86,7 @@ std::string evaluate(const std::string& sdk, const std::string& feature) {
 
 // Carry UTF-8 as bytes, including supplementary characters. Byte zero is status.
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_io_github_raiven4ever_minnow_android_LuauRuntime_evaluate(
+Java_io_github_raiven4ever_minnow_sdk_Interpreter_evaluate(
     JNIEnv* env, jclass, jbyteArray sdk, jbyteArray feature) {
     std::string result;
     try {

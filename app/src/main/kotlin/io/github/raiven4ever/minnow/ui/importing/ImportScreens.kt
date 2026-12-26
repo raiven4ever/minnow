@@ -1,5 +1,6 @@
 package io.github.raiven4ever.minnow.ui.importing
 
+import io.github.raiven4ever.minnow.sdk.Render
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,38 +35,54 @@ import io.github.raiven4ever.minnow.ui.theme.green
 internal fun ColumnScope.ChoosePlayer(state: Choose, controller: TrainingController) {
     val first = state.saved == null
     var save by rememberSaveable(state.game) { mutableStateOf(first) }
-    Heading("Import PGN")
-    Title("Which player are you?")
-    if (first) Copy("We’ll remember your choice for future imports.")
-    else {
-        Copy("Neither player matches ${state.saved}. Choose your side for this game.")
-        Row(Modifier.toggleable(save, role = Role.Checkbox) { save = it }.heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(save, null)
-            Text(stringResource(R.string.remember), Modifier.padding(start = 10.dp))
+    Render("survival/player") { part ->
+        when (part.id) {
+            "header" -> Heading(part[0])
+            "prompt" -> Title(part[0])
+            "remember" -> {
+                if (first) Copy("We’ll remember your choice for future imports.")
+                else {
+                    Copy("Neither player matches ${state.saved}. Choose your side for this game.")
+                    Row(Modifier.toggleable(save, role = Role.Checkbox) { save = it }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(save, null)
+                        Text(stringResource(R.string.remember), Modifier.padding(start = 10.dp))
+                    }
+                }
+            }
+            "space" -> Space()
+            "white" -> {
+                Command("White   ·   ${state.game.white}") { controller.imports.analyze(state.game, true, save) }
+            }
+            "black" -> {
+                Command("Black   ·   ${state.game.black}") { controller.imports.analyze(state.game, false, save) }
+            }
+            "gap" -> Space()
+            "cancel" -> Command(part[0]) { controller.home("") }
         }
     }
-    Space()
-    Command("White   ·   ${state.game.white}") { controller.imports.analyze(state.game, true, save) }
-    Command("Black   ·   ${state.game.black}") { controller.imports.analyze(state.game, false, save) }
-    Space()
-    Command("Cancel") { controller.home("") }
 }
 
 
 @Composable
 internal fun ColumnScope.ImportProgress(state: Importing, controller: TrainingController) {
-    Heading("Import PGN")
-    Space()
-    Title("Analyzing game")
-    Copy("Stockfish is classifying your moves for Survival.")
-    Copy(state.player, green, 14)
-    Title(if (state.total == 0) "…" else stringResource(R.string.progress, state.done, state.total))
-    val bar = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
-    if (state.total == 0) LinearProgressIndicator(bar)
-    else LinearProgressIndicator({ state.done.toFloat() / state.total }, bar)
-    Copy("Your moves analyzed", size = 14)
-    Space()
-    Copy("This runs on your device.", size = 14)
-    Command("Cancel import") { controller.home("") }
+    Render("survival/progress") { part ->
+        when (part.id) {
+            "header" -> Heading(part[0])
+            "space" -> Space()
+            "title" -> Title(part[0])
+            "hint" -> Copy(part[0])
+            "player" -> Copy(state.player, green, 14)
+            "progress" -> {
+                Title(if (state.total == 0) "…" else stringResource(R.string.progress, state.done, state.total))
+                val bar = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+                if (state.total == 0) LinearProgressIndicator(bar)
+                else LinearProgressIndicator({ state.done.toFloat() / state.total }, bar)
+            }
+            "caption" -> Copy(part[0], size = 14)
+            "gap" -> Space()
+            "localHint" -> Copy(part[0], size = 14)
+            "cancel" -> Command(part[0]) { controller.home("") }
+        }
+    }
 }

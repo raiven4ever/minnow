@@ -16,23 +16,24 @@ public final class LuauRuntime implements AutoCloseable {
     private final FeatureHost host;
     private final FeatureReload reload;
 
-    public LuauRuntime(Context context, Consumer<FeatureBundle> publish) {
+    public LuauRuntime(Context context, Consumer<FeatureBundle> publish, Consumer<String> failure) {
         Context app = context.getApplicationContext();
         Handler main = new Handler(Looper.getMainLooper());
         host = new FeatureHost(worker, main::post, LuauRuntime::interpret, bundle -> {
             publish.accept(bundle);
             Log.i(TAG, "Loaded features");
-        }, error -> Log.e(TAG, error));
+        }, error -> {
+            Log.e(TAG, error);
+            failure.accept(error);
+        });
         host.load(() -> app.getAssets().open("features.zip"));
         reload = new FeatureReload(app, host);
     }
 
     private static byte[] interpret(byte[] sdk, byte[] module) {
         System.loadLibrary("minnow");
-        return evaluate(sdk, module);
+        return io.github.raiven4ever.minnow.sdk.Interpreter.evaluate(sdk, module);
     }
-
-    private static native byte[] evaluate(byte[] sdk, byte[] module);
 
     @Override public void close() {
         host.close();
