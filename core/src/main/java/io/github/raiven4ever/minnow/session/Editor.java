@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 public final class Editor {
     private final Practice host;
@@ -59,13 +60,12 @@ public final class Editor {
         jump(line.size() - 1);
     }
 
-    public void fresh(Chess position) {
-        preview = false;
-        line = Collections.singletonList(position);
+    void reset(List<Chess> positions) {
+        edit();
+        line = positions;
         source = Optional.empty();
         branch = "";
         alternatives = Collections.emptyList();
-        opening = false;
         jump(0);
     }
 
@@ -77,15 +77,7 @@ public final class Editor {
 
     public void load(String text) {
         host.work(() -> text.trim().startsWith("[") ? new Pgn(Document.checked(text)).getPositions()
-                : Collections.singletonList(Chess.parse(text)), positions -> {
-            preview = false;
-            source = Optional.empty();
-            branch = "";
-            alternatives = Collections.emptyList();
-            opening = false;
-            line = positions;
-            jump(0);
-        });
+                : Collections.singletonList(Chess.parse(text)), this::reset);
     }
 
     public View view() {
@@ -102,38 +94,28 @@ public final class Editor {
         return new View(name, ply, line.size() - 1, move, moves, opening, link, alternatives);
     }
 
-    public void use(String action, String title) {
+    void edit() {
+        preview = false;
+        opening = false;
+    }
+
+    boolean validated(Consumer<Chess> action) {
         try {
-            Chess board = draft.validate();
-            switch (action) {
-                case "Edit" -> { preview = false; opening = false; host.show(Practice.Page.EDITOR); }
-                case "Analyze" -> host.study(board, draft.view().bottom());
-                case "Survive" -> host.survive(board);
-                case "Save" -> save(board, title, false);
-                case "Replace" -> save(board, title, true);
-                default -> throw new IllegalArgumentException("Unavailable action");
-            }
+            action.accept(draft.validate());
+            return true;
         } catch (IllegalArgumentException failure) {
             host.error(failure.getMessage());
+            return false;
         }
     }
 
-    public void play(PlaySetup.Side side, boolean pickBot) {
-        try {
-            prepare(draft.validate(), side);
-            if (pickBot) host.show(Practice.Page.BOTS);
-        } catch (IllegalArgumentException failure) {
-            host.error(failure.getMessage());
-        }
-    }
-
-    private void prepare(Chess board, PlaySetup.Side side) {
+    void prepare(Chess board, PlaySetup.Side side) {
         if (board.outcome() != null) throw new IllegalArgumentException("This position has already ended.");
         String key = opening ? source.orElseThrow(IllegalStateException::new).id() + "/" + ply + (branch.isEmpty() ? "" : "/" + branch) : "";
         host.setup.custom(board, view().name(), key, side);
     }
 
-    private void save(Chess board, String title, boolean replace) {
+    void save(Chess board, String title, boolean replace, Consumer<Long> saved) {
         host.work(() -> {
             if (!replace) return host.library.add(false, board.fen(), title, "", 0);
             long[] result = new long[1];
@@ -145,6 +127,6 @@ public final class Editor {
                 host.library.trash(Collections.singletonList(original.id()));
             });
             return result[0];
-        }, host::item);
+        }, saved);
     }
 }

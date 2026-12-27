@@ -198,7 +198,7 @@ public final class Recall {
 
         public void position(Chess source, boolean white) {
             Library.Item item = new Library.Item(0, "Current position", false, source.fen(),
-                    source.fen(), 0, Collections.emptyList());
+                    source.fen(), 0, Collections.emptyList(), 0);
             prepare(Collections.singletonList(item), white);
         }
 

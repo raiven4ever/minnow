@@ -8,7 +8,7 @@ local sources = require("./features/play/sources")
 local import = require("./features/survival/import")
 
 local function loading()
-    UI.heading(App.title())
+    UI.heading(App.status().title)
     if not App.desktop then
         UI.space()
     end
@@ -23,7 +23,7 @@ local function failure()
     if not App.desktop then
         UI.space()
     end
-    UI.copy(App.message(), nil, "ink")
+    UI.copy(App.status().message, nil, "ink")
     if not App.desktop then
         UI.space()
     end
@@ -63,14 +63,14 @@ local views: {[string]: () -> ()} = {
 }
 
 local function feedback(page: App.Page)
-    if page == "prepare" or not App.practice() then
+    if page == "prepare" or not App.status().practice then
         return
     end
-    if App.busy() and page ~= "game" then
+    if App.status().busy and page ~= "game" then
         UI.progress()
     end
-    if App.message() ~= "" then
-        UI.copy(App.message(), 15, "error")
+    if App.status().message ~= "" then
+        UI.copy(App.status().message, 15, "error")
     end
 end
 

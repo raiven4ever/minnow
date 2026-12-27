@@ -12,11 +12,7 @@ local function paste(browser: Browser.Browser)
         UI.copy(`Choose a collection to paste {#clip} items.`, 16)
     else
         UI.command(`Paste {#clip} into {target}`, function()
-            if browser.source == "" then
-                Library.copy(clip, target)
-            else
-                Library.move(clip, browser.source, target)
-            end
+            Library.move(clip, if browser.source == "" then nil else browser.source, target)
             browser.clip = {}
         end, { primary = true, enabled = target ~= browser.source })
     end
@@ -33,7 +29,7 @@ local function trash(browser: Browser.Browser)
         end, "Move to Trash", true)
 end
 
-local function actions(browser: Browser.Browser, items: {Library.Item})
+local function actions(browser: Browser.Browser, items: {string})
     local ids = browser.selected
     UI.section(`{#ids} selected`)
     if #ids == 0 then
@@ -51,16 +47,16 @@ local function actions(browser: Browser.Browser, items: {Library.Item})
     end
     local function selection()
         local result = {}
-        for _, item in items do
-            if table.find(ids, item.id) then
-                table.insert(result, item)
+        for _, id in items do
+            if table.find(ids, id) then
+                table.insert(result, id)
             end
         end
         return result
     end
     UI.menu(if App.desktop then "Copy text" else "Share", function()
         local texts = {}
-        for _, item in selection() do
+        for _, item in Library.fetch(selection()) do
             table.insert(texts, item.raw)
         end
         App.share(texts)

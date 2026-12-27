@@ -3,16 +3,51 @@ package io.github.raiven4ever.minnow.session;
 import io.github.raiven4ever.minnow.chess.LibraryEntry;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.LongSupplier;
 
 /** All calls are made on the serial database worker. IDs are independent of content keys. */
 public final class Library {
     public record Item(long id, String title, boolean game, String raw, String fen, long deleted,
-                       List<String> collections) {
+                       List<String> collections, int moves) {
         public Item { collections = Collections.unmodifiableList(new ArrayList<>(collections)); }
+
+        boolean matches(String kind, String folder) {
+            if (deleted > 0) return "trash".equals(kind);
+            return switch (kind) {
+                case "folder" -> collections.contains(folder);
+                case "games" -> game;
+                case "positions" -> !game;
+                case "all" -> true;
+                case "trash" -> false;
+                default -> throw new IllegalArgumentException(kind);
+            };
+        }
     }
     public record Data(List<Item> items, List<String> collections) {
+        static final Data EMPTY = new Data(Collections.emptyList(), Collections.emptyList());
+
+        private static final String NAME = "Name";
+        List<String> query(String kind, String order, String folder) {
+            var result = items.stream().filter(row -> row.matches(kind, folder));
+            if (NAME.equals(order)) result = result.sorted(Comparator.comparing(Item::title, String.CASE_INSENSITIVE_ORDER));
+            return result.map(row -> Long.toString(row.id())).collect(java.util.stream.Collectors.toList());
+        }
+
+        Item find(long id) {
+            // LibraryRows loads newest first.
+            int low = 0, high = items.size() - 1;
+            while (low <= high) {
+                int mid = (low + high) >>> 1;
+                Item row = items.get(mid);
+                if (row.id() == id) return row;
+                if (row.id() > id) low = mid + 1;
+                else high = mid - 1;
+            }
+            return null;
+        }
+
         public Data {
             items = Collections.unmodifiableList(new ArrayList<>(items));
             collections = Collections.unmodifiableList(new ArrayList<>(collections));

@@ -19,12 +19,9 @@ type File = (string) -> ()
 local app = {
     desktop = bridge.call("desktop") :: boolean,
     initialFen = bridge.call("initialFen") :: string,
-    title = bridge.bind("title") :: () -> string,
-    page = bridge.bind("page") :: () -> Page,
+    status = frame.status,
+    page = function(): Page return frame.status().page :: Page end,
     go = bridge.bind("go") :: (Page) -> (),
-    practice = bridge.bind("practice") :: () -> boolean,
-    busy = bridge.bind("busy") :: () -> boolean,
-    message = bridge.bind("message") :: () -> string,
     home = bridge.bind("home") :: () -> Home,
     refresh = bridge.bind("refresh") :: Action,
     share = bridge.bind("share") :: ({string}) -> (),
@@ -38,6 +35,10 @@ local app = {
 
 function app.tick(interval: number)
     frame.set("tick", interval)
+end
+
+function app.prepare(ready: Action, scope: "play" | "library"?)
+    bridge.call("prepare", frame.register(ready, true), scope ~= "play")
 end
 
 function app.after(key: string, delay: number, callback: Action)

@@ -32,20 +32,8 @@ public final class TrainingController {
     public record Importing(String player, int done, int total) implements State {}
     public record Position(String pieces, boolean white, int selected, long targets,
                     Chess.Move last, Chess.Move arrow) {}
-    public enum Action { RESTART, NEXT, LIBRARY, HOME, RETRY_ANALYSIS, RETRY_MAIA }
     public record Playing(Survival session, Position position, String status, boolean grading,
-                   boolean promoting, Action action) implements State {
-        static String turnStatus(Platform context, Survival session) {
-            return switch (session.phase()) {
-                case PLAYER -> context.getString(
-                        session.board().check(session.board().isWhiteToMove()) ? Platform.Text.check : Platform.Text.turn,
-                        context.getString(session.board().isWhiteToMove() ? Platform.Text.white : Platform.Text.black));
-                case OPPONENT -> context.getString(Platform.Text.maia_thinking);
-                case REVIEW -> context.getString(Platform.Text.attempt_ended);
-                case COMPLETE -> context.getString(Platform.Text.complete);
-            };
-        }
-    }
+                          boolean promoting, boolean checking, boolean retry, int remaining) implements State {}
 
     private static final Loading LOADING_SURVIVAL = new Loading("Survival");
     public static final int SLIDE_MS = 310;
@@ -55,7 +43,7 @@ public final class TrainingController {
     public final Practice practice;
     public final SyncData sync;
     public final Navigation navigation = new Navigation();
-    private long sourceId;
+    long sourceId;
     private boolean sourceWhite;
     private final Consumer<State> publish;
     private final TrainingJobs jobs;
@@ -95,7 +83,7 @@ public final class TrainingController {
 
     public void setForeground(boolean visible) {
         foreground = visible;
-        practice.routes.foreground(visible);
+        practice.foreground(visible);
         if (cards.showing) return;
         study.setForeground(visible && !navigation.browsing);
         if (study.active()) return;
@@ -244,12 +232,6 @@ public final class TrainingController {
             study.open(line, true, () -> library.open(id));
         }
 
-        public void analysis() {
-            page(new Loading("Analysis"));
-            study.setForeground(foreground);
-            study.open(new AnalysisSession(new Chess()), true, () -> home(""));
-        }
-
         public void inspect() {
             active.ifPresent(game -> {
                 if (game.session.phase() != Survival.Phase.REVIEW) return;
@@ -260,12 +242,8 @@ public final class TrainingController {
             });
         }
 
-        void leaveSurvival() {
-            if (sourceId != 0) saved(sourceId);
-            else home("");
-        }
-
-        private void nextPosition() {
+        void nextPosition() {
+            if (jobs.busy() || active.isEmpty() || active.get().remaining <= 0) return;
             if (sourceId == 0) {
                 start(null);
                 return;
@@ -357,12 +335,6 @@ public final class TrainingController {
                 pending = Optional.of(session.board().resolve(saved.getString("move")));
         }
 
-        private void activate() {
-            active = Optional.of(this);
-            render();
-            resumeTurn();
-        }
-
         void stopAnalysis() {
             analysis.ifPresent(Analysis::cancel);
             analysis = Optional.empty();
@@ -374,21 +346,19 @@ public final class TrainingController {
                 return;
             }
             status = message;
-            if (pending.isPresent()) action = Optional.of(Action.RETRY_ANALYSIS);
-            else if (session.phase() == Survival.Phase.OPPONENT) action = Optional.of(Action.RETRY_MAIA);
+            checking = false;
+            retry = pending.isPresent() || session.phase() == Survival.Phase.OPPONENT;
             emit();
         }
 
-        public void perform(Action requested) {
-            if (busy() || action.orElse(null) != requested) return;
-            switch (requested) {
-                case RESTART -> update(session::restart);
-                case NEXT -> navigation.nextPosition();
-                case LIBRARY -> navigation.saved(sourceId);
-                case HOME -> home("");
-                case RETRY_ANALYSIS -> submit(pending.get());
-                case RETRY_MAIA -> opponent();
-            }
+        void retryTurn() {
+            if (!retry || busy()) return;
+            if (pending.isPresent()) submit(pending.get());
+            else opponent();
+        }
+
+        void restart() {
+            if (!busy() && session.phase() == Survival.Phase.REVIEW) update(session::restart);
         }
 
         @Override boolean busy() { return jobs.busy(); }
@@ -411,15 +381,15 @@ public final class TrainingController {
         @Override void submit(Chess.Move move) {
             Survival before = session;
             long start = Platform.millis();
-            boolean retry = pending.isPresent() && analysis.isPresent();
+            boolean resubmitting = pending.isPresent() && analysis.isPresent();
             if (!pending.isPresent()) slideEnd = start + SLIDE_MS;
             if (!analysis.isPresent())
                 analysis = Optional.of(new Analysis(before.board(), engines, store.settings.getSurvivalLimit()));
             Analysis turn = analysis.get();
-            boolean ready = !retry && turn.submit(move);
+            boolean ready = !resubmitting && turn.submit(move);
             pending = Optional.of(move);
-            selected = -1;
-            action = Optional.empty();
+            retry = false;
+            checking = false;
             status = before.board().san(move);
             showBoard();
             update(() -> {
@@ -429,15 +399,18 @@ public final class TrainingController {
                 return before.submit(move, grade);
             });
             jobs.later(() -> {
-                if (busy() && analysis.isPresent() && pending.isPresent())
-                    setStatus(context.getString(Platform.Text.checking, before.board().san(move)));
+                if (busy() && analysis.isPresent() && pending.isPresent()) {
+                    checking = true;
+                    emit();
+                }
             }, 250);
         }
 
         private void opponent() {
             Survival before = session;
-            action = Optional.empty();
-            setStatus(context.getString(Platform.Text.maia_thinking));
+            retry = false;
+            status = "";
+            emit();
             update(() -> before.reply(engines.reply(before.board(), 2000, 1)));
         }
 
@@ -450,28 +423,28 @@ public final class TrainingController {
                 stopAnalysis();
                 pending = Optional.empty();
                 session = next;
-                render();
-                resumeTurn();
+                activate();
             });
         }
 
-        private void render() {
+        private void activate() {
+            active = Optional.of(this);
             Survival s = session;
-            action = Optional.empty();
-            status = Playing.turnStatus(context, session);
-            if (s.phase() == Survival.Phase.REVIEW) action = Optional.of(Action.RESTART);
-            long remaining = slideEnd - Platform.millis();
-            if (s.phase() == Survival.Phase.REVIEW && remaining > 0 && position != null) {
+            status = "";
+            checking = false;
+            retry = false;
+            remaining = -1;
+            long slideDelay = slideEnd - Platform.millis();
+            if (s.phase() == Survival.Phase.REVIEW && slideDelay > 0 && position != null) {
                 emit();
-                jobs.later(this::showBoard, remaining);
+                jobs.later(this::showBoard, slideDelay);
             } else showBoard();
             if (s.phase() == Survival.Phase.COMPLETE) {
-                Action exit = sourceId == 0 ? Action.HOME : Action.LIBRARY;
                 jobs.work(ticket -> store.pending(), n -> {
-                    action = Optional.of(n > 0 ? Action.NEXT : exit);
+                    remaining = n;
                     emit();
                 });
-            }
+            } else resumeTurn();
         }
     }
 }

@@ -77,8 +77,20 @@ function ui.span(body: Action)
     emit("span", nil, body)
 end
 
-function ui.grid(columns: number, inset: number, body: Action)
-    emit("grid", { columns = columns, inset = inset }, body)
+function ui.grid(columns: number, inset: number, keys: {string}, body: ({string}) -> ())
+    local viewport = frame.remember("grid", function()
+        return { anchor = 0 }
+    end)
+    local anchor = math.min(viewport.anchor, math.max(0, #keys - 1))
+    local start = math.max(0, anchor - 24)
+    local limit = math.min(#keys, anchor + 48)
+    local function scroll(first: number)
+        viewport.anchor = first
+    end
+    emit("grid", { columns = columns, inset = inset, keys = keys, start = start,
+        limit = limit, event = event(scroll) }, function()
+        body(table.move(keys, start + 1, limit, 1, {}))
+    end)
 end
 
 function ui.list(key: string, body: Action, maxHeight: number?)

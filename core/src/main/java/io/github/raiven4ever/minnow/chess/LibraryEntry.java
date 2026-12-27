@@ -20,6 +20,15 @@ public record LibraryEntry(boolean game, String title, String raw, String fen, S
         return new LibraryEntry(true, pgn.white + " vs " + pgn.black, pgn.raw, root, key.toString());
     }
 
+    /** Canonical games end with one UCI token per ply after the numeric halfmove clock. */
+    public static int moveCount(String key) {
+        if (!key.startsWith("G ")) return 0;
+        int plies = 0;
+        for (int i = key.lastIndexOf(' '); i > 0 && Character.isLetter(key.charAt(i + 1));
+                i = key.lastIndexOf(' ', i - 1)) plies++;
+        return (plies + 1) / 2;
+    }
+
     private static String position(String fen) {
         return fen.substring(0, fen.lastIndexOf(' '));
     }

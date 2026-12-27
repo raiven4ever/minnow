@@ -55,7 +55,7 @@ public final class Bookmarks {
 
     public List<Link> available() {
         List<Link> all = new ArrayList<>(host.links);
-        for (Library.Item item : host.routes.getItems()) {
+        for (Library.Item item : host.catalog.items()) {
             if (item.deleted() == 0 && host.links.stream().noneMatch(l -> l.item == item.id() && !l.opening))
                 all.add(new Link(item.id(), 0, false, false, false, item.title(), "", item.fen(), item.game()));
         }
@@ -90,12 +90,9 @@ public final class Bookmarks {
     }
 
     public void edit(long item, boolean opening, int ply, String line) {
-        host.work(() -> {
-            Library.Item found = host.library.load().items().stream()
-                    .filter(entry -> entry.id() == item && entry.deleted() == 0).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("This item is unavailable."));
-            return new SetupSource(found, opening, ply, line);
-        }, host.editor::begin);
+        Library.Item found = host.catalog.find(item);
+        if (found == null || found.deleted() != 0) host.error("This item is unavailable.");
+        else host.editor.begin(new SetupSource(found, opening, ply, line));
     }
 
     public record SetupSource(Library.Item item, boolean opening, int ply, String line) {}

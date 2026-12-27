@@ -3,13 +3,15 @@ package io.github.raiven4ever.minnow.session;
 import static io.github.raiven4ever.minnow.session.Args.*;
 import io.github.raiven4ever.minnow.session.StudyOptions.Role;
 import io.github.raiven4ever.minnow.training.Bot;
+import io.github.raiven4ever.minnow.chess.Chess;
 import java.util.*;
 
 final class StudyApi {
     StudyApi(Bindings sdk) {
         var study = sdk.practice.parent.study;
+        sdk.query("study.fen", a -> study.getPosition().fen());
         sdk.query("study.state", a -> state((StudyController.Study) sdk.state, sdk.practice.parent));
-        sdk.command("study.start", a -> sdk.practice.parent.navigation.analysis());
+        sdk.command("study.start", a -> sdk.practice.parent.navigation.analyze(new Chess(), true));
         sdk.command("study.inspect", a -> sdk.practice.parent.navigation.inspect());
         sdk.command("study.leave", a -> study.back());
         sdk.command("study.previous", a -> study.previous());

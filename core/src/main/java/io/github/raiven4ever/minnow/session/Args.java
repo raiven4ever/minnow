@@ -18,7 +18,7 @@ public final class Args {
         return (List<?>) value;
     }
     static Map<String, Object> dict(Object... fields) {
-        Map<String, Object> map = new ConcurrentHashMap<>();
+        Map<String, Object> map = new ConcurrentHashMap<>(fields.length);
         for (int i = 0; i < fields.length; i += 2)
             if (fields[i+1] != null) map.put(fields[i].toString(), fields[i+1]);
         return map;

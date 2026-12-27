@@ -48,11 +48,11 @@ return function()
         browser.importing = false
         browser.tab = if item.game then "Games" else "Positions"
     end
-    if App.busy() then
+    if App.status().busy then
         UI.progress()
     end
-    if not browser.importing and App.message() ~= "" then
-        UI.copy(App.message(), 15, "error")
+    if not browser.importing and App.status().message ~= "" then
+        UI.copy(App.status().message, 15, "error")
     end
     if item then
         UI.scroll(function()

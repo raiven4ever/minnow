@@ -21,11 +21,9 @@ local function favorites()
 end
 
 local function sources(opening: boolean)
-    local items = Library.items()
-    local empty = true
-    for _, item in items do
-        if not item.deleted and (item.game or not opening) then
-            empty = false
+    local ids = Library.query(if opening then "games" else "all")
+    local function rows(visible: {string})
+        for _, item in Library.fetch(visible) do
             UI.menu(item.title, function()
                 Play.source(item.id, opening, -1, "")
             end, {
@@ -35,8 +33,13 @@ local function sources(opening: boolean)
             })
         end
     end
-    if empty then
+    if #ids == 0 then
         UI.menu("Open library", Library.browse, { detail = "Save a game to get started." })
+    elseif #ids <= 24 then
+        rows(ids)
+    else
+        UI.layout("fixed")
+        UI.grid(1, 0, ids, rows)
     end
 end
 
@@ -53,7 +56,9 @@ return function()
         end
     end)
     if not opening then
-        UI.pair("Library", Library.browse, "Set up", Editor.fresh)
+        UI.pair("Library", Library.browse, "Set up", function()
+            Editor.fresh(nil)
+        end)
     end
     if filter.favorites then
         favorites()

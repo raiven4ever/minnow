@@ -4,6 +4,8 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.nio.ByteBuffer;
+import java.nio.BufferUnderflowException;
 
 public final class Wire {
     private static final int MAX_DEPTH = 64;
@@ -49,54 +51,60 @@ public final class Wire {
         } else throw new IllegalArgumentException("Unsupported SDK value " + value.getClass());
     }
 
-    public static Object decode(byte[] bytes) {
-        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
-            Object result = read(in, in.readByte(), 0);
-            if (in.read() != -1) throw new IOException("Trailing input");
+    public static Object decode(byte[] data) {
+        ByteBuffer in = ByteBuffer.wrap(data);
+        try {
+            Object result = read(in, 0);
+            if (in.hasRemaining()) throw new IllegalArgumentException("Trailing SDK data");
             return result;
-        } catch (IOException e) {
-            throw new IllegalArgumentException("Invalid SDK data", e);
+        } catch (BufferUnderflowException e) {
+            throw new IllegalArgumentException("Truncated SDK data", e);
         }
     }
 
-    private static Object read(DataInputStream in, int type, int depth) throws IOException {
-        return switch (type) {
+    private static Object read(ByteBuffer in, int depth) {
+        byte tag = in.get();
+        return switch (tag) {
             case '0' -> null;
-            case 'T', 'F' -> type == 'T';
-            case 'N' -> in.readDouble();
-            case 'S' -> {
-                byte[] bytes = new byte[length(in)];
-                in.readFully(bytes);
-                yield new String(bytes, StandardCharsets.UTF_8);
-            }
+            case 'T', 'F' -> tag == 'T';
+            case 'N' -> in.getDouble();
+            case 'S' -> text(in);
             case 'A' -> array(in, depth);
             case '{' -> dictionary(in, depth);
-            default -> throw new IOException("Bad type");
+            default -> throw new IllegalArgumentException("Bad type");
         };
     }
 
-    private static List<Object> array(DataInputStream in, int depth) throws IOException {
-        if (depth > MAX_DEPTH) throw new IOException("Too many nested tables");
-        List<Object> list = new ArrayList<>();
-        for (int count = length(in); count > 0; count--) list.add(read(in, in.readByte(), depth + 1));
+    private static List<Object> array(ByteBuffer in, int depth) {
+        if (depth > MAX_DEPTH) throw new IllegalArgumentException("Too many nested tables");
+        int count = length(in);
+        List<Object> list = new ArrayList<>(Math.min(count, 1024));
+        for (int i = 0; i < count; i++) list.add(read(in, depth + 1));
         return list;
     }
 
-    private static Map<String, Object> dictionary(DataInputStream in, int depth) throws IOException {
-        if (depth > MAX_DEPTH) throw new IOException("Too many nested tables");
+    private static Map<String, Object> dictionary(ByteBuffer in, int depth) {
+        if (depth > MAX_DEPTH) throw new IllegalArgumentException("Too many nested tables");
         Map<String, Object> map = new ConcurrentHashMap<>();
-        for (int tag = in.readByte(); tag != '}'; tag = in.readByte()) {
-            if (tag != STRING) throw new IOException("Expected field");
-            String key = (String) read(in, tag, depth + 1);
-            Object value = read(in, in.readByte(), depth + 1);
-            if (value == null || map.put(key, value) != null) throw new IOException("Invalid field");
+        for (byte tag = in.get(); tag != '}'; tag = in.get()) {
+            if (tag != STRING) throw new IllegalArgumentException("Expected field");
+            String key = text(in);
+            Object value = read(in, depth + 1);
+            if (value == null || map.put(key, value) != null) throw new IllegalArgumentException("Invalid field");
         }
         return map;
     }
 
-    private static int length(DataInputStream in) throws IOException {
-        int count = in.readInt();
-        if (count < 0 || count > in.available()) throw new IOException("Invalid length");
+    private static String text(ByteBuffer in) {
+        int size = length(in);
+        String value = new String(in.array(), in.position(), size, StandardCharsets.UTF_8);
+        in.position(in.position() + size);
+        return value;
+    }
+
+    private static int length(ByteBuffer in) {
+        int count = in.getInt();
+        if (count < 0 || count > in.remaining()) throw new IllegalArgumentException("Invalid length");
         return count;
     }
 }

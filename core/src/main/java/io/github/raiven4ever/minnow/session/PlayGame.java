@@ -91,7 +91,7 @@ public final class PlayGame {
         if (item.id() != 0) return;
         host.work(() -> host.library.add(true, item.raw(), item.title(), "", 0), id -> {
             archive = Optional.of(new Library.Item(id, item.title(), true, item.raw(), item.fen(), 0,
-                    item.collections()));
+                    item.collections(), item.moves()));
             host.emit();
         });
     }

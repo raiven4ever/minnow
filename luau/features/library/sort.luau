@@ -19,7 +19,7 @@ local function sample(layout: string, entries: {Library.Item})
                 if layout == "Details" then
                     UI.preview(item.fen, 62)
                 end
-                UI.description(item.title, Library.description(item.id))
+                UI.description(item.title, item.description)
             end, { inset = 20, spacing = 12 })
         end
     else
@@ -29,7 +29,7 @@ local function sample(layout: string, entries: {Library.Item})
                 UI.column(function()
                     if item then
                         UI.preview(item.fen)
-                        UI.description(item.title, Library.description(item.id))
+                        UI.description(item.title, item.description)
                     end
                 end, 0, 0, { weight = 1 })
             end
@@ -56,7 +56,8 @@ return function(browser: Browser.Browser)
     choose("Replay games", { "All visible", "Selected only" }, draft.replay, function(replay)
         draft.replay = replay
     end)
-    sample(draft.layout, Library.sort(Browser.entries(browser), draft.order))
+    local ids = Browser.entries(browser, draft.order)
+    sample(draft.layout, Library.fetch(table.move(ids, 1, math.min(3, #ids), 1, {})))
     UI.flex()
     UI.copy(if draft.replay == "Selected only" then "Tap a board to preview the game. Tap its title to open."
         else "Only games replay. Positions stay still.", 14)

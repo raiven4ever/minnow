@@ -1,11 +1,3 @@
 <resources>
     <string name="app_name">Minnow</string>
-    <string name="checking">Checking %1$s…</string>
-    <string name="maia_thinking">Maia is thinking…</string>
-    <string name="white">White</string>
-    <string name="black">Black</string>
-    <string name="turn">%1$s · Your move</string>
-    <string name="check">%1$s in check · Your move</string>
-    <string name="attempt_ended">Attempt ended</string>
-    <string name="complete">Exercise complete</string>
 </resources>

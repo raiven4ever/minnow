@@ -34,7 +34,7 @@ local function castle(game: Play.Game)
 end
 
 local function resign()
-    if not App.busy() then
+    if not App.status().busy then
         UI.confirm("Resign this game?", "This counts as a loss.", Play.resign)
     end
 end
@@ -54,8 +54,10 @@ return function()
     UI.move(game.notation)
     UI.space()
     UI.copy(game.title .. (if game.rated then "  ·  Rated game" else "  ·  Unrated game"), 15)
-    if App.message() ~= "" then
-        UI.command("Retry", Play.resume)
+    if App.status().message ~= "" then
+        UI.command("Retry", function()
+            App.prepare(Play.resume, "play")
+        end)
     end
     UI.pair("Resign", resign, "Pause", App.back)
     if game.promoting then

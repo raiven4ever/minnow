@@ -33,6 +33,7 @@ export type State = {
 type Action = () -> ()
 
 return {
+    fen = bind("study.fen") :: () -> string,
     state = bind("study.state") :: () -> State,
     start = bind("study.start") :: Action,
     inspect = bind("study.inspect") :: Action,

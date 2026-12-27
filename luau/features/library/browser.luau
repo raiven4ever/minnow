@@ -85,11 +85,11 @@ local function copy(browser: Browser, cut: boolean)
     browser.tab = "Collections"
 end
 
-local function entries(browser: Browser): {Library.Item}
+local function entries(browser: Browser, sort: string?): {string}
     if browser.trash then
         return Library.query("trash")
     end
-    local order = view(browser).order
+    local order = sort or view(browser).order
     if browser.folder ~= "" then
         return Library.query("folder", order, browser.folder)
     elseif browser.tab == "Collections" then

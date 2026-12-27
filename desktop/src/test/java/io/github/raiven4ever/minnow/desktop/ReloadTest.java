@@ -2,6 +2,7 @@ package io.github.raiven4ever.minnow.desktop;
 
 import static org.junit.Assert.*;
 import io.github.raiven4ever.minnow.session.*;
+import io.github.raiven4ever.minnow.sdk.FeatureBundle;
 import java.awt.EventQueue;
 import java.nio.file.*;
 import java.util.*;
@@ -18,6 +19,10 @@ public class ReloadTest {
 
     @Test public void editsKeepDraftAndBadLoadKeepsPreviousMachine() throws Exception {
         Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        checkReload(unpack());
+    }
+
+    private Path unpack() throws Exception {
         Path root = temp.newFolder("luau").toPath();
         try (var zip = new ZipInputStream(DesktopFeatures.packaged())) {
             for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
@@ -27,6 +32,10 @@ public class ReloadTest {
                 Files.copy(zip, file);
             }
         }
+        return root;
+    }
+
+    private void checkReload(Path root) throws Exception {
         var platform = new Windows(temp.newFolder("store").toPath(), Path.of("."));
         var controller = new TrainingController(platform, state -> {});
         var sdk = new Bindings(controller, true);
@@ -58,6 +67,70 @@ public class ReloadTest {
         }
     }
 
+    @Test public void loadingAndReloadDeliverTheRequestedRouteOnce() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        var platform = new Windows(temp.newFolder("store").toPath(), Path.of("."));
+        var active = new java.util.concurrent.atomic.AtomicReference<Workspace>();
+        var controller = new TrainingController(platform, state -> active.get().update(state));
+        var sdk = new Bindings(controller, true);
+        var bundle = FeatureBundle.load(DesktopFeatures.packaged());
+        try (var runtime = new Workspace(sdk, Lute::new, frames::add, errors::add)) {
+            active.set(runtime);
+            EventQueue.invokeAndWait(() -> {
+                runtime.update(new TrainingController.Home("", 3, controller.practice.recall.getDeck(), null, null));
+                runtime.load(bundle);
+            });
+            var home = await("Play Standard");
+            EventQueue.invokeAndWait(() -> {
+                runtime.send(event(home.data(), "Play modes"), null);
+                runtime.load(bundle);
+            });
+            await("Fischer Random");
+            var modes = await("Fischer Random");
+            click(runtime, modes, "Custom Positions");
+            click(runtime, await("Set up"), "Set up");
+            var editor = await("Options");
+            assertNotNull(editor.position());
+            EventQueue.invokeAndWait(() -> runtime.send(((Number) editor.data().get("back")).intValue(), null));
+            var custom = await("Set up");
+            assertEquals("custom", custom.data().get("page"));
+            EventQueue.invokeAndWait(() -> runtime.send(((Number) custom.data().get("back")).intValue(), null));
+            await("Fischer Random");
+            var changed = withEditorShortcut(unpack());
+            EventQueue.invokeAndWait(() -> runtime.load(changed));
+            click(runtime, await("Set up position"), "Set up position");
+            assertEquals("editor", await("Use position").data().get("page"));
+            assertTrue(errors.toString(), errors.isEmpty());
+        } finally {
+            controller.close();
+            platform.shutdown();
+        }
+    }
+
+    // Recompose the existing editor action and mode template in the temporary workspace only.
+    private static FeatureBundle withEditorShortcut(Path root) throws Exception {
+        Path modes = root.resolve("features/play/modes.luau");
+        var source = Files.readAllLines(root.resolve("features/play/sources.luau"));
+        String binding = source.stream().filter(s -> s.contains("@minnow/editor")).findFirst().orElseThrow();
+        String action = source.stream().filter(s -> s.contains("Editor.fresh")).findFirst().orElseThrow();
+        var lines = new ArrayList<>(Files.readAllLines(modes));
+        int start = java.util.stream.IntStream.range(0, lines.size())
+                .filter(i -> lines.get(i).contains("Custom Positions")).findFirst().orElseThrow();
+        String end = lines.stream().skip(start + 1L).filter(s -> s.startsWith("    end)")).findFirst().orElseThrow();
+        lines.addAll(start, List.of(lines.get(start).replace("Custom Positions", "Set up position")
+                .replace("From your library or board editor", "Open the board editor"), action, end));
+        lines.add(1, binding);
+        Files.write(modes, lines);
+        return FeatureBundle.load(
+                new java.io.ByteArrayInputStream(DesktopFeatures.snapshot(root)));
+    }
+
+    private static void click(Workspace runtime, Workspace.Frame frame, String label) throws Exception {
+        int id = event(frame.data(), label);
+        assertTrue(label, id > 0);
+        EventQueue.invokeAndWait(() -> runtime.send(id, null));
+    }
+
     private Workspace.Frame await(String text) throws InterruptedException {
         Workspace.Frame frame;
         do {
@@ -68,6 +141,7 @@ public class ReloadTest {
     }
 
     private static int event(Map<?,?> node, String label) {
+        if (label.equals(node.get("second"))) return ((Number) node.get("other")).intValue();
         if (label.equals(node.get("text"))) return ((Number) node.get("event")).intValue();
         if (node.get("children") instanceof List<?> children) for (Object child : children) {
             int event = event((Map<?,?>) child, label);

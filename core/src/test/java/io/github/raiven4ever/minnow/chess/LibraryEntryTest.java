@@ -8,6 +8,12 @@ public class LibraryEntryTest {
     private static final String TAGS = "[White \"Dana\"]\n[Black \"Lee\"]\n\n";
     private static final String BOARD = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR";
 
+    @Test public void countsMainLineMovesFromSavedKeys() {
+        assertEquals(0, LibraryEntry.moveCount(fen(" w KQkq - 0 1").key()));
+        assertEquals(1, LibraryEntry.moveCount(LibraryEntry.parse(true, TAGS + "1. e4 c5 *").key()));
+        assertEquals(2, LibraryEntry.moveCount(LibraryEntry.parse(true, TAGS + "1. e4 e5 2. Nf3 *").key()));
+    }
+
     private static LibraryEntry fen(String fields) {
         return LibraryEntry.parse(false, BOARD + fields);
     }

@@ -1,6 +1,5 @@
 package io.github.raiven4ever.minnow.session;
 
-import io.github.raiven4ever.minnow.chess.Chess;
 import io.github.raiven4ever.minnow.training.Match;
 import io.github.raiven4ever.minnow.training.Rating;
 import java.io.IOException;
@@ -9,7 +8,7 @@ import java.util.function.Consumer;
 
 public final class Practice {
     public enum Page { SHORTCUTS, BOTS, FAVORITES, LINE, WEAKEST, MODES, OPENINGS, CUSTOM, MATERIAL, EDITOR, MATCH, GAME, DECK, REVIEW, ADD, PREPARE, HISTORY, STATS }
-    public record Screen(Page page, long revision, boolean busy, String message) implements TrainingController.State {}
+    public record Screen(Page page, boolean busy, String message) implements TrainingController.State {}
     private record Data(Library.Data items, List<Bookmarks.Link> links, Map<String,Rating> ratings,
                         Optional<Match> paused) {}
     interface Task<T> { T run() throws IOException; }
@@ -27,13 +26,11 @@ public final class Practice {
     public final PlayGame game = new PlayGame(this);
     public final Editor editor = new Editor(this);
     public final Bookmarks stars = new Bookmarks(this);
-    public final Routes routes = new Routes();
     public final Recall recall;
     List<Bookmarks.Link> links = Collections.emptyList();
-    private Optional<Match> paused = Optional.empty();
-    private Library.Data libraryData = new Library.Data(Collections.emptyList(), Collections.emptyList());
+    Optional<Match> paused = Optional.empty();
+    Library.Data catalog = Library.Data.EMPTY;
     private Page page = Page.MODES;
-    private long revision;
     boolean visible;
     private String message = "";
 
@@ -66,12 +63,8 @@ public final class Practice {
     }
 
     void error(String text) { message = text == null ? "Operation failed" : text; emit(); }
-    void emit() { revision++; publish.accept(new Screen(page, revision, jobs.busy(), message)); }
+    void emit() { publish.accept(new Screen(page, jobs.busy(), message)); }
     public void show(Page next) { page = next; message = ""; emit(); }
-
-    public void item(long id) { parent.navigation.saved(id); }
-    void study(Chess board, boolean bottom) { parent.navigation.analyze(board, bottom); }
-    void survive(Chess board) { parent.navigation.standalone(board); }
 
     void close() {
         jobs.invalidate();
@@ -79,52 +72,24 @@ public final class Practice {
         game.session.release();
     }
 
-    public final class Routes {
-        private Routes() {}
+    void foreground(boolean shown) {
+        visible = shown;
+        if (page == Page.REVIEW) recall.clock(shown);
+        if (shown && page == Page.GAME) game.reply();
+    }
 
-        void foreground(boolean shown) {
-            visible = shown;
-            if (page == Page.REVIEW) recall.clock(shown);
-            if (shown && page == Page.GAME) game.reply();
-        }
-
-        public void open(Page next) { load(next, () -> show(next)); }
-
-
-        public void replay(PlaySetup.LastPlayed last) {
-            load(Page.MODES, () -> {
-                if (paused.isPresent()) resume();
-                else last.open(setup);
-            });
-        }
-
-        public void source(long id, boolean opening, int ply, String line) {
-            load(Page.CUSTOM, () -> stars.edit(id, opening, ply, line));
-        }
-
-        public void edit(Chess board) { load(Page.CUSTOM, () -> editor.fresh(board)); }
-
-        private void load(Page next, Runnable ready) {
-            parent.page(new TrainingController.Loading("Minnow"));
-            page = Page.MODES;
-            work(() -> {
-                bots.load();
-                return new Data(library.load(), Bookmarks.read(store.getReadableDatabase()), games.ratings(), games.resume());
-            }, data -> {
-                links = data.links;
-                libraryData = data.items;
-                paused = data.paused;
-                setup.reload(data.ratings);
-                if (next == Page.EDITOR) editor.fresh(new Chess());
-                else if (next == Page.GAME) resume();
-                else if (next == Page.MATCH) setup.standard(false);
-                else if (next == Page.DECK) recall.open();
-                else ready.run();
-            });
-        }
-
-        public List<Library.Item> getItems() { return libraryData.items(); }
-        public boolean isPaused() { return paused.isPresent(); }
-        public void resume() { paused.ifPresent(game::resume); }
+    void prepare(boolean includeLibrary, Runnable ready) {
+        parent.page(new TrainingController.Loading("Minnow"));
+        work(() -> {
+            bots.load();
+            return new Data(includeLibrary ? library.load() : Library.Data.EMPTY,
+                    Bookmarks.read(store.getReadableDatabase()), games.ratings(), games.resume());
+        }, data -> {
+            links = data.links;
+            catalog = data.items;
+            paused = data.paused;
+            setup.reload(data.ratings);
+            ready.run();
+        });
     }
 }

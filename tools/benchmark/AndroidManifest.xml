@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.minnow.benchmark">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37"/>
+    <application android:allowBackup="false" android:label="Minnow benchmark"/>
+    <instrumentation android:name=".Seed" android:targetPackage="io.github.raiven4ever.minnow"/>
+    <instrumentation android:name=".Probe" android:targetPackage="dev.minnow.benchmark"/>
+</manifest>

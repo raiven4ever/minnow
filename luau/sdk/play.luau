@@ -1,5 +1,4 @@
 --!strict
-local App = require("./app")
 local Bots = require("./bots")
 local Library = require("./library")
 local bridge = require("./bridge")
@@ -60,14 +59,15 @@ local play = {
         { id = "NODES", label = "Nodes" },
     },
     grades = bridge.call("grades") :: {string},
-    open = bind("play.open") :: (App.Page) -> (),
     settings = bind("play.settings") :: () -> Settings,
     defaultGrades = bind("play.defaultGrades") :: () -> {[string]: boolean},
     limitError = bind("play.limitError") :: (string, string) -> string?,
     saveSettings = bind("play.saveSettings") :: (Settings) -> (),
+    resume = bind("play.resume") :: Action,
+    standard = bind("play.standard") :: (boolean) -> (),
     replay = bind("play.replay") :: Action,
-    paused = bind("play.paused") :: () -> boolean,
     source = bind("play.source") :: (string, boolean, number, string) -> (),
+    paused = bind("play.paused") :: () -> boolean,
     combinations = bind("play.combinations") :: () -> {Combination},
     material = bind("play.material") :: (string?) -> (),
     option = bind("play.option") :: () -> Option,
@@ -90,22 +90,6 @@ function play.validSettings(draft: Settings): boolean
         end
     end
     return true
-end
-
-function play.standard(random: boolean)
-    if App.page() == "home" then
-        play.open("match")
-    else
-        bridge.call("play.standard", random)
-    end
-end
-
-function play.resume()
-    if App.page() == "modes" or App.page() == "match" then
-        bridge.call("play.resume")
-    else
-        play.open("game")
-    end
 end
 
 return play

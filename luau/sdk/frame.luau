@@ -13,6 +13,7 @@ local state: Slots = {}
 local persistent: Slots = {}
 local active: Slots = {}
 local page = ""
+local status: {page: string, busy: boolean, practice: boolean, title: string, message: string}
 local nodes: {Node} = {}
 local frame: Node = {}
 local ticket = 0
@@ -83,11 +84,11 @@ local function set(key: string, value: any)
 end
 
 local function render(view: Screen): string
-    local current = bridge.call("page")
-    if page ~= current then
+    status = bridge.call("status")
+    if page ~= status.page then
         state = {}
         modal = nil
-        page = current
+        page = status.page
     end
     frame = { page = page }
     back = nil
@@ -129,4 +130,5 @@ return {
     set = set,
     emit = emit,
     run = run,
+    status = function() return status end,
 }

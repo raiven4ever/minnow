@@ -14,8 +14,7 @@ final class EditorApi {
             return dict("tool", board.tool() == 0 ? "" : Character.toString(board.tool()), "fen", board.fen(),
                     "white", board.white(), "rights", board.rights(), "problem", draft.problem());
         });
-        sdk.command("editor.fresh", a -> e.fresh(new Chess()));
-        sdk.command("editor.fromStudy", a -> sdk.practice.routes.edit(sdk.practice.parent.study.getPosition()));
+        sdk.command("editor.fresh", a -> e.reset(java.util.Collections.singletonList(a.text(1) == null ? new Chess() : Chess.parse(a.text(1)))));
         sdk.command("editor.load", a -> e.load(a.text(1)));
         sdk.command("editor.tap", a -> draft.tap(a.n(1)));
         sdk.command("editor.tool", a -> draft.select(a.text(1).isEmpty() ? 0 : a.text(1).charAt(0)));
@@ -27,8 +26,15 @@ final class EditorApi {
         sdk.command("editor.jump", a -> e.jump(a.n(1)));
         sdk.command("editor.select", a -> e.select(e.view().choices().stream().filter(l -> l.key().equals(a.text(1)))
                 .findFirst().orElseThrow(IllegalArgumentException::new)));
-        sdk.command("editor.play", a -> e.play(PlayApi.side(a.text(1)), a.flag(2)));
-        sdk.command("editor.use", a -> e.use(Character.toUpperCase(a.text(1).charAt(0)) + a.text(1).substring(1), a.text(2)));
+        var navigation = sdk.practice.parent.navigation;
+        sdk.command("editor.edit", a -> e.edit());
+        sdk.query("editor.play", a -> e.validated(board -> e.prepare(board, PlayApi.side(a.text(1)))));
+        sdk.command("editor.analyze", a -> e.validated(board -> navigation.analyze(board, draft.view().bottom())));
+        sdk.command("editor.survive", a -> e.validated(navigation::standalone));
+        sdk.command("editor.save", a -> {
+            var done = sdk.deliver;
+            e.validated(board -> e.save(board, a.text(1), a.flag(2), id -> done.accept(a.n(3), id.toString())));
+        });
     }
 
     private static Object source(Editor.View v) {

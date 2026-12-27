@@ -5,15 +5,33 @@ local Library = require("@minnow/library")
 local Survival = require("@minnow/survival")
 local Study = require("@minnow/study")
 
+local function replay()
+    App.prepare(function()
+        if Play.paused() then
+            Play.resume()
+        else
+            Play.replay()
+        end
+    end, "play")
+end
+
 local function play()
     local home = App.home()
     if home.paused then
-        Play.resume()
+        App.prepare(Play.resume, "play")
     elseif home.recent and home.recent.standard then
-        Play.replay()
+        replay()
     else
-        Play.standard(false)
+        App.prepare(function()
+            Play.standard(false)
+        end, "play")
     end
+end
+
+local function show(page: App.Page)
+    App.prepare(function()
+        App.go(page)
+    end, if page == "modes" then "play" else "library")
 end
 
 local function train()
@@ -26,7 +44,9 @@ end
 
 local function open(link: Library.Bookmark)
     if link.opening then
-        Play.source(link.item, true, link.ply, link.line)
+        App.prepare(function()
+            Play.source(link.item, true, link.ply, link.line)
+        end)
     else
         Library.open(link.item)
     end
@@ -37,4 +57,4 @@ local function explore(square: number)
     Study.tap(square)
 end
 
-return { play = play, train = train, open = open, explore = explore }
+return { show = show, replay = replay, play = play, train = train, open = open, explore = explore }

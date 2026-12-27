@@ -4,7 +4,7 @@ Android and Windows are independent Gradle builds consuming the same standalone 
 
 ## Platform boundaries
 
-The [desktop build](../desktop/build.gradle) has its own wrapper, Compose Desktop UI and Windows platform services. [Core](../core/build.gradle) owns portable controllers and exposes Java interfaces for SQLite access, preferences, assets, engine paths and UI dispatch. Android adapts SQLiteOpenHelper and SharedPreferences. Windows uses SQLite JDBC and per-user files. Platform screens have separate source trees. Run [the boundary audit](../tools/boundaries.py) to check source and Gradle references.
+The [desktop build](../desktop/build.gradle) has its own wrapper, Compose Desktop UI and Windows platform services. [Core](../core/build.gradle) owns portable controllers and exposes Java interfaces for SQLite access, preferences, assets, engine paths and UI dispatch. Android adapts SQLiteOpenHelper and SharedPreferences. Windows uses SQLite JDBC and per-user files. Both hosts use the [same Luau workspace](LUAU.md) and shared Compose renderer. The host adapters provide platform-specific services and lifecycle events. Run [the boundary audit](../tools/boundaries.py) to check source and Gradle references.
 
 Schema 7 adds stable identities to Library items and training games. SQLite triggers track edits. Sync translates foreign keys between local numeric IDs and wire identities. A Recall card carries its ordered grade history as one update. Match lineage, the active slot and ratings update transactionally. The database worker captures a snapshot before network I/O and merges complete messages in a new transaction. The current limit is 32 MiB per serialized snapshot.
 

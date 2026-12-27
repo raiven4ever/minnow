@@ -15,9 +15,9 @@ return function()
         UI.link("Bots", function()
             Play.standard(false)
             App.go("bots")
-        end, not App.busy())
+        end, not App.status().busy)
     end)
-    if App.busy() then
+    if App.status().busy then
         return
     end
     if Play.paused() then
@@ -30,10 +30,14 @@ return function()
         Play.standard(true)
     end)
     mode("B", "Openings", "Choose a variation and side", function()
-        App.go("openings")
+        App.prepare(function()
+            App.go("openings")
+        end, "library")
     end)
     mode("R", "Custom Positions", "From your library or board editor", function()
-        App.go("custom")
+        App.prepare(function()
+            App.go("custom")
+        end, "library")
     end)
     mode("P", "Reduced Material", "Practise a combination of pieces", function()
         App.go("material")

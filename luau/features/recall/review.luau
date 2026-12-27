@@ -15,14 +15,14 @@ local function feedback(view: Recall.Review)
         if view.advance > 0 then
             App.after(view.card, view.advance * 1000, Recall.next)
         end
-    elseif not App.busy() and view.correct then
+    elseif not App.status().busy and view.correct then
         UI.move("How quickly did you see it?")
         UI.space()
         local grades: {Recall.Grade} = { "Hard", "Good", "Easy" }
         UI.steps(grades, { true, true, true }, function(index)
             Recall.grade(grades[index])
         end)
-    elseif not App.busy() then
+    elseif not App.status().busy then
         UI.command("Record Again", function()
             Recall.grade("Again")
         end)
@@ -33,7 +33,7 @@ return function()
     local view = Recall.review()
     UI.bar("Recall", App.back, function()
         if view.undo and (view.graded or view.response == "") then
-            UI.link("Undo", Recall.undo, not App.busy())
+            UI.link("Undo", Recall.undo, not App.status().busy)
         end
     end)
     local turn = if view.white then "White" else "Black"

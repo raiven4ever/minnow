@@ -55,7 +55,8 @@ return function()
         UI.pair("Library", function()
             App.go("custom")
         end, "Set up", function()
-            Editor.use("edit")
+            Editor.edit()
+            App.go("editor")
         end)
     end
     UI.space()
@@ -73,13 +74,15 @@ return function()
     end)
     if source.opening then
         UI.menu("Opponent", function()
-            Editor.play(selection.side, true)
+            if Editor.play(selection.side) then
+                App.go("bots")
+            end
         end, { value = "Automatic" })
     else
         UI.copy(`{turn} will play first.`, 15)
     end
     UI.space()
     UI.command("Review game", function()
-        Editor.play(selection.side, false)
+        Editor.play(selection.side)
     end, { primary = true })
 end

@@ -18,7 +18,7 @@ end
 local function failure(status: Recall.Status)
     UI.title(status.title)
     UI.copy(if status.white then "White to move" else "Black to move", 15)
-    UI.notice(App.message() .. " No card was added for this position. Existing review dates are unchanged.",
+    UI.notice(App.status().message .. " No card was added for this position. Existing review dates are unchanged.",
         "Card creation failed", true)
     UI.space()
     UI.pair("Back to selection", function()
@@ -32,14 +32,16 @@ return function()
     UI.space()
     UI.preview(status.fen, 190)
     UI.space()
-    if App.busy() then
+    if App.status().busy then
         progress(status)
-    elseif App.message() ~= "" then
+    elseif App.status().message ~= "" then
         failure(status)
     else
         UI.title("Cards ready")
         UI.copy(status.progress, 16)
         UI.space()
-        UI.command("Open Recall", Recall.open, { primary = true })
+        UI.command("Open Recall", function()
+            App.prepare(Recall.open)
+        end, { primary = true })
     end
 end

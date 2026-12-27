@@ -20,13 +20,14 @@ public final class Bindings implements Interpreter.Endpoint {
         practice = controller.practice;
         query("desktop", a -> desktop);
         query("initialFen", a -> new Chess().fen());
-        query("page", a -> route());
-        query("practice", a -> state instanceof Practice.Screen);
-        query("busy", a -> state instanceof Practice.Screen p ? p.busy() :
-                state instanceof LibraryController.Screen s && s.busy());
-        query("message", a -> message());
-        query("title", a -> ((Loading) state).title());
+        query("status", a -> dict("page", route(), "message", message(), "practice", state instanceof Practice.Screen,
+                "title", state instanceof Loading l ? l.title() : "",
+                "busy", state instanceof Practice.Screen p ? p.busy() : state instanceof LibraryController.Screen s && s.busy()));
         query("home", a -> home((Home) state));
+        command("prepare", a -> {
+            var done = deliver;
+            practice.prepare(a.flag(2), () -> done.accept(a.n(1), null));
+        });
         command("go", a -> practice.show(page(a.text(1))));
         command("refresh", a -> controller.home(""));
         new RecallApi(this, new LibraryApi(this));

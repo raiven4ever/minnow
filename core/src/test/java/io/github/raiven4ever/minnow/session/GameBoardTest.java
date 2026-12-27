@@ -17,7 +17,6 @@ public class GameBoardTest {
 
             @Override void submit(Chess.Move move) {
                 pending = Optional.of(move);
-                selected = -1;
                 showBoard();
             }
         };

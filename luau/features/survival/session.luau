@@ -6,14 +6,21 @@ local Library = require("@minnow/library")
 local Recall = require("@minnow/recall")
 local Study = require("@minnow/study")
 
-local labels = {
-    restart = "Restart",
-    next = "Next position",
-    library = "Return to library",
-    home = "Home",
-    retryAnalysis = "Retry analysis",
-    retryMaia = "Retry Maia",
-}
+local function status(game: Survival.Session): string
+    if game.checking then
+        return `Checking {game.status}…`
+    elseif game.status ~= "" then
+        return game.status
+    elseif game.phase == "opponent" then
+        return "Maia is thinking…"
+    elseif game.phase == "review" then
+        return "Attempt ended"
+    elseif game.phase == "complete" then
+        return "Exercise complete"
+    end
+    local color = if game.white then "White" else "Black"
+    return color .. (if game.check then " in check" else "") .. " · Your move"
+end
 
 local function feedback(game: Survival.Session)
     if not game.grading and game.grade then
@@ -57,17 +64,18 @@ local function controls(game: Survival.Session)
             Recall.position("survival")
         end)
     end
-    local action = game.action
-    if action == "restart" then
-        UI.command("Analyze blunder", Study.inspect)
-    end
     if not game.grading and game.phase == "player" then
         UI.link("From library", Library.browse)
     end
-    if action then
-        UI.command(labels[action], function()
-            Survival.perform(action)
-        end, { primary = true })
+    if game.retry then
+        UI.command(if game.grading then "Retry analysis" else "Retry Maia", Survival.retry, { primary = true })
+    elseif game.phase == "review" then
+        UI.command("Analyze blunder", Study.inspect)
+        UI.command("Restart", Survival.restart, { primary = true })
+    elseif game.remaining > 0 then
+        UI.command("Next position", Survival.next, { primary = true })
+    elseif game.remaining == 0 then
+        UI.command(if game.source then "Return to library" else "Home", App.back, { primary = true })
     end
     if game.promoting then
         UI.promote(Survival.promote)
@@ -76,12 +84,20 @@ end
 
 return function()
     local game = Survival.session()
+    local source = game.source
+    App.onBack(function()
+        if source then
+            Library.open(source)
+        else
+            App.refresh()
+        end
+    end)
     UI.row(function()
         UI.icon("arrow_back", "ink", "Back", App.back)
         UI.text("Maia · 2000", { weight = 1, size = 18, bold = true })
         UI.text(`{game.streak} / {game.target}`, { color = "green", size = 18, bold = true })
     end, { inset = 12 })
-    UI.text(game.status, { inset = 16, live = true, color = "muted", align = "center" })
+    UI.text(status(game), { inset = 16, live = true, color = "muted", align = "center" })
     UI.board("survival", Survival.tap)
     feedback(game)
     if App.desktop then

@@ -71,12 +71,26 @@ private fun RowScope.Inline(node: Node) {
 
 @Composable
 private fun Node.Grid() {
+    val state = rememberLazyGridState()
     val entries = children()
+    val keys = list("keys")
+    val start = number("start")
+    val limit = number("limit")
+    val loaded = limit - start
+    val request by remember(state, start, limit, keys.size) {
+        derivedStateOf {
+            val first = state.firstVisibleItemIndex
+            if ((start > 0 && first < start + 12) || (limit < keys.size && first >= limit - 24)) first else null
+        }
+    }
+    LaunchedEffect(request) { request?.let { send(it) } }
     LazyVerticalGrid(GridCells.Fixed(number("columns")), Modifier.padding(horizontal = number("inset").dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(entries.size, key = { entries[it].data["key"] ?: it }, span = {
-            GridItemSpan(if (entries[it].kind == "span") maxLineSpan else 1)
-        }) { entries[it].Draw() }
+        state = state, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(keys.size, key = { checkNotNull(keys[it]) }) { index ->
+            if (index in start until limit) entries[index - start].Draw()
+            else Spacer(Modifier.height(88.dp))
+        }
+        items(entries.size - loaded, span = { GridItemSpan(maxLineSpan) }) { entries[loaded + it].Draw() }
     }
 }
 

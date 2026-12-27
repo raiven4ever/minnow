@@ -31,12 +31,11 @@ public final class Workspace implements AutoCloseable {
 
     public void update(State state) {
         sdk.state = state;
-        if (pending.isPresent()) load(pending.get());
-        else if (!running) send(0, null);
+        if (!running) send(0, null);
     }
 
     public void load(FeatureBundle bundle) {
-        if (sdk.state == null) {
+        if (sdk.state == null || running || sdk.practice.jobs.busy()) {
             pending = Optional.of(bundle);
             return;
         }
@@ -69,6 +68,7 @@ public final class Workspace implements AutoCloseable {
     public void send(int event, Object value) {
         try {
             active.ifPresent(machine -> publish.accept(step(machine, event, Wire.encode(value))));
+            pending.ifPresent(this::load);
         } catch (IllegalArgumentException | UncheckedIOException | IllegalStateException failure) {
             error.accept(failure.toString());
         }

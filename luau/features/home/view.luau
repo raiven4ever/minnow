@@ -2,7 +2,6 @@
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Library = require("@minnow/library")
-local Play = require("@minnow/play")
 local Study = require("@minnow/study")
 local Recall = require("@minnow/recall")
 local actions = require("./actions")
@@ -25,7 +24,9 @@ local function training(count: number)
         UI.menu("Survive", actions.train, {
             detail = if count == 1 then "1 position to train" else `{count} positions to train`,
         })
-        UI.menu("Recall", Recall.open, {
+        UI.menu("Recall", function()
+            App.prepare(Recall.open)
+        end, {
             detail = if due == 1 then "1 puzzle due" else `{due} puzzles due`,
         })
     end)
@@ -35,7 +36,7 @@ local function favorites()
     local manual = Library.preferences().manual
     UI.section(if manual then "Pinned" else "Favorites", function()
         UI.link("Edit shortcuts", function()
-            Play.open("shortcuts")
+            actions.show("shortcuts")
         end)
     end)
     UI.column(function()
@@ -71,12 +72,12 @@ return function()
     UI.space(4)
     UI.command(playLabel(home), actions.play, { primary = true, enabled = ready })
     UI.pair("Play modes", function()
-        Play.open("modes")
+        actions.show("modes")
     end, "Analysis", Study.start)
 
     local recent = home.recent
     if recent and not recent.standard then
-        UI.menu(recent.title, Play.replay, { detail = recent.detail, fen = recent.start, size = 56 })
+        UI.menu(recent.title, actions.replay, { detail = recent.detail, fen = recent.start, size = 56 })
     end
     if home.message ~= "" then
         UI.copy(home.message, 15)

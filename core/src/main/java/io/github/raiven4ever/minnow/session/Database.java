@@ -30,7 +30,7 @@ public interface Database {
     Statement compileStatement(String sql);
 
     default int delete(String table, String where, String[] args) {
-        execSQL("DELETE FROM " + table + " WHERE " + where, args);
+        execSQL("DELETE FROM " + table + " WHERE " + where, (Object[]) args);
         return (int) DatabaseUtils.longForQuery(this, "SELECT changes()", null);
     }
 

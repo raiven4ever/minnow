@@ -3,7 +3,6 @@ local App = require("@minnow/app")
 local Editor = require("@minnow/editor")
 local Recall = require("@minnow/recall")
 local Library = require("@minnow/library")
-local Survival = require("@minnow/survival")
 local Study = require("@minnow/study")
 
 local parents: {[string]: App.Page} = {
@@ -30,8 +29,6 @@ local function back()
         Recall.cancel()
     elseif page == "study" then
         Study.leave()
-    elseif page == "survival" then
-        Survival.leave()
     elseif page == "library" then
         Library.leave()
     else

@@ -79,7 +79,7 @@ local function entry(browser: Browser.Browser, item: Library.Item, layout: strin
     end
     local single = browser.replay == "Selected only"
     local preview = item.game and not browser.trash
-    local detail = Library.description(item.id)
+    local detail = item.description
     local tile = layout == "Small" or layout == "Large"
     local kind = if item.game then "PGN" else "Position"
     local function play()
@@ -102,7 +102,7 @@ return function(browser: Browser.Browser)
     local entries = Browser.entries(browser)
     local view = Browser.view(browser)
     local foldersOnly = root and browser.tab == "Collections"
-    local blank = not foldersOnly and #entries == 0 and not App.busy()
+    local blank = not foldersOnly and #entries == 0 and not App.status().busy
     if blank and root and not browser.selecting and #browser.clip == 0 then
         empty(browser, true)
         return
@@ -121,13 +121,13 @@ return function(browser: Browser.Browser)
     end
     local layout = if browser.trash or browser.selecting then "Details" else view.layout
     local columns = if layout == "Small" then 3 elseif layout == "Large" then 2 else 1
-    UI.grid(columns, if browser.selecting then 0 else 20, function()
+    UI.grid(columns, if browser.selecting then 0 else 20, entries, function(visible)
         if blank then
             UI.span(function()
                 empty(browser, false)
             end)
         end
-        for _, item in entries do
+        for _, item in Library.fetch(visible) do
             entry(browser, item, layout)
         end
         if browser.selecting then
@@ -140,11 +140,7 @@ return function(browser: Browser.Browser)
     end)
     if browser.trash and #entries > 0 then
         UI.command(`Restore all ({#entries})`, function()
-            local ids = {}
-            for _, item in entries do
-                table.insert(ids, item.id)
-            end
-            Library.restore(ids)
+            Library.restore(entries)
         end, { primary = true })
     end
 end

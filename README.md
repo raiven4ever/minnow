@@ -45,7 +45,7 @@ Use JDK 25, Android SDK 37, NDK r28c (28.2.13676358), Python 3 and curl. Set `AN
 ./gradlew check assembleDebug
 ```
 
-Android builds also download and verify pinned Luau sources and the matching analyzer on first use. For [Recall feature development](docs/LUAU.md), open the debug app and run `py -3 tools/luau_dev.py` on Windows or `python3 tools/luau_dev.py` elsewhere. Saving a strict Luau module updates the running app. The [pilot report](docs/LUAU_PILOT.md) covers timing, device checks and limits.
+For [shared Luau development](docs/LUAU.md), run `.\desktop\gradlew.bat -p desktop run` on Windows. Saved changes reload automatically. The optional Android debug watcher is `py -3 tools/luau_dev.py`. Android builds download pinned Luau sources and analysis tools on first use.
 
 Android Studio and command-line builds run Gradle's `prepareEngines` task automatically. The first build needs internet access to download Stockfish for ARM64 and the Maia model. Gradle reuses verified files and fetches replacements if they are missing or fail the pinned SHA-256 checks in [tools/engines.py](tools/engines.py). With `--offline`, missing or invalid files stop the build.
 
@@ -72,11 +72,11 @@ The app uses the `io.github.raiven4ever.minnow` namespace. Both Gradle builds co
 | android | Android storage, file handling, lifecycle and engine setup | core |
 | desktop | Windows UI, files, SQLite JDBC, pairing identity and engine paths | core |
 
-[MainActivity](app/src/main/kotlin/io/github/raiven4ever/minnow/MainActivity.kt) handles Android lifecycle and intents. [MinnowScreen](app/src/main/kotlin/io/github/raiven4ever/minnow/ui/MinnowScreen.kt) routes controller state to Home, PGN import and Survival screens. The board, shared components and theme live alongside those features in `ui/`.
+[main.luau](luau/main.luau) routes the shared features. [MainActivity](app/src/main/kotlin/io/github/raiven4ever/minnow/MainActivity.kt) and the [Windows host](desktop/src/main) bootstrap the workspace and handle platform lifecycle. The [shared Compose renderer](shared) displays SDK frames on both platforms.
 
 ## Android UI and language audit
 
-Use Java for game rules, engine coordination, persistence and other non-Compose work. The Java `TrainingController` sends screen state to the Kotlin activity. The Android screens and chessboard live in `app/src/main/kotlin` and use Jetpack Compose.
+Keep interaction and feature composition in strict Luau. Use Java for rules, engine coordination, validation and persistence. Kotlin hosts and renderers use Compose.
 
 The `audit` module adds fatal Android Lint checks to `lintDebug`, `check` and release lint. CI runs the detector tests and app lint before publishing artifacts. Run `./gradlew :audit:test lintDebug` for the audit alone.
 

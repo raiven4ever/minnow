@@ -36,10 +36,6 @@ public final class Mobile implements Platform {
         return model.getAbsolutePath();
     }
 
-    @Override public String getString(Text key, Object... arguments) {
-        return context.getString(MobileText.id(key), arguments);
-    }
-
     @Override public void postDelayed(Runnable action, long delay) { main.postDelayed(action, delay); }
 
     public static void save(SavedState saved, Bundle bundle) {

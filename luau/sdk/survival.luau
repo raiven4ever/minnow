@@ -3,8 +3,6 @@ local bind = require("./bridge").bind
 
 type Players = { saved: string?, white: string, black: string }
 type Progress = { player: string, done: number, total: number }
-type Action = "restart" | "next" | "library" | "home" | "retryAnalysis" | "retryMaia"
-
 export type Session = {
     status: string,
     history: string,
@@ -19,7 +17,12 @@ export type Session = {
     accuracy: number,
     recommendation: string?,
     outcome: string?,
-    action: Action?,
+    white: boolean,
+    check: boolean,
+    checking: boolean,
+    retry: boolean,
+    remaining: number,
+    source: string?,
 }
 
 return {
@@ -31,6 +34,7 @@ return {
     session = bind("survival.session") :: () -> Session,
     tap = bind("survival.tap") :: (number) -> (),
     promote = bind("survival.promote") :: (number) -> (),
-    perform = bind("survival.perform") :: (Action) -> (),
-    leave = bind("survival.leave") :: () -> (),
+    restart = bind("survival.restart") :: () -> (),
+    next = bind("survival.next") :: () -> (),
+    retry = bind("survival.retry") :: () -> (),
 }

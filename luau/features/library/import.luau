@@ -17,7 +17,7 @@ local function duplicate(item: Library.Item, draft: Draft, cancel: () -> ())
     UI.bar(`Duplicate {kind}`, cancel)
     UI.preview(item.fen, 190)
     UI.title("Already in your library")
-    UI.copy(item.title .. "  ·  " .. Library.description(item.id), 15)
+    UI.copy(item.title .. "  ·  " .. item.description, 15)
     UI.flex()
     UI.notice(if item.game then "Both games start alike and have the same moves. Notes and variations may differ."
         else "Both positions match, even if the move number differs.")
@@ -25,12 +25,12 @@ local function duplicate(item: Library.Item, draft: Draft, cancel: () -> ())
     UI.copy("Reuse keeps the original sources and your progress. Keep both starts a new record.", 16)
     UI.flex()
     UI.command(`Reuse existing {kind}`, function()
-        Library.reuse(draft.title, draft.folder)
-    end, { primary = true, enabled = not App.busy() })
+        Library.save(draft.game, draft.raw, draft.title, draft.folder, "reuse")
+    end, { primary = true, enabled = not App.status().busy })
     UI.command("Keep both", function()
-        Library.save(draft.game, draft.raw, draft.title, draft.folder, true)
-    end, { enabled = not App.busy() })
-    UI.link("Skip import", cancel, not App.busy())
+        Library.save(draft.game, draft.raw, draft.title, draft.folder, "copy")
+    end, { enabled = not App.status().busy })
+    UI.link("Skip import", cancel, not App.status().busy)
 end
 
 local function collections(draft: Draft)
@@ -72,7 +72,7 @@ local function file(draft: Draft, incomplete: boolean)
     end)
     UI.field(format, draft.raw, function(text)
         draft.raw = text
-        if App.message() ~= "" then
+        if App.status().message ~= "" then
             Library.clearInput()
         end
     end, { error = incomplete, inset = 20, minLines = 3, maxLines = 6 })
@@ -88,9 +88,9 @@ return function(browser: Browser.Browser)
         return { game = browser.tab ~= "Positions", folder = browser.folder, raw = "", title = "", expanded = false }
     end)
     local function cancel()
-        if not App.busy() then
+        if not App.status().busy then
             browser.importing = false
-            Library.skip()
+            Library.closeItem()
         end
     end
     App.onBack(cancel)
@@ -102,14 +102,15 @@ return function(browser: Browser.Browser)
     local incoming = Library.input()
     if incoming then
         draft.raw = incoming
+        Library.clearInput()
     end
     local incomplete = not draft.game and Library.incomplete(draft.raw)
     UI.bar(if incomplete then "Import position" else "Import", cancel, function()
-        UI.link("Cancel", cancel, not App.busy())
+        UI.link("Cancel", cancel, not App.status().busy)
     end)
     UI.choices({ "Game · PGN", "Position · FEN" }, if draft.game then 1 else 2, function(index)
         draft.game = index == 1
-        if App.message() ~= "" then
+        if App.status().message ~= "" then
             Library.clearInput()
         end
     end)
@@ -118,8 +119,8 @@ return function(browser: Browser.Browser)
         UI.notice("Include the side to move, castling rights, en passant target and both counters.",
             "Incomplete FEN", true)
     else
-        if App.message() ~= "" then
-            UI.notice(App.message(), nil, true)
+        if App.status().message ~= "" then
+            UI.notice(App.status().message, nil, true)
         end
         collections(draft)
     end
@@ -128,6 +129,6 @@ return function(browser: Browser.Browser)
         UI.copy("Saving leaves your review queue unchanged.", 14)
     end
     UI.command(if draft.game then "Save game" else "Save position", function()
-        Library.save(draft.game, draft.raw, draft.title, draft.folder, false)
-    end, { primary = true, enabled = not incomplete and not App.busy() and draft.raw:find("%S") ~= nil })
+        Library.save(draft.game, draft.raw, draft.title, draft.folder, "check")
+    end, { primary = true, enabled = not incomplete and not App.status().busy and draft.raw:find("%S") ~= nil })
 end

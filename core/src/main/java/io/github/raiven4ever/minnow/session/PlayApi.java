@@ -8,12 +8,10 @@ import java.util.Locale;
 final class PlayApi {
     PlayApi(Bindings sdk) {
         var p = sdk.practice;
-        var routes = p.routes;
-        sdk.command("play.open", a -> routes.open(page(a.text(1))));
-        sdk.command("play.replay", a -> routes.replay(((TrainingController.Home) sdk.state).recent()));
-        sdk.command("play.resume", a -> routes.resume());
-        sdk.command("play.source", a -> routes.source(a.id(1), a.flag(2), a.n(3), a.text(4)));
-        sdk.query("play.paused", a -> routes.isPaused());
+        sdk.command("play.replay", a -> p.settings.lastPlayed().open(p.setup));
+        sdk.command("play.resume", a -> p.paused.ifPresent(p.game::resume));
+        sdk.command("play.source", a -> p.stars.edit(a.id(1), a.flag(2), a.n(3), a.text(4)));
+        sdk.query("play.paused", a -> p.paused.isPresent());
         sdk.query("play.combinations", a -> map(p.setup.rows(), row -> dict("label", row.label(),
                 "group", row.group().name(), "rating", row.rating().points(), "fraction", row.fraction())));
         sdk.command("play.material", a -> p.setup.material(a.text(1) == null ? null : ReducedMaterial.valueOf(a.text(1))));

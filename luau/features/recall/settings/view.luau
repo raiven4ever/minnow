@@ -60,14 +60,14 @@ return function()
     UI.link("Settings", function()
         local draft = Recall.settings()
         state.dialog = { draft = draft, before = draft }
-    end, not App.busy())
+    end, not App.status().busy)
     local dialog = state.dialog
     if not dialog then
         return
     end
     local section = dialog.section
     local function back()
-        if App.busy() then
+        if App.status().busy then
             return
         end
         if section then
@@ -95,8 +95,8 @@ return function()
         spacing = 8,
         cancel = if section then "Back" else "Cancel",
         confirm = if section then "Done" else "Save",
-        enabled = not App.busy() and Recall.valid(dialog.draft),
-        dismissible = not App.busy(),
+        enabled = not App.status().busy and Recall.valid(dialog.draft),
+        dismissible = not App.status().busy,
         submit = submit,
     })
 end

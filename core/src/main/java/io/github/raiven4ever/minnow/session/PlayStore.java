@@ -115,7 +115,7 @@ final class PlayStore {
         });
         store.settings.remember(next);
         Library.Item item = new Library.Item(id[0], entry.title(), true, entry.raw(), entry.fen(), 0,
-                Collections.emptyList());
+                Collections.emptyList(), LibraryEntry.moveCount(entry.key()));
         return new Update(next, result, Optional.of(item));
     }
 }

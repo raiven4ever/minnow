@@ -1,7 +1,9 @@
 --!strict
 local Library = require("./library")
 local Play = require("./play")
-local bind = require("./bridge").bind
+local bridge = require("./bridge")
+local frame = require("./frame")
+local bind = bridge.bind
 
 export type Source = {
     opening: boolean,
@@ -24,13 +26,11 @@ export type Board = {
 }
 
 type Action = () -> ()
-type Destination = "save" | "replace" | "analyze" | "survive" | "edit"
 
 return {
     source = bind("editor.source") :: () -> Source,
     board = bind("editor.board") :: () -> Board,
-    fresh = bind("editor.fresh") :: Action,
-    fromStudy = bind("editor.fromStudy") :: Action,
+    fresh = bind("editor.fresh") :: (string?) -> (),
     load = bind("editor.load") :: (string) -> (),
     tap = bind("editor.tap") :: (number) -> (),
     tool = bind("editor.tool") :: (string) -> (),
@@ -41,6 +41,11 @@ return {
     toggle = bind("editor.toggle") :: (string) -> (),
     jump = bind("editor.jump") :: (number) -> (),
     select = bind("editor.select") :: (string) -> (),
-    play = bind("editor.play") :: (Play.Side, boolean) -> (),
-    use = bind("editor.use") :: (Destination, string?) -> (),
+    play = bind("editor.play") :: (Play.Side) -> boolean,
+    edit = bind("editor.edit") :: Action,
+    analyze = bind("editor.analyze") :: Action,
+    survive = bind("editor.survive") :: Action,
+    save = function(title: string, replace: boolean, saved: (string) -> ())
+        bridge.call("editor.save", title, replace, frame.register(saved, true))
+    end,
 }

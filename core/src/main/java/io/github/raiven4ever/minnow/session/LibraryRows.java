@@ -90,11 +90,11 @@ final class LibraryRows {
         purge(db, now);
         Memberships memberships = new Memberships(db);
         List<Library.Item> items = new ArrayList<>();
-        try (Cursor c = db.rawQuery("SELECT id,title,game,raw,fen,deleted FROM library ORDER BY id DESC", null)) {
+        try (Cursor c = db.rawQuery("SELECT id,title,game,raw,fen,deleted,contentKey FROM library ORDER BY id DESC", null)) {
             while (c.moveToNext()) {
                 long id = c.getLong(0);
                 items.add(new Library.Item(id, c.getString(1), c.getInt(2) != 0, c.getString(3),
-                        c.getString(4), c.getLong(5), memberships.get(id)));
+                        c.getString(4), c.getLong(5), memberships.get(id), LibraryEntry.moveCount(c.getString(6))));
             }
         }
         return items;

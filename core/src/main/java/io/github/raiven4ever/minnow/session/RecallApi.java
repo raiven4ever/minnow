@@ -16,14 +16,14 @@ final class RecallApi {
     RecallApi(Bindings sdk, LibraryApi library) {
         this.sdk = sdk;
         recall = sdk.practice.recall;
-        sdk.command("recall.open", a -> sdk.practice.routes.open(Practice.Page.DECK));
+        sdk.command("recall.open", a -> recall.open());
         sdk.query("recall.due", a -> ((TrainingController.Home) sdk.state).due(System.currentTimeMillis()));
         sdk.command("recall.refresh", a -> recall.refresh());
         sdk.query("recall.queue", a -> queue(recall.getDeck()));
         sdk.query("recall.cards", a -> map(recall.getDeck().cards(), this::card));
         sdk.query("recall.events", a -> events(a.id(1)));
         sdk.query("recall.sessions", a -> sessions(a.n(1)));
-        sdk.query("recall.caption", a -> caption(a.id(1), library.items()));
+        sdk.query("recall.caption", a -> caption(a.id(1), library.data().items()));
         sdk.command("recall.suspend", a -> recall.actions.change(a.id(1), false));
         sdk.command("recall.delete", a -> recall.actions.change(a.id(1), true));
         review(recall.actions);
@@ -90,8 +90,7 @@ final class RecallApi {
             if (sdk.state instanceof TrainingController.Playing s) actions.position(s.session().board(), s.position().white());
             else actions.position(sdk.practice.parent.study.getPosition(), sdk.practice.parent.study.getWhiteAtBottom());
         });
-        sdk.command("recall.prepare", a -> actions.prepare(map(a.list(1), row ->
-                library.find(new Args((Map<?, ?>) row).id("id"))), a.flag(2)));
+        sdk.command("recall.prepare", a -> actions.prepare(map(LibraryApi.ids(a), library.data()::find), a.flag(2)));
         sdk.command("recall.create", a -> {
             actions.bottom = a.flag(1);
             actions.retry();
