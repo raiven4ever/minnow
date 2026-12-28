@@ -24,6 +24,8 @@ def violations(name, text):
     if name.startswith("native/") and ext not in ("cpp", "cc", "cxx", "h", "hpp", "hh"):
         yield "native is reserved for the C++ VM bridge"
     if ext == "luau":
+        if re.search(r"""\bUI\.board\s*\(\s*['"]""", text):
+            yield "boards must use typed instance data"
         # Keep import strings for resolution but skip commented-out declarations.
         source = LUAU.sub(lambda m: "" if m[0].startswith("--") else m[0], text)
         code = LUAU.sub(lambda m: " " * len(m[0]), source)
@@ -61,6 +63,21 @@ def violations(name, text):
         if re.search(r"\bJava_(?!io_github_raiven4ever_minnow_sdk_Interpreter_)\w+", code):
             yield "JNI exports must belong to the interpreter"
     if ext == "kt":
+        renderer = "shared/io/github/raiven4ever/minnow/presentation/board/ChessBoard.kt"
+        if name != renderer and re.search(
+                r"\b(?:BoardPreview|PreviewPieces|BoardFrame|ChessBoard|BoardGeometry\.placement)\b"
+                r"|\bfun\s+(?:Node\.)?Board\s*\(", code):
+            yield "all chessboard rendering belongs in the shared board renderer"
+        if (name != renderer and re.search(r"\b(?:Canvas|drawImage|raster)\s*\(", code)
+                and re.search(r'\b(?:BoardGeometry|BoardMotion|drawPiece|drawPosition)\b|"chess_', text)):
+            yield "all chessboard rendering belongs in the shared board renderer"
+        if "/presentation/board/" in name and re.search(
+                r'\b(?:StudyApi|SurvivalApi|PlayApi|EditorApi|RecallApi|LibraryApi)\b|'
+                r'"(?:study|survival|editor|recall|review|game|library|home|map)"', text):
+            yield "board rendering cannot dispatch by feature"
+        if name == renderer and (len(re.findall(r"\bfun Node\.Board\(", code)) != 1
+                                 or len(re.findall(r"\bCanvas\(Modifier", code)) != 1):
+            yield "expected one board canvas and one instance entry point"
         if re.search(r'(?:get\(|\[)\s*"page"\s*[)\]]\s*[!=]==?\s*"[^"]+"', text):
             yield "Kotlin cannot branch on the active application route"
         if not boundaries.uses_compose(code):
@@ -69,6 +86,8 @@ def violations(name, text):
                      r"getSharedPreferences|NavHost|NavController|java\.nio\.file\.Files)\b", code):
             yield "Kotlin cannot implement storage, networking, processes or navigation"
     if ext == "java":
+        if name.endswith("/Workspace.java") and re.search(r'\bPosition\b|"board"', text):
+            yield "the workspace cannot resolve feature boards"
         if re.search(r"\b(?:androidx\.compose|android\.widget|android\.view|javax\.swing)\.", code):
             yield "Java cannot implement rendering"
         if re.search(r"\b(?:Practice\.Page\.|class\s+Navigation\b|enum\s+Page\b)", code):

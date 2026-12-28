@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Library = require("@minnow/library")
@@ -15,7 +16,7 @@ type Draft = {
 local function duplicate(item: Library.Item, draft: Draft, cancel: () -> ())
     local kind = if item.game then "game" else "position"
     UI.bar(`Duplicate {kind}`, cancel)
-    UI.preview(item.fen, 190)
+    UI.preview(Board.still(item.fen), 190)
     UI.title("Already in your library")
     UI.copy(item.title .. "  ·  " .. item.description, 15)
     UI.flex()
@@ -78,7 +79,7 @@ local function file(draft: Draft, incomplete: boolean)
     end, { error = incomplete, inset = 20, minLines = 3, maxLines = 6 })
     local preview = Library.preview(draft.game, draft.raw)
     if preview then
-        UI.preview(preview.fen, 192)
+        UI.preview(Board.still(preview.fen), 192)
         UI.copy(if preview.white then "White to move" else "Black to move", 15)
     end
 end

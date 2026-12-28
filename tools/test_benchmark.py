@@ -1,9 +1,10 @@
 """Regression tests for the measurement and decision rules, without a device."""
 import random
 import unittest
+from unittest.mock import patch
 
 import baseline
-from benchmark import device, report
+from benchmark import device, report, windows
 from benchmark_runtime import resources, assessment_exit
 
 
@@ -23,6 +24,31 @@ def dataset():
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_power_requests_nest_and_restore_after_failure(self):
+        continuous = 0x80000000
+        state = continuous
+
+        def request(flags):
+            nonlocal state
+            previous = state
+            if flags & continuous:
+                state = flags
+            return previous
+
+        with patch.object(windows, "execution_state", return_value=request):
+            with windows.awake():
+                self.assertEqual(state, continuous | 1)
+                with self.assertRaises(ValueError):
+                    with windows.visible_desktop():
+                        self.assertEqual(state, continuous | 3)
+                        raise ValueError("probe failed")
+                self.assertEqual(state, continuous | 1)
+            self.assertEqual(state, continuous)
+            state = continuous | 2
+            with windows.awake():
+                self.assertEqual(state, continuous | 3)
+            self.assertEqual(state, continuous | 2)
+
     def test_seed_requires_exact_database_and_explicit_success(self):
         digest = "7" * 64
         reply = "INSTRUMENTATION_RESULT: fixture_sha256=" + digest + "\nINSTRUMENTATION_CODE: -1"

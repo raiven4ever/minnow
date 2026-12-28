@@ -10,21 +10,35 @@ import time
 from .builds import JDK, HERE, run
 
 
-@contextmanager
-def visible_desktop():
-    """Request an awake display only for the foreground trials. Never unlock a session."""
+def execution_state():
     kernel = c.WinDLL("kernel32", use_last_error=True)
     request = kernel.SetThreadExecutionState
     request.argtypes = [w.DWORD]
     request.restype = w.DWORD
-    continuous, display = 0x80000000, 0x00000002
-    previous = request(continuous | display)
+    return request
+
+
+@contextmanager
+def awake(display=False):
+    """Keep the system awake and retain existing continuous requests on this thread."""
+    request = execution_state()
+    continuous, system, monitor = 0x80000000, 1, 2
+    flags = system | (monitor if display else 0)
+    # A non-continuous call resets the timer and reads the previous flags without replacing them.
+    previous = request(flags)
     if not previous:
+        raise c.WinError(c.get_last_error())
+    if not request(continuous | previous | flags):
         raise c.WinError(c.get_last_error())
     try:
         yield
     finally:
-        request(continuous | previous)
+        if not request(continuous | previous):
+            raise c.WinError(c.get_last_error())
+
+
+def visible_desktop():
+    return awake(display=True)
 
 
 class Entry(c.Structure):

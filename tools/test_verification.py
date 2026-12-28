@@ -47,6 +47,10 @@ class VerificationTest(unittest.TestCase):
         from ownership import violations
         for path, source in [
             ("app/src/main/s.py", "pass"),
+            ("core/src/main/Workspace.java", 'frame.get("board")'),
+            ("luau/features/a.luau", 'UI.board("study")'),
+            ("shared/Ui.kt", "import androidx.compose.runtime.Composable\n@Composable fun BoardPreview() {}"),
+            ("shared/presentation/board/Input.kt", 'import androidx.compose.runtime.Composable\n@Composable fun x() = "study"'),
             ("luau/features/a.luau", 'require(path)'),
             ("luau/features/a.luau", 'require("@minnow/" .. name)'),
             ("core/src/main/Data.java", "class Navigation {}"),

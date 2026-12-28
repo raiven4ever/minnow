@@ -1,4 +1,5 @@
 --!strict
+local Surface = require("./board")
 local Library = require("./library")
 local bridge = require("./bridge")
 local frame = require("./frame")
@@ -41,6 +42,7 @@ export type Queue = {
     nextDue: number,
 }
 export type Review = {
+    position: Surface.Position,
     card: string,
     white: boolean,
     bottom: boolean,

@@ -69,7 +69,7 @@ internal fun Node.Widget(modifier: Modifier) {
 private fun Node.Menu() {
     val s = style
     val icon: (@Composable () -> Unit)? = when {
-        "fen" in s.data -> ({ BoardPreview(s.text("fen"), Modifier.size(s.number("size", 62).dp)) })
+        "board" in s.data -> ({ s.field("board").Board(Modifier.size(s.number("size", 62).dp)) })
         "piece" in s.data -> ({ PieceIcon(s.text("piece").first(), Modifier.size(54.dp)
             .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(10.dp)).padding(6.dp)) })
         else -> null

@@ -1,4 +1,5 @@
 --!strict
+local Surface = require("./board")
 local Library = require("./library")
 local Play = require("./play")
 local bridge = require("./bridge")
@@ -18,6 +19,7 @@ export type Source = {
 }
 
 export type Board = {
+    position: Surface.Position,
     tool: string,
     fen: string,
     white: boolean,

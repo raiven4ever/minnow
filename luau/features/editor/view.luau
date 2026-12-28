@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Editor = require("@minnow/editor")
@@ -13,13 +14,20 @@ return function()
     end)
     local source = Editor.source()
     local board = Editor.board()
+    local function show()
+        if board.tool == "" then
+            UI.board(Board.interactive("editor", board.position, Editor.tap))
+        else
+            UI.board(Board.new("editor", board.position, { onTap = Editor.tap }))
+        end
+    end
     local function close()
         panel.name = ""
     end
     if panel.name ~= "" then
         App.onBack(close)
         if App.desktop then
-            UI.board("editor", Editor.tap)
+            show()
         end
         if panel.name == "options" then
             options(board, close)
@@ -33,7 +41,7 @@ return function()
             panel.name = "options"
         end)
     end)
-    UI.board("editor", Editor.tap)
+    show()
     palette.show(board.tool)
     if source.last > 0 then
         moves(source)

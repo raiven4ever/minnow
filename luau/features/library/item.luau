@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Library = require("@minnow/library")
@@ -67,7 +68,7 @@ return function(browser: Browser.Browser, item: Library.Item)
     if state.editing then
         edit(browser, item)
     end
-    UI.preview(item.fen, if item.game then 220 else 266)
+    UI.preview(Board.still(item.fen), if item.game then 220 else 266)
     local detail = item.description
     if item.deleted then
         UI.copy(detail)

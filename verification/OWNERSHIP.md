@@ -1,6 +1,6 @@
 # Semantic ownership review
 
-Reviewed production SHA-256 a03fef5b0cdf5ba3b2ee8e18a0f303645834b8412fb7f2914701e0962ecbca19
+Reviewed production SHA-256 b446cce492eb96d6293aba713b7441ca6743c3b5f1e3838831305e62096b0ca6
 
 The digest covers production sources in the verification roots. Review changed responsibilities before replacing it. A passing source scan alone cannot tell whether a new SDK method hides a workflow. Trace from user input through the binding to the resulting state, including cancellation and asynchronous completion.
 
@@ -33,3 +33,9 @@ Build scripts package and analyze the workspace. Verification checks source boun
 Both hosts consume the same main module, typed bindings, Java core and Compose renderer. MainActivity handles Android lifecycle, intents and permissions. The desktop window handles file drops, keyboard events and the development watcher. The reload integration test composes an editor shortcut and an unrated game as Black in a temporary copy. The example changes only Luau workspace content. See [the development guide](../docs/LUAU.md).
 
 This review concerns responsibility allocation. The separate parity check covers only the routes and image sizes listed in [the verification guide](README.md). It cannot establish exhaustive parity for every possible game, saved database or interaction.
+
+## Native board review
+
+Traced all four placements (primary pane, inline, menu, Library card) to Node.Board. Only ChessBoard.kt draws board squares and piece sprites. The same fill-only arrow path (default #E5A000) draws recommendations, gesture previews and annotations. The host artwork adapters rasterize individual assets. Native pointer handling resolves a square and reports input through registered events. Each composition owns its gesture, playback and motion. The bounded shared atlas only holds images.
+
+The Java Workspace now transports an opaque frame. It no longer chooses a position by a feature name. BoardApi supplies domain snapshots, legal moves and placement editing. BoardGeometry and BoardMotion calculate coordinates and move paths, including the rook in Fischer Random. Luau chooses session actions, editable tools, side, orientation, replay, annotations and their lifetime. The Analysis Move map consumes the ordinary position, marks and event API. There is no host branch or SDK endpoint for that visualization. No changes to the interpreter or platform service boundary.

@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local Navigation = require("../navigation")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
@@ -28,7 +29,7 @@ local function group(links: {Library.Bookmark}, manual: boolean, active: boolean
                 else
                     link.favorite = not link.favorite
                 end
-            end, { detail = `{kind}  ·  {hint}`, fen = link.fen, size = 62 })
+            end, { detail = `{kind}  ·  {hint}`, board = Board.still(link.fen), size = 62 })
         end
     end)
 end

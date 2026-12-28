@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Play = require("@minnow/play")
@@ -46,7 +47,9 @@ return function()
         return
     end
     heading(game)
-    UI.board("game", Play.tap)
+    UI.board(Board.interactive("game", game.position, Play.tap, {
+        movable = if game.white then "white" else "black",
+    }))
     if #game.castles > 0 then
         castle(game)
         return

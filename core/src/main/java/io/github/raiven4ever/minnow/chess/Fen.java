@@ -6,6 +6,11 @@ final class Fen {
 
     private Fen() {}
 
+    static String placement(String fen) {
+        int end = fen.indexOf(' ');
+        return Placement.parse(end < 0 ? fen : fen.substring(0, end));
+    }
+
     static Chess parse(String fen) {
         String[] fields = fen.trim().split("\\s+");
         if (fields.length != FIELD_COUNT || !fields[1].matches("[wb]") ||

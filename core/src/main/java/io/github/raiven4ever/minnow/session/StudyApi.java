@@ -36,7 +36,7 @@ final class StudyApi {
 
     private static Object state(StudyController.Study s, TrainingController host) {
         var nav = s.navigation();
-        return dict("bottom", s.position().white(), "white", s.whiteToMove(), "options", options(s.options()),
+        return dict("position", BoardApi.snapshot(s.position()), "bottom", s.position().white(), "white", s.whiteToMove(), "options", options(s.options()),
                 "evaluation", s.evaluation(), "notation", s.notation(), "previous", nav.canPrevious(), "next", nav.canNext(),
                 "error", s.error(), "blocked", "The side in check must move.".equals(s.error()) && host.study.getPosition().check(s.whiteToMove()),
                 "returnLabel", nav.returnLabel(), "promoting", s.promoting(), "survival", host.game() != null);

@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local Library = require("@minnow/library")
 local UI = require("@minnow/ui")
 local Editor = require("@minnow/editor")
@@ -11,7 +12,7 @@ end
 
 return function(source: Editor.Source, close: () -> ())
     UI.bar("Use position", close)
-    UI.preview(Editor.board().fen, 220)
+    UI.preview(Board.still(Editor.board().fen), 220)
     UI.command("Play from here", function()
         Editor.play("white")
     end, { primary = true })

@@ -11,7 +11,8 @@ final class EditorApi {
         sdk.query("editor.source", a -> source(e.view()));
         sdk.query("editor.board", a -> {
             var board = draft.view();
-            return dict("tool", board.tool() == 0 ? "" : Character.toString(board.tool()), "fen", board.fen(),
+            return dict("position", dict("pieces", board.board(), "bottom", board.bottom(), "selected", board.selected()),
+                    "tool", board.tool() == 0 ? "" : Character.toString(board.tool()), "fen", board.fen(),
                     "white", board.white(), "rights", board.rights(), "problem", draft.problem());
         });
         sdk.command("editor.fresh", a -> e.reset(java.util.Collections.singletonList(a.text(1) == null ? new Chess() : Chess.parse(a.text(1)))));

@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local Navigation = require("../navigation")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
@@ -29,7 +30,7 @@ local function sources(opening: boolean)
                 Play.source(item.id, opening, -1, "")
             end, {
                 detail = if item.game then "Game" else "Position",
-                fen = item.fen,
+                board = Board.still(item.fen),
                 size = 62,
             })
         end

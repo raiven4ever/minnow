@@ -1,4 +1,5 @@
 --!strict
+local Surface = require("./board")
 local Bots = require("./bots")
 local Library = require("./library")
 local bridge = require("./bridge")
@@ -38,6 +39,7 @@ export type Result = {
     rating: RatingChange?,
 }
 export type Game = {
+    position: Surface.Position,
     title: string,
     bot: Bots.Bot,
     white: boolean,

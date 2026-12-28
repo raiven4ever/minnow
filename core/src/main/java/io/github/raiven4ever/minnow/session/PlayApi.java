@@ -44,7 +44,7 @@ final class PlayApi {
 
     private static Object view(PlayGame.View v) {
         Match m = v.match();
-        return dict("title", m.title(), "bot", BotApi.bot(m.bot()), "white", m.board().isWhiteToMove(),
+        return dict("position", BoardApi.snapshot(v.position()), "title", m.title(), "bot", BotApi.bot(m.bot()), "white", m.board().isWhiteToMove(),
                 "myTurn", m.myTurn(), "bottom", v.position().white(), "notation", m.notation(), "rated", m.rated(),
                 "promoting", v.promoting(), "castles", map(m.castles(v.position().selected()), square ->
                         dict("square", square, "name", Chess.square(square), "hint", m.castleHint(square))),

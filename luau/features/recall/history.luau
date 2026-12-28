@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Recall = require("@minnow/recall")
@@ -6,7 +7,7 @@ local Recall = require("@minnow/recall")
 local function detail(card: Recall.Card, close: () -> ())
     App.onBack(close)
     UI.bar("Puzzle history", close)
-    UI.preview(card.fen, 214, card.bottom)
+    UI.preview(Board.still(card.fen, card.bottom), 214)
     UI.title(if card.white then "White to move" else "Black to move")
     UI.copy(Recall.caption(card.id), 15)
     UI.section("Past reviews")
@@ -53,6 +54,6 @@ return function()
         local status = if card.suspended then "Suspended" elseif card.new then "New" else "History"
         UI.menu(card.title, function()
             selection.id = card.id
-        end, { detail = if card.leech then status .. " · Leech" else status, fen = card.fen, size = 62 })
+        end, { detail = if card.leech then status .. " · Leech" else status, board = Board.still(card.fen), size = 62 })
     end
 end

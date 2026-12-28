@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Play = require("@minnow/play")
@@ -17,9 +18,9 @@ return function(game: Play.Game, result: Play.Result)
         UI.export(item.raw)
     end)
     if App.desktop then
-        UI.board("game")
+        UI.board(Board.new("game", game.position))
     else
-        UI.preview(item.fen, 254, game.bottom)
+        UI.preview(Board.still(item.fen, game.bottom), 254)
     end
     local title, reason = result.outcome:match("^(.-) by (.+)$")
     local details: {string} = {}

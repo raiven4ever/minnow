@@ -23,7 +23,7 @@ internal class Node(val frame: Workspace.Frame, val runtime: Workspace, val data
     fun text(key: String = "text") = data[key] as? String ?: ""
     fun flag(key: String, fallback: Boolean = false) = data[key] as? Boolean ?: fallback
     fun number(key: String, fallback: Int = 0) = (data[key] as? Number)?.toInt() ?: fallback
-    fun fraction(key: String) = (data[key] as? Number)?.toFloat() ?: 0f
+    fun fraction(key: String, fallback: Float = 0f) = (data[key] as? Number)?.toFloat() ?: fallback
     fun list(key: String) = data[key] as? List<*> ?: emptyList<Any>()
     fun field(key: String) = Node(frame, runtime, data[key] as? Data ?: emptyMap<String, Any>())
     fun children(key: String = "children") = list(key).map { Node(frame, runtime, it as Data) }
@@ -100,8 +100,3 @@ internal fun Node.Panel(modifier: Modifier) {
 
 internal val LocalScrollbar = staticCompositionLocalOf<(@Composable BoxScope.(ScrollState) -> Unit)?> { null }
 internal val LocalHeight = staticCompositionLocalOf { 520.dp }
-
-@Composable
-internal fun Node.Board(modifier: Modifier) {
-    frame.position?.let { ChessBoard(it, modifier) { square -> send(square) } }
-}

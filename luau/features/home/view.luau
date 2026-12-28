@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local Navigation = require("../navigation")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
@@ -55,7 +56,7 @@ local function favorites()
                 empty = false
                 UI.menu(link.title, function()
                     actions.open(link)
-                end, { detail = link.label, fen = link.fen, size = 62 })
+                end, { detail = link.label, board = Board.still(link.fen), size = 62 })
             end
         end
         if empty and App.desktop then
@@ -69,7 +70,7 @@ return function()
     App.wake(home.nextDue)
     local ready = home.positions >= 0
     if App.desktop then
-        UI.board("initial", actions.explore)
+        UI.board(Board.new("initial", { fen = App.initialFen }, { onTap = actions.explore }))
     end
     UI.brand("minnow", function()
         if App.desktop then
@@ -86,7 +87,7 @@ return function()
 
     local recent = home.recent
     if recent and recent.skill ~= "Standard" then
-        UI.menu(recent.title, actions.replay, { detail = detail(recent.skill), fen = recent.start, size = 56 })
+        UI.menu(recent.title, actions.replay, { detail = detail(recent.skill), board = Board.still(recent.start), size = 56 })
     end
     if home.message ~= "" then
         UI.copy(home.message, 15)

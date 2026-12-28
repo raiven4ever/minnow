@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Library = require("@minnow/library")
@@ -60,7 +61,7 @@ return function()
         end)
     end
     UI.space()
-    UI.preview(board.fen, if source.opening then 246 else 256, selection.side ~= "black")
+    UI.preview(Board.still(board.fen, selection.side ~= "black"), if source.opening then 246 else 256)
     if not source.opening then
         UI.title(source.name)
     end

@@ -77,7 +77,7 @@ final class RecallApi {
         sdk.query("recall.review", a -> {
             var v = recall.view();
             var options = recall.getDeck().options();
-            return dict("card", Long.toString(v.card().id()), "white", v.white(), BOTTOM, v.card().bottom(),
+            return dict("position", BoardApi.snapshot(v.position()), "card", Long.toString(v.card().id()), "white", v.white(), BOTTOM, v.card().bottom(),
                     "undo", !recall.getDeck().events().isEmpty(), "graded", v.graded(), "correct", v.correct(),
                     "response", v.response(), "best", v.best(), "promoting", v.promoting(),
                     "timer", options.enabled(Key.TIMER), "advance", options.number(Key.AUTO));

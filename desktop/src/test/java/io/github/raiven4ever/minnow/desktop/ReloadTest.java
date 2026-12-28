@@ -68,6 +68,44 @@ public class ReloadTest {
         }
     }
 
+    @Test public void mapComposesAnnotationsWithoutMovingThePosition() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        var platform = new Windows(temp.newFolder("store").toPath(), Path.of("."));
+        var active = new java.util.concurrent.atomic.AtomicReference<Workspace>();
+        var controller = new TrainingController(platform, state -> active.get().update(state));
+        var sdk = new Bindings(controller, true);
+        var bundle = FeatureBundle.load(DesktopFeatures.packaged());
+        try (var launcher = new Lute.Launcher();
+             var runtime = new Workspace(sdk, launcher, frames::add, errors::add)) {
+            active.set(runtime);
+            EventQueue.invokeAndWait(() -> {
+                runtime.update(new TrainingController.Home("", 3, controller.practice.recall.getDeck(), null, null));
+                runtime.load(bundle);
+            });
+            click(runtime, await("Play Standard"), "Analysis");
+            click(runtime, await("Tools"), "Tools");
+            click(runtime, await("Move map"), "Move map");
+            var map = await("16 destinations");
+            sendBoard(runtime, map, "tap", 52);
+            var selected = await("e2 - 2 destinations");
+            sendBoard(runtime, selected, "annotate", Map.of("from", 52, "to", 36));
+            var drawn = await("kind=arrow");
+            click(runtime, drawn, "Clear");
+            click(runtime, await("16 destinations"), "Done");
+            var original = await("Starting position");
+            assertEquals("study", ((Map<?, ?>) original.data().get("board")).get("id"));
+            assertTrue(errors.toString(), errors.isEmpty());
+        } finally {
+            controller.close();
+            platform.shutdown();
+        }
+    }
+
+    private static void sendBoard(Workspace runtime, Workspace.Frame frame, String action, Object value) throws Exception {
+        var board = (Map<?, ?>) frame.data().get("board");
+        EventQueue.invokeAndWait(() -> runtime.send(((Number) board.get(action)).intValue(), value));
+    }
+
     @Test public void loadingAndReloadDeliverTheRequestedRouteOnce() throws Exception {
         Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
         var platform = new Windows(temp.newFolder("store").toPath(), Path.of("."));
@@ -100,7 +138,7 @@ public class ReloadTest {
             click(runtime, await("Fischer Random"), "Custom Positions");
             click(runtime, await("Set up"), "Set up");
             var editor = await("Options");
-            assertNotNull(editor.position());
+            assertNotNull(((Map<?, ?>) editor.data().get("board")).get("position"));
             EventQueue.invokeAndWait(() -> runtime.send(((Number) editor.data().get("back")).intValue(), null));
             var custom = await("Set up");
             assertEquals("custom", custom.data().get("page"));

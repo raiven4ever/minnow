@@ -50,6 +50,8 @@ public final class WindowProbe {
                 if (window == null) for (Frame f : Frame.getFrames())
                     if ("Minnow".equals(f.getTitle()) && f.isShowing()) {
                         window = f;
+                        // Robot reads desktop pixels. Keep this disposable probe visible on both builds.
+                        window.setAlwaysOnTop(true);
                         window.toFront();
                         window.requestFocus();
                     }

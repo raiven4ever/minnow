@@ -1,9 +1,11 @@
 --!strict
+local Surface = require("./board")
 local bind = require("./bridge").bind
 
 type Players = { identified: boolean?, saved: string?, white: string, black: string }
 type Progress = { player: string, done: number, total: number }
 export type Session = {
+    position: Surface.Position,
     status: string,
     history: string,
     phase: string,

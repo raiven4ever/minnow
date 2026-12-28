@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Library = require("@minnow/library")
@@ -17,7 +18,7 @@ local function sample(layout: string, entries: {Library.Item})
             local item = entries[i]
             UI.row(function()
                 if layout == "Details" then
-                    UI.preview(item.fen, 62)
+                    UI.preview(Board.still(item.fen), 62)
                 end
                 UI.description(item.title, item.description)
             end, { inset = 20, spacing = 12 })
@@ -28,7 +29,7 @@ local function sample(layout: string, entries: {Library.Item})
                 local item = entries[i]
                 UI.column(function()
                     if item then
-                        UI.preview(item.fen)
+                        UI.preview(Board.still(item.fen))
                         UI.description(item.title, item.description)
                     end
                 end, 0, 0, { weight = 1 })

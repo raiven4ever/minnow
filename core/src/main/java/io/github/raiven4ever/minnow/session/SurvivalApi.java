@@ -35,7 +35,7 @@ final class SurvivalApi {
 
     private static Object session(Playing s, GameSettings settings, long source) {
         var game = s.session();
-        return dict("status", s.status(), "history", new AnalysisSession(game.board()).notation(),
+        return dict("position", BoardApi.snapshot(s.position()), "status", s.status(), "history", new AnalysisSession(game.board()).notation(),
                 "phase", lower(game.phase()), "streak", game.streak(), "target", game.target(),
                 "limit", settings.getSurvivalLimit().command(), "grading", s.grading(), "promoting", s.promoting(),
                 "grade", game.grade() == null ? null : game.grade().name(), "attempted", game.attempted(),

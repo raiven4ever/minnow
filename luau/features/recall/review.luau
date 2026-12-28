@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Recall = require("@minnow/recall")
@@ -46,7 +47,9 @@ return function()
         local elapsed = Recall.elapsed()
         UI.text(string.format("%02d:%02d", elapsed // 60, elapsed % 60))
     end
-    UI.board("review", Recall.tap)
+    UI.board(Board.interactive("review", view.position, Recall.tap, {
+        movable = if view.white then "white" else "black",
+    }))
     UI.space()
     if view.response == "" then
         UI.title("Find one move")

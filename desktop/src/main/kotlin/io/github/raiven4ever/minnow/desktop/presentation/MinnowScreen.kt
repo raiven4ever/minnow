@@ -27,7 +27,7 @@ internal fun Page(root: Node) {
                 Surface(shape = shape) { root.Panel(Modifier) }
                 return@BoxWithConstraints
             }
-            val split = root.frame.position != null
+            val split = "board" in root.data
             val width = if (split) (maxWidth * .36f).coerceIn(380.dp, 452.dp) else minOf(680.dp, maxWidth)
             val board = minOf(maxWidth - width - 24.dp, maxHeight, 960.dp)
             val height = if (split) minOf(maxHeight, maxOf(board, 630.dp)) else maxHeight

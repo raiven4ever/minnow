@@ -1,6 +1,5 @@
 package io.github.raiven4ever.minnow.session;
 
-import io.github.raiven4ever.minnow.chess.Chess;
 import io.github.raiven4ever.minnow.sdk.*;
 import io.github.raiven4ever.minnow.session.TrainingController.*;
 import java.io.IOException;
@@ -11,7 +10,7 @@ import java.util.function.*;
 /** Owns one interpreter on the UI thread. Controller updates during a call are read by the ensuing render. */
 public final class Workspace implements AutoCloseable {
     public interface Factory { Machine open(FeatureBundle archive) throws IOException; }
-    public record Frame(Map<?,?> data, Position position, long wake) {
+    public record Frame(Map<?,?> data, long wake) {
         public Frame { data = Collections.unmodifiableMap(data); }
     }
     private final Bindings sdk;
@@ -78,26 +77,10 @@ public final class Workspace implements AutoCloseable {
         running = true;
         try {
             var frame = (Map<?,?>) Wire.decode(machine.step(sdk, event, data));
-            var board = frame.get("board") instanceof Map<?,?> b ? position((String) b.get("value")) : null;
-            return new Frame(frame, board, frame.get("wake") instanceof Number due ? due.longValue() : 0);
+            return new Frame(frame, frame.get("wake") instanceof Number due ? due.longValue() : 0);
         } finally {
             running = false;
         }
-    }
-
-    private Position position(String source) {
-        return switch (source) {
-            case "survival" -> ((Playing) sdk.state).position();
-            case "study" -> ((StudyController.Study) sdk.state).position();
-            case "review" -> sdk.practice.recall.view().position();
-            case "game" -> sdk.practice.game.getView().position();
-            case "editor" -> {
-                var editor = sdk.practice.editor.draft.view();
-                yield new Position(editor.board(), editor.bottom(), editor.selected(), 0, null, null);
-            }
-            case "initial" -> new Position(new Chess().getBoard(), true, -1, 0, null, null);
-            default -> throw new IllegalArgumentException(source);
-        };
     }
 
     @Override public void close() {

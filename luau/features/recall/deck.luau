@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local Navigation = require("../navigation")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
@@ -28,7 +29,7 @@ end
 local function status(queue: Recall.Queue)
     local first = queue.first
     if first then
-        UI.preview(first.fen, 160, first.bottom)
+        UI.preview(Board.still(first.fen, first.bottom), 160)
         UI.title("Find one move")
         UI.copy("Practise both colors from your side.", 15)
     elseif queue.learning > 0 then

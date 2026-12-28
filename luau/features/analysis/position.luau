@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local Navigation = require("../navigation")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
@@ -19,7 +20,7 @@ local function add()
     Recall.position("study")
 end
 
-local function tools(state: Study.State, close: () -> ())
+local function tools(state: Study.State, close: () -> (), explore: () -> ())
     UI.bar("Analysis tools", close, function()
         UI.link("Done", close)
     end)
@@ -38,6 +39,7 @@ local function tools(state: Study.State, close: () -> ())
             end)
         end)
         UI.menu("Add position to Recall", add)
+        UI.menu("Move map", explore, { detail = "Explore legal destinations" })
     end)
     UI.section("Open")
     UI.column(function()
@@ -53,7 +55,7 @@ local function blocked(state: Study.State, close: () -> ())
     end
     App.onBack(retry)
     UI.bar("Change turn", retry)
-    UI.board("study")
+    UI.board(Board.new("study", state.position))
     turn(state.white)
     local side = if state.white then "White" else "Black"
     local other = if state.white then "Black" else "White"

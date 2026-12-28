@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local Navigation = require("../navigation")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
@@ -99,7 +100,9 @@ return function()
         UI.text(`{game.streak} / {game.target}`, { color = "green", size = 18, bold = true })
     end, { inset = 12 })
     UI.text(status(game), { inset = 16, live = true, color = "muted", align = "center" })
-    UI.board("survival", Survival.tap)
+    UI.board(Board.interactive("survival", game.position, Survival.tap, {
+        movable = if game.white then "white" else "black",
+    }))
     feedback(game)
     if App.desktop then
         details(game)

@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Recall = require("@minnow/recall")
@@ -18,7 +19,7 @@ return function()
             saved = saved or item.id ~= "0"
             UI.menu(item.title, nil, {
                 detail = if item.game then "Turns from both sides" else "One saved position",
-                fen = item.fen,
+                board = Board.still(item.fen),
                 size = 62,
             })
         end

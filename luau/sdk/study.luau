@@ -1,4 +1,5 @@
 --!strict
+local Surface = require("./board")
 local bind = require("./bridge").bind
 
 export type Role = {
@@ -16,6 +17,7 @@ export type Options = {
     linkBlack: boolean,
 }
 export type State = {
+    position: Surface.Position,
     bottom: boolean,
     white: boolean,
     options: Options,

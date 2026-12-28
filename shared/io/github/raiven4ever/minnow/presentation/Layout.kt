@@ -90,7 +90,9 @@ private fun Node.Grid() {
     LazyVerticalGrid(GridCells.Fixed(number("columns")), Modifier.padding(horizontal = number("inset").dp),
         state = state, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(keys.size, key = { checkNotNull(keys[it]) }) { index ->
-            if (index in start until limit) entries[index - start].Draw()
+            if (index in start until limit) {
+                CompositionLocalProvider(LocalBoardScroll provides state.isScrollInProgress) { entries[index - start].Draw() }
+            }
             else Spacer(Modifier.height(88.dp))
         }
         items(entries.size - loaded, span = { GridItemSpan(maxLineSpan) }) { entries[loaded + it].Draw() }
@@ -119,12 +121,10 @@ internal fun Node.Draw(modifier: Modifier = Modifier) {
         "section" -> Section(text()) { Inline(this@Draw) }
         "space", "flex" -> Spacer(if ("height" in data) Modifier.height(number("height").dp)
             else with(checkNotNull(LocalColumn.current)) { Modifier.weight(1f) })
-        "board" -> if (!DESKTOP) Board(Modifier.sizeIn(maxWidth = minOf(520.dp, LocalHeight.current)))
-        "preview" -> {
-            val box = if ("size" in data) Modifier.size(number("size").dp) else modifier.fillMaxWidth()
-            val fen = text("fen")
-            PreviewPieces(remember(fen) { fen.substringBefore(' ').filter { it != '/' }
-                .map { if (it.isDigit()) ".".repeat(it.digitToInt()) else it.toString() }.joinToString("") }, box, flag("white", true))
+        "board" -> if (!flag("primary")) {
+            field("board").Board(if ("size" in data) Modifier.size(number("size").dp) else modifier.fillMaxWidth())
+        } else if (!DESKTOP) {
+            Node(frame, runtime).field("board").Board(Modifier.sizeIn(maxWidth = minOf(520.dp, LocalHeight.current)).fillMaxWidth())
         }
         else -> Widget(modifier)
     }

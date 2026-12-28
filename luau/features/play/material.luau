@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Play = require("@minnow/play")
@@ -69,7 +70,7 @@ end
 local function weakest()
     local game = Play.option()
     UI.bar("Weakest combination", App.back)
-    UI.preview(game.fen, 294)
+    UI.preview(Board.still(game.fen), 294)
     UI.title(game.title)
     UI.copy(`{math.round(game.rating)} Minnow Elo  ·  {game.pieces} pieces per side`, 15)
     UI.space()

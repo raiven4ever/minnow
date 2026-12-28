@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Library = require("@minnow/library")
@@ -22,7 +23,7 @@ local function empty(browser: Browser.Browser, centered: boolean)
             elseif browser.tab == "Positions" then "No saved positions"
             else "No saved games"
         if not browser.trash then
-            UI.preview(App.initialFen, if centered then 144 else 214)
+            UI.preview(Board.still(App.initialFen), if centered then 144 else 214)
             UI.space(24)
         end
         UI.title(label)
@@ -88,8 +89,10 @@ local function entry(browser: Browser.Browser, item: Library.Item, layout: strin
     UI.card(item.title, open, {
         key = item.id,
         detail = if tile then detail else kind .. "  ·  " .. (if selected then "Selected" else detail),
-        fen = if layout ~= "List" then item.fen else nil,
-        pgn = if preview and not browser.selecting and (not single or browser.preview == item.id) then item.raw else nil,
+        board = if layout == "List" then nil else Board.new(item.id, { fen = item.fen }, {
+            replay = if preview and not browser.selecting and (not single or browser.preview == item.id) then item.raw else nil,
+            interval = 900,
+        }),
         preview = if preview and single and not browser.selecting then play else nil,
         longPress = if browser.trash then nil else toggle,
         selected = if browser.selecting then selected else nil,

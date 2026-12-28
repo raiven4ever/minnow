@@ -15,10 +15,6 @@ import io.github.raiven4ever.minnow.presentation.components.*
 import io.github.raiven4ever.minnow.presentation.library.*
 import io.github.raiven4ever.minnow.presentation.board.*
 import io.github.raiven4ever.minnow.presentation.theme.*
-import io.github.raiven4ever.minnow.training.Preview
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 @Composable
 internal fun Node.Entry() {
@@ -33,7 +29,7 @@ internal fun Node.Entry() {
         Row(box.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if ("selected" in data) Checkbox(flag("selected"), null)
-            if ("fen" in data) Thumbnail(Modifier.size(62.dp))
+            if ("board" in data) Thumbnail(Modifier.size(62.dp))
             Description(text(), text("detail"), Modifier.weight(1f))
             Text("›", style = MaterialTheme.typography.headlineMedium)
         }
@@ -43,16 +39,5 @@ internal fun Node.Entry() {
 @Composable
 private fun Node.Thumbnail(modifier: Modifier) {
     val target = if ("preview" in data) modifier.clickable(onClickLabel = "Preview game") { send(key = "preview") } else modifier
-    val raw = text("pgn")
-    val frame by produceState<String?>(null, raw) {
-        value = null
-        if (raw.isNotEmpty()) {
-            val frames = withContext(Dispatchers.Default) { Preview.frames(raw) }
-            while (frames.isNotEmpty()) for (board in frames) {
-                value = board
-                delay(900)
-            }
-        }
-    }
-    frame?.let { PreviewPieces(it, target) } ?: BoardPreview(text("fen"), target)
+    field("board").Board(target)
 }

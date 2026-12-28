@@ -1,4 +1,5 @@
 --!strict
+local Board = require("@minnow/board")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Recall = require("@minnow/recall")
@@ -30,7 +31,7 @@ return function()
     local status = Recall.status()
     UI.bar("Add to Recall", App.back)
     UI.space()
-    UI.preview(status.fen, 190)
+    UI.preview(Board.still(status.fen), 190)
     UI.space()
     if App.status().busy then
         progress(status)

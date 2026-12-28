@@ -1,4 +1,5 @@
 --!strict
+local Board = require("./board")
 local frame = require("./frame")
 local emit = frame.emit
 local event = frame.register
@@ -24,12 +25,11 @@ type Text = {
 type Row = { inset: number?, spacing: number?, vertical: number?, evenly: boolean? }
 type Column = { weight: number?, center: boolean?, fill: boolean?, vertical: number? }
 type Command = { primary: boolean?, enabled: boolean?, icon: string? }
-type Menu = { detail: string?, value: string?, piece: string?, fen: string?, size: number?, error: boolean? }
+type Menu = { detail: string?, value: string?, piece: string?, board: Board.Spec?, size: number?, error: boolean? }
 type Card = {
     key: string,
     detail: string,
-    fen: string?,
-    pgn: string?,
+    board: Board.Spec?,
     preview: Action?,
     longPress: Action?,
     selected: boolean?,
@@ -205,8 +205,7 @@ function ui.card(title: string, open: Action, options: Card)
         key = options.key,
         text = title,
         detail = options.detail,
-        fen = options.fen,
-        pgn = options.pgn,
+        board = options.board,
         selected = options.selected,
         tile = options.tile,
         event = event(open),
@@ -254,14 +253,14 @@ function ui.radioField(label: string, checked: boolean, select: Action, value: s
     })
 end
 
-function ui.board(source: "initial" | "editor" | "study" | "survival" | "review" | "game", tap: Index?)
-    local board = { value = source, event = event(tap) }
+-- A primary board occupies the desktop pane. Additional boards are inline on both hosts.
+function ui.board(board: Board.Spec)
     frame.set("board", board)
-    emit("board", board)
+    emit("board", { primary = true })
 end
 
-function ui.preview(fen: string, size: number?, white: boolean?)
-    emit("preview", { fen = fen, size = size, white = white })
+function ui.preview(board: Board.Spec, size: number?)
+    emit("board", { board = board, size = size })
 end
 
 function ui.piece(piece: string, hint: string, selected: boolean, action: Action)

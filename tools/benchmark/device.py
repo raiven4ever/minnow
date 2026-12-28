@@ -29,16 +29,21 @@ def device(folder, driver):
             while time.monotonic() < deadline:
                 if process.poll() is not None:
                     raise RuntimeError("AVD exited, see emulator.log")
-                if subprocess.run([ADB, "-s", SERIAL, "shell", "getprop", "sys.boot_completed"],
-                                  capture_output=True, timeout=20).stdout.strip() == b"1":
-                    break
+                try:
+                    if subprocess.run([ADB, "-s", SERIAL, "shell", "getprop", "sys.boot_completed"],
+                                      capture_output=True, timeout=20).stdout.strip() == b"1":
+                        if adb("emu", "avd", "name").splitlines()[0] != parity_android.AVD:
+                            raise ValueError("Unexpected AVD")
+                        adb("shell", "input", "keyevent", "82")
+                        adb("install", driver)
+                        break
+                except (RuntimeError, subprocess.TimeoutExpired) as error:
+                    # ADB can briefly reconnect after boot. Only retry setup, never timed input.
+                    if isinstance(error, RuntimeError) and "device offline" not in str(error):
+                        raise
                 time.sleep(3)
             else:
                 raise RuntimeError("AVD did not boot")
-            if adb("emu", "avd", "name").splitlines()[0] != parity_android.AVD:
-                raise RuntimeError("Unexpected AVD")
-            adb("shell", "input", "keyevent", "82")
-            adb("install", driver)
             yield {"avd": parity_android.AVD, "serial": SERIAL,
                    "fingerprint": adb("shell", "getprop", "ro.build.fingerprint"),
                    "display": adb("shell", "wm", "size")}
