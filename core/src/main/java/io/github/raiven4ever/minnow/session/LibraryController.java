@@ -62,6 +62,8 @@ public final class LibraryController {
         jobs.work(task, result -> render(new Screen(result.data, "", result.input, result.match, result.opened, false)));
     }
 
+    boolean active() { return state != CLOSED; }
+
     boolean resumeScreen() {
         if (state == CLOSED) return false;
         publish.accept(state);
@@ -97,7 +99,7 @@ public final class LibraryController {
             start();
         }
 
-        public void start() { requested = true; host.navigation.library(); }
+        public void start() { requested = true; }
         public boolean consume() { boolean launch = requested; requested = false; return launch; }
 
         public void read(Document intent) {
@@ -125,7 +127,7 @@ public final class LibraryController {
         render(new Screen(state.data, "", "", 0, item.id(), true));
         jobs.work(ticket -> item.game() ? new AnalysisSession(new Pgn(item.raw()))
                 : new AnalysisSession(Chess.parse(item.fen())),
-                session -> host.navigation.openStudy(session, item.id()));
+                session -> host.attempts.openStudy(session, item.id()));
     }
 
     void update(Consumer<Library> action, long opened) {

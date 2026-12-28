@@ -16,9 +16,9 @@ export type Option = {
     fen: string,
     white: boolean,
     random: boolean,
-    placement: string,
+    established: boolean,
+    games: number,
     rating: number,
-    reason: string,
     pieces: number,
     opponent: Bots.Bot,
     automatic: boolean,
@@ -49,7 +49,7 @@ export type Game = {
     castles: {{ square: number, name: string, hint: string }},
     result: Result?,
 }
-type Combination = { label: string, group: string, rating: number, fraction: number }
+export type Combination = { group: string, rating: number, pieces: number, rank: string, fen: string }
 type Action = () -> ()
 
 local play = {
@@ -64,12 +64,11 @@ local play = {
     limitError = bind("play.limitError") :: (string, string) -> string?,
     saveSettings = bind("play.saveSettings") :: (Settings) -> (),
     resume = bind("play.resume") :: Action,
-    standard = bind("play.standard") :: (boolean) -> (),
-    replay = bind("play.replay") :: Action,
+    setup = bind("play.setup") :: (string, string, string, Side, boolean) -> (),
+    shuffle = bind("play.shuffle") :: () -> string,
     source = bind("play.source") :: (string, boolean, number, string) -> (),
     paused = bind("play.paused") :: () -> boolean,
     combinations = bind("play.combinations") :: () -> {Combination},
-    material = bind("play.material") :: (string?) -> (),
     option = bind("play.option") :: () -> Option,
     configure = bind("play.configure") :: (string?, Side, boolean) -> (),
     game = bind("play.game") :: () -> Game,

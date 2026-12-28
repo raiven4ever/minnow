@@ -79,15 +79,18 @@ end
 
 function ui.grid(columns: number, inset: number, keys: {string}, body: ({string}) -> ())
     local viewport = frame.remember("grid", function()
-        return { anchor = 0 }
+        return { anchor = 0, count = 16 }
     end)
     local anchor = math.min(viewport.anchor, math.max(0, #keys - 1))
-    local start = math.max(0, anchor - 24)
-    local limit = math.min(#keys, anchor + 48)
-    local function scroll(first: number)
-        viewport.anchor = first
+    local start = math.max(0, anchor - 12)
+    local limit = math.min(#keys, anchor + (viewport.count or 16))
+    -- Grid identities are decimal database IDs. Pack them once instead of encoding a field per ID.
+    local identities = table.concat(keys, ",")
+    local function scroll(range: {number})
+        viewport.anchor = range[1]
+        viewport.count = math.max(16, range[2] + 8)
     end
-    emit("grid", { columns = columns, inset = inset, keys = keys, start = start,
+    emit("grid", { columns = columns, inset = inset, keys = identities, start = start,
         limit = limit, event = event(scroll) }, function()
         body(table.move(keys, start + 1, limit, 1, {}))
     end)

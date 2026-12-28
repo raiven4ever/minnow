@@ -96,7 +96,6 @@ final class RecallApi {
             actions.retry();
         });
         sdk.command("recall.retry", a -> actions.retry());
-        sdk.command("recall.stop", a -> recall.leave());
         sdk.command("recall.cancel", a -> {
             sdk.practice.jobs.invalidate();
             actions.cancel();

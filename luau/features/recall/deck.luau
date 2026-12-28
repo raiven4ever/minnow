@@ -1,8 +1,8 @@
 --!strict
+local Navigation = require("../navigation")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Recall = require("@minnow/recall")
-local Library = require("@minnow/library")
 local settings = require("./settings/view")
 
 local function metric(label: string, value: number)
@@ -45,6 +45,7 @@ end
 
 return function()
     local queue = Recall.queue()
+    App.wake(queue.nextDue)
     UI.bar("Recall", App.back, function()
         settings()
         UI.link("Statistics", function()
@@ -64,6 +65,6 @@ return function()
     if queue.first then
         UI.command("Study now", Recall.next, { primary = true })
     else
-        UI.command("Open library", Library.browse, { primary = true })
+        UI.command("Open library", Navigation.browse, { primary = true })
     end
 end

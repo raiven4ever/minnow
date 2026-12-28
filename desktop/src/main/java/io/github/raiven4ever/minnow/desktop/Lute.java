@@ -1,6 +1,7 @@
 package io.github.raiven4ever.minnow.desktop;
 
 import io.github.raiven4ever.minnow.sdk.*;
+import io.github.raiven4ever.minnow.session.Workspace;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -45,10 +46,44 @@ public final class Lute implements Machine {
         throw new IOException("Missing transport");
     }
 
-    public Lute(FeatureBundle bundle) throws IOException {
+    private static Process start() throws IOException {
         Path executable = install();
-        process = new ProcessBuilder(executable.toString(), "luau/stdio.luau")
+        return new ProcessBuilder(executable.toString(), "luau/stdio.luau")
                 .directory(executable.getParent().toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+    }
+
+    /** Start the transport while Compose initializes. The workspace still supplies every module. */
+    public static final class Launcher implements Workspace.Factory, AutoCloseable {
+        private CompletableFuture<Process> pending = CompletableFuture.supplyAsync(() -> {
+            try {
+                return start();
+            } catch (IOException error) {
+                throw new UncheckedIOException(error);
+            }
+        });
+
+        @Override public synchronized Lute open(FeatureBundle bundle) throws IOException {
+            var first = pending;
+            pending = null;
+            try {
+                return first == null ? new Lute(bundle) : new Lute(bundle, first.join());
+            } catch (CompletionException failure) {
+                throw new IOException("Cannot start Lute", failure.getCause());
+            }
+        }
+
+        @Override public synchronized void close() {
+            if (pending != null) pending.thenAccept(Process::destroyForcibly);
+            pending = null;
+        }
+    }
+
+    public Lute(FeatureBundle bundle) throws IOException {
+        this(bundle, start());
+    }
+
+    private Lute(FeatureBundle bundle, Process child) throws IOException {
+        process = child;
         input = new DataInputStream(new BufferedInputStream(process.getInputStream()));
         output = new DataOutputStream(new BufferedOutputStream(process.getOutputStream()));
         try {

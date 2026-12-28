@@ -8,14 +8,16 @@ import java.util.Locale;
 final class PlayApi {
     PlayApi(Bindings sdk) {
         var p = sdk.practice;
-        sdk.command("play.replay", a -> p.settings.lastPlayed().open(p.setup));
         sdk.command("play.resume", a -> p.paused.ifPresent(p.game::resume));
         sdk.command("play.source", a -> p.stars.edit(a.id(1), a.flag(2), a.n(3), a.text(4)));
         sdk.query("play.paused", a -> p.paused.isPresent());
-        sdk.query("play.combinations", a -> map(p.setup.rows(), row -> dict("label", row.label(),
-                "group", row.group().name(), "rating", row.rating().points(), "fraction", row.fraction())));
-        sdk.command("play.material", a -> p.setup.material(a.text(1) == null ? null : ReducedMaterial.valueOf(a.text(1))));
-        sdk.command("play.standard", a -> p.setup.standard(a.flag(1)));
+        sdk.query("play.combinations", a -> map(java.util.List.of(ReducedMaterial.values()), group -> {
+            Chess start = group.start();
+            return dict("rank", start.getBoard().substring(56), "group", group.name(),
+                    "pieces", group.getPiecesPerSide(), "rating", p.setup.materialRating(group).points(), "fen", start.fen());
+        }));
+        sdk.query("play.shuffle", a -> p.setup.shuffle());
+        sdk.command("play.setup", a -> p.setup.choose(a.text(1), a.text(2), Chess.parse(a.text(3)), side(a.text(4)), a.flag(5)));
         sdk.query("play.option", a -> option(p.setup.getOption()));
         sdk.command("play.configure", a -> p.setup.configure(BotApi.find(p.bots, a.text(1)), side(a.text(2)), a.flag(3)));
         game(sdk, p.game);
@@ -26,7 +28,7 @@ final class PlayApi {
     private static Object option(PlaySetup.Option o) {
         var start = o.start();
         return dict("title", o.title(), "fen", start.fen(), "white", start.isWhiteToMove(), "random", start.isRandom(),
-                "placement", o.placement(), "rating", o.rating().points(), "reason", o.reason(),
+                "established", o.rating().established(), "rating", o.rating().points(), "games", o.rating().games(),
                 "pieces", start.getBoard().chars().filter(Character::isUpperCase).count(), "opponent", BotApi.bot(o.opponent()),
                 "automatic", o.automatic(), "side", lower(o.side()), "rated", o.rated());
     }

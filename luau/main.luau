@@ -74,7 +74,7 @@ local function feedback(page: App.Page)
     end
 end
 
-return App.run(function()
+return App.run(navigation.transition, navigation.resolve, function()
     local page = App.page()
     if page ~= "home" then
         App.onBack(navigation.back)

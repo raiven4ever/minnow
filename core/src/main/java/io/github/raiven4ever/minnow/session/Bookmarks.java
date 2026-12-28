@@ -62,7 +62,7 @@ public final class Bookmarks {
         return all;
     }
 
-    public void save(boolean manual, boolean showLastPlayed, List<Link> entries) {
+    public void save(boolean manual, boolean showLastPlayed, List<Link> entries, Runnable saved) {
         host.work(() -> {
             host.store.transaction(db -> {
                 for (Link l : entries) if (l.favorite || l.pinned || host.links.contains(l))
@@ -72,7 +72,7 @@ public final class Bookmarks {
         }, selected -> {
             host.parent.context.preferences("home").edit().putString("sync_options", Long.toString(System.currentTimeMillis())).putBoolean("manual", selected)
                     .putBoolean("show_last_played", showLastPlayed).apply();
-            host.parent.home("");
+            saved.run();
         });
     }
 

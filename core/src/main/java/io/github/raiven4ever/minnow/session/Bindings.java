@@ -4,6 +4,7 @@ import static io.github.raiven4ever.minnow.session.Args.*;
 import io.github.raiven4ever.minnow.chess.Chess;
 import io.github.raiven4ever.minnow.sdk.Interpreter;
 import io.github.raiven4ever.minnow.sdk.Wire;
+import io.github.raiven4ever.minnow.sdk.Ranking;
 import io.github.raiven4ever.minnow.session.TrainingController.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,9 +19,18 @@ public final class Bindings implements Interpreter.Endpoint {
 
     public Bindings(TrainingController controller, boolean desktop) {
         practice = controller.practice;
+        query("sampleMinimum", a -> {
+            var scores = map(a.list(1), row -> {
+                var values = new Args((Map<?, ?>) row);
+                return new Ranking.Score<>(values.n("key"), values.number("primary"), values.number("secondary"));
+            });
+            var draw = Ranking.sampleMinimum(scores, java.util.concurrent.ThreadLocalRandom.current());
+            return dict("key", draw.key(), "primaryTies", draw.primaryTies(), "finalTies", draw.finalTies());
+        });
+        query("sessions", a -> controller.sessions.facts());
         query("desktop", a -> desktop);
         query("initialFen", a -> new Chess().fen());
-        query("status", a -> dict("page", route(), "message", message(), "practice", state instanceof Practice.Screen,
+        query("status", a -> dict("tag", stateTag(), "message", message(), "practice", state instanceof Practice.Screen,
                 "title", state instanceof Loading l ? l.title() : "",
                 "busy", state instanceof Practice.Screen p ? p.busy() : state instanceof LibraryController.Screen s && s.busy()));
         query("home", a -> home((Home) state));
@@ -28,8 +38,14 @@ public final class Bindings implements Interpreter.Endpoint {
             var done = deliver;
             practice.prepare(a.flag(2), () -> done.accept(a.n(1), null));
         });
-        command("go", a -> practice.show(page(a.text(1))));
-        command("refresh", a -> controller.home(""));
+        command("acknowledge", a -> practice.signal(Practice.Change.NONE));
+        query("launch", a -> {
+            var launch = (Launch) state;
+            var saved = launch.saved();
+            return dict("restored", saved != null, "playing", saved != null && saved.getBoolean("playing"),
+                    "shared", launch.document() != null);
+        });
+        command("refresh", a -> controller.home(Objects.requireNonNullElse(a.text(1), "")));
         new RecallApi(this, new LibraryApi(this));
         new StudyApi(this);
         new EditorApi(this);
@@ -70,28 +86,27 @@ public final class Bindings implements Interpreter.Endpoint {
         return Wire.encode(operation.apply(new Args((Map<?, ?>) Wire.decode(arguments))));
     }
 
-    private String route() {
-        if (state instanceof Practice.Screen p) return lower(p.page());
-        if (state instanceof LibraryController.Screen) return "library";
-        if (state instanceof Playing) return "survival";
-        if (state instanceof Home) return "home";
-        if (state instanceof Choose) return "choose";
-        if (state instanceof Importing) return "importing";
-        if (state instanceof Failure) return "failure";
-        if (state instanceof StudyController.Study) return "study";
-        return "loading";
+    private static final Map<Class<?>, String> TAGS = Map.of(
+            LibraryController.Screen.class, "catalog", Playing.class, "attempt", Launch.class, "launch",
+            Finished.class, "finished", Home.class, "dashboard", Choose.class, "pgn",
+            Importing.class, "import_progress", Failure.class, "failure", StudyController.Study.class, "analysis",
+            Loading.class, "loading");
+
+    private String stateTag() {
+        return state instanceof Practice.Screen p ? p.change() : TAGS.get(state.getClass());
     }
 
     private String message() {
         if (state instanceof Practice.Screen p) return p.message();
+        if (state instanceof Finished f) return f.message();
         if (state instanceof LibraryController.Screen l) return l.message();
         return state instanceof Failure f ? f.message() : "";
     }
 
     private static Object home(Home home) {
         var recent = home.recent();
-        return dict("paused", home.pausedTitle(), "positions", home.count(), "message", home.message(),
-                "recent", recent == null ? null : dict("standard", recent.isStandard(), "title", recent.title(),
-                        "detail", recent.detail(), "start", recent.start()));
+        return dict("nextDue", home.nextDue(System.currentTimeMillis()), "paused", home.pausedTitle(), "positions", home.count(), "message", home.message(),
+                "recent", recent == null ? null : dict("skill", recent.skill(), "title", recent.title(),
+                        "rated", recent.rated(), "white", recent.white(), "start", recent.start()));
     }
 }

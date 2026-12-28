@@ -65,21 +65,32 @@ def sample(line):
     return dict(pid=int(pid), parent=int(parent), name=name, rss=int(rss)*1024, cpu=parse_time(cpu))
 
 
-def measure(apk, events, idle, log):
+def seeded(output, expected):
+    return (re.findall(r"(?m)^INSTRUMENTATION_RESULT: fixture_sha256=([0-9a-f]{64})\s*$", output) == [expected]
+            and output.splitlines()[-1].strip() == "INSTRUMENTATION_CODE: -1")
+
+
+def measure(apk, events, idle, log, expected):
     if SERIAL not in run(ADB, "devices"):
         raise RuntimeError("AVD stopped")
     adb("install", "-r", apk)
-    if "Success" not in adb("shell", "pm", "clear", PKG):
-        raise RuntimeError("App data reset failed")
-    result = adb("shell", "am", "instrument", "-w", DRIVER + "/.Seed")
-    if "INSTRUMENTATION_CODE: 0" not in result:
-        raise RuntimeError("Seeding failed " + result)
-    adb("shell", "am", "force-stop", PKG)
+    # No timed launch starts until the app-private copy matches the verified host fixture.
+    for attempt in range(3):
+        if "Success" not in adb("shell", "pm", "clear", PKG):
+            raise RuntimeError("App data reset failed")
+        result = adb("shell", "am", "instrument", "-w", DRIVER + "/.Seed")
+        log.with_suffix(f".seed-{attempt}.txt").write_text(result, encoding="utf8")
+        adb("shell", "am", "force-stop", PKG)
+        if seeded(result, expected):
+            break
+        time.sleep(1)
+    else:
+        raise RuntimeError("Database seed could not be verified. " + result)
     time.sleep(2)
     result = adb("shell", "am", "instrument", "-w", "-e", "events", events,
                  "-e", "idle", int(idle * 1000), DRIVER + "/.Probe")
     log.write_text(result, encoding="utf8")
-    run_data = {}
+    run_data = {"fixture_sha256": expected, "seed_attempts": attempt + 1}
     raw = {}
     for name, v in re.findall(r"INSTRUMENTATION_STATUS: obs=(\w+) (.+)", result):
         v = v.strip()

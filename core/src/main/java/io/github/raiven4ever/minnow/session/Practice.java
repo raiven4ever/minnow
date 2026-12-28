@@ -7,8 +7,9 @@ import java.util.*;
 import java.util.function.Consumer;
 
 public final class Practice {
-    public enum Page { SHORTCUTS, BOTS, FAVORITES, LINE, WEAKEST, MODES, OPENINGS, CUSTOM, MATERIAL, EDITOR, MATCH, GAME, DECK, REVIEW, ADD, PREPARE, HISTORY, STATS }
-    public record Screen(Page page, boolean busy, String message) implements TrainingController.State {}
+    enum Change { INITIALIZING, OPTIONS_UPDATED, MATCH_STARTED, DRAFT_LOADED, LINE_SELECTED,
+        DECK_LOADED, CARD_DRAWN, BATCH_SELECTED, ENROLLMENT_STARTED, CARD_CHANGED, NONE }
+    public record Screen(String change, boolean busy, String message) implements TrainingController.State {}
     private record Data(Library.Data items, List<Bookmarks.Link> links, Map<String,Rating> ratings,
                         Optional<Match> paused) {}
     interface Task<T> { T run() throws IOException; }
@@ -30,7 +31,7 @@ public final class Practice {
     List<Bookmarks.Link> links = Collections.emptyList();
     Optional<Match> paused = Optional.empty();
     Library.Data catalog = Library.Data.EMPTY;
-    private Page page = Page.MODES;
+    private Change change = Change.INITIALIZING;
     boolean visible;
     private String message = "";
 
@@ -63,19 +64,19 @@ public final class Practice {
     }
 
     void error(String text) { message = text == null ? "Operation failed" : text; emit(); }
-    void emit() { publish.accept(new Screen(page, jobs.busy(), message)); }
-    public void show(Page next) { page = next; message = ""; emit(); }
+    void emit() { publish.accept(new Screen(Args.lower(change), jobs.busy(), message)); }
+    void signal(Change next) { change = next; message = ""; emit(); }
 
     void close() {
         jobs.invalidate();
-        page = Page.MODES;
+        change = Change.INITIALIZING;
         game.session.release();
     }
 
     void foreground(boolean shown) {
         visible = shown;
-        if (page == Page.REVIEW) recall.clock(shown);
-        if (shown && page == Page.GAME) game.reply();
+        if (change == Change.CARD_DRAWN) recall.clock(shown);
+        if (shown && change == Change.MATCH_STARTED) game.reply();
     }
 
     void prepare(boolean includeLibrary, Runnable ready) {
@@ -83,9 +84,9 @@ public final class Practice {
         work(() -> {
             bots.load();
             return new Data(includeLibrary ? library.load() : Library.Data.EMPTY,
-                    Bookmarks.read(store.getReadableDatabase()), games.ratings(), games.resume());
+                    includeLibrary ? Bookmarks.read(store.getReadableDatabase()) : List.of(), games.ratings(), games.resume());
         }, data -> {
-            links = data.links;
+            if (includeLibrary) links = data.links;
             catalog = data.items;
             paused = data.paused;
             setup.reload(data.ratings);

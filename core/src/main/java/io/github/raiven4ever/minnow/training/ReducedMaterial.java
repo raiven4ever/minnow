@@ -1,12 +1,7 @@
 package io.github.raiven4ever.minnow.training;
 
 import io.github.raiven4ever.minnow.chess.Chess;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Random;
 
 public enum ReducedMaterial {
     PAWNS(""), QUEENS("Q"), KNIGHTS("N"), BISHOPS("B"), ROOKS("R"),
@@ -39,18 +34,4 @@ public enum ReducedMaterial {
 
     public Chess start() { return Chess.parse(fen); }
     public int getPiecesPerSide() { return piecesPerSide; }
-
-    public static ReducedMaterial weakest(Map<ReducedMaterial, Rating> ratings, Random random) {
-        Comparator<ReducedMaterial> order = Comparator
-                .comparingDouble((ReducedMaterial key) -> ratings.get(key).points())
-                .thenComparingInt(ReducedMaterial::getPiecesPerSide);
-        List<ReducedMaterial> tied = new ArrayList<>();
-        for (ReducedMaterial key : ratings.keySet()) {
-            int comparison = tied.isEmpty() ? -1 : order.compare(key, tied.get(0));
-            if (comparison < 0) tied.clear();
-            if (comparison <= 0) tied.add(key);
-        }
-        if (tied.isEmpty()) throw new IllegalArgumentException("No material ratings");
-        return tied.get(random.nextInt(tied.size()));
-    }
 }

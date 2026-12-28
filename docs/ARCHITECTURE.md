@@ -2,6 +2,10 @@
 
 Android and Windows are independent Gradle builds consuming the same standalone Java library using composite builds. The Android build at the repository root has two modules, `:app` and the `:audit` lint checks. [App configuration](../app/build.gradle) sets Java 17 source compatibility, API 24 minimum and API 37 target. See the [source map and build guide](../README.md#source-map) for package boundaries, JDK requirements and verification.
 
+## Application ownership
+
+The shared Luau entry point handles launch, routes and workflow decisions. Vertical slices compose controls and callbacks against typed SDK bindings. The Java SDK publishes resource state and domain events. Compose renders the frame and forwards input. Android embeds the interpreter through JNI. Windows uses the packaged Lute process. Python handles development and verification. See [the semantic review](../verification/OWNERSHIP.md) and [the Luau development guide](LUAU.md).
+
 ## Platform boundaries
 
 The [desktop build](../desktop/build.gradle) has its own wrapper, Compose Desktop UI and Windows platform services. [Core](../core/build.gradle) owns portable controllers and exposes Java interfaces for SQLite access, preferences, assets, engine paths and UI dispatch. Android adapts SQLiteOpenHelper and SharedPreferences. Windows uses SQLite JDBC and per-user files. Both hosts use the [same Luau workspace](LUAU.md) and shared Compose renderer. The host adapters provide platform-specific services and lifecycle events. Run [the boundary audit](../tools/boundaries.py) to check source and Gradle references.

@@ -13,7 +13,8 @@ local state: Slots = {}
 local persistent: Slots = {}
 local active: Slots = {}
 local page = ""
-local status: {page: string, busy: boolean, practice: boolean, title: string, message: string}
+local requested: string? = nil
+local status: {tag: string, page: string, busy: boolean, practice: boolean, title: string, message: string}
 local nodes: {Node} = {}
 local frame: Node = {}
 local ticket = 0
@@ -83,8 +84,21 @@ local function set(key: string, value: any)
     frame[key] = value
 end
 
-local function render(view: Screen): string
+type Resolve = (string, string) -> string
+type Transition = (string) -> boolean
+
+local function navigate(target: string)
+    bridge.call("acknowledge")
+    requested = target
+end
+
+local function render(transition: Transition, resolve: Resolve, view: Screen): string
     status = bridge.call("status")
+    if transition(status.tag) then
+        status = bridge.call("status")
+    end
+    status.page = requested or resolve(status.tag, page)
+    requested = nil
     if page ~= status.page then
         state = {}
         modal = nil
@@ -102,7 +116,7 @@ local function render(view: Screen): string
     return wire.encode(frame)
 end
 
-local function run(view: Screen)
+local function run(transition: Transition, resolve: Resolve, view: Screen)
     return function(event: number, bytes: string): string
         if event == -1 then
             return wire.encode({ page = page, state = state, persistent = persistent })
@@ -116,7 +130,7 @@ local function run(view: Screen)
                 callback(wire.decode(bytes))
             end
         end
-        return render(view)
+        return render(transition, resolve, view)
     end
 end
 
@@ -130,5 +144,6 @@ return {
     set = set,
     emit = emit,
     run = run,
+    navigate = navigate,
     status = function() return status end,
 }

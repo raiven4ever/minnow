@@ -86,7 +86,6 @@ local recall = {
     create = bind("recall.create") :: (boolean) -> (),
     retry = bind("recall.retry") :: Action,
     status = bind("recall.status") :: () -> Status,
-    stop = bind("recall.stop") :: Action,
     cancel = bind("recall.cancel") :: Action,
     settings = bind("recall.settings") :: () -> Settings,
     save = bind("recall.save") :: (Settings) -> (),

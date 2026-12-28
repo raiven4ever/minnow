@@ -1,4 +1,5 @@
 """Windows process-tree counters and Compose driver lifecycle."""
+from contextlib import contextmanager
 import ctypes as c
 from ctypes import wintypes as w
 import os
@@ -7,6 +8,23 @@ import subprocess
 import threading
 import time
 from .builds import JDK, HERE, run
+
+
+@contextmanager
+def visible_desktop():
+    """Request an awake display only for the foreground trials. Never unlock a session."""
+    kernel = c.WinDLL("kernel32", use_last_error=True)
+    request = kernel.SetThreadExecutionState
+    request.argtypes = [w.DWORD]
+    request.restype = w.DWORD
+    continuous, display = 0x80000000, 0x00000002
+    previous = request(continuous | display)
+    if not previous:
+        raise c.WinError(c.get_last_error())
+    try:
+        yield
+    finally:
+        request(continuous | previous)
 
 
 class Entry(c.Structure):

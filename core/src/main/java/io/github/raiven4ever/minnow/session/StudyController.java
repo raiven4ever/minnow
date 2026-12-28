@@ -5,7 +5,7 @@ import io.github.raiven4ever.minnow.training.AnalysisSession;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-/** Main-thread navigation and optional responders, independent of the Survival attempt. */
+/** Analysis timeline and optional responders, independent of the Survival attempt. */
 public final class StudyController extends StudyNavigation {
     public record Navigation(boolean canPrevious, boolean canNext, String returnLabel) {}
     public record Study(TrainingController.Position position, boolean whiteToMove, boolean promoting,
@@ -15,16 +15,14 @@ public final class StudyController extends StudyNavigation {
     private final Consumer<TrainingController.State> publish;
     private final StudySearch search;
     private final StudyBoard board = new StudyBoard();
-    private Optional<Runnable> exit = Optional.empty();
 
     StudyController(Engines engines, String executable, Consumer<TrainingController.State> publish) {
         search = new StudySearch(engines, executable, this::emit, this::submit);
         this.publish = publish;
     }
 
-    void open(AnalysisSession initial, boolean whiteAtBottom, Runnable onExit) {
+    void open(AnalysisSession initial, boolean whiteAtBottom) {
         session = Optional.of(initial);
-        exit = Optional.of(onExit);
         board.orient(whiteAtBottom);
         stopReplies();
     }
@@ -32,18 +30,10 @@ public final class StudyController extends StudyNavigation {
     void close() {
         search.cancel();
         session = Optional.empty();
-        exit = Optional.empty();
     }
 
     public boolean getWhiteAtBottom() { return board.isWhiteAtBottom(); }
 
-
-    public void back() {
-        exit.ifPresent(returnTo -> {
-            close();
-            returnTo.run();
-        });
-    }
 
     void setForeground(boolean visible) {
         search.setForeground(visible, () -> {

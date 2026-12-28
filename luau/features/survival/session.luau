@@ -1,4 +1,5 @@
 --!strict
+local Navigation = require("../navigation")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Survival = require("@minnow/survival")
@@ -65,7 +66,7 @@ local function controls(game: Survival.Session)
         end)
     end
     if not game.grading and game.phase == "player" then
-        UI.link("From library", Library.browse)
+        UI.link("From library", Navigation.browse)
     end
     if game.retry then
         UI.command(if game.grading then "Retry analysis" else "Retry Maia", Survival.retry, { primary = true })

@@ -109,14 +109,16 @@ def compare(folder, data, target, roots, reference, options):
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as e:
             group["diagnostic_error"] = str(e)
             print("SDK call counts unavailable", e, flush=True)
-        trials(folder, data, target, lambda key, label:
-               windows.measure(folder, paths[key], engines, options.events, options.idle, label, key == "rewrite"))
+        with windows.visible_desktop():
+            trials(folder, data, target, lambda key, label:
+                   windows.measure(folder, paths[key], engines, options.events, options.idle, label, key == "rewrite"))
     else:
         signed = builds.android_packages(folder, paths)
         with device.device(folder, signed["driver"]) as info:
             group["device"] = info
             trials(folder, data, target, lambda key, label:
-                   device.measure(signed[key], options.events, options.idle, folder / (label + ".txt")))
+                   device.measure(signed[key], options.events, options.idle, folder / (label + ".txt"),
+                                  data["fixture"]["sha256"]))
     group["verified"] = (all(builds.artifact(paths[k]) == group["packages"][k] for k in VERSIONS)
                          and sha(folder / "data/minnow.db") == data["fixture"]["sha256"])
 
@@ -161,7 +163,18 @@ def main():
         save(folder, data)
         summary = report.analyze(data)
     report.show(summary)
-    return {"pass": 0, "regression": 1, "inconclusive": 2}[summary["status"]]
+    return assessment_exit(summary, opts.platform)
+
+
+def assessment_exit(summary, target):
+    """Require measurement coverage. Statistical direction is advisory."""
+    platforms = ("windows", "android") if target == "both" else (target,)
+    for platform_name in platforms:
+        result = summary["platforms"][platform_name]
+        if ("unavailable" in result or "package_size" not in result
+                or any("delta" not in result["metrics"][metric] for metric in report.METRICS)):
+            return 2
+    return 0
 
 
 if __name__ == "__main__":

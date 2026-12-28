@@ -1,4 +1,5 @@
 --!strict
+local Navigation = require("../navigation")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Library = require("@minnow/library")
@@ -8,10 +9,17 @@ local actions = require("./actions")
 local settings = require("../play/settings")
 local sync = require("../sync/view")
 
+local function detail(skill: string): string
+    local labels: {[string]: string} = { set = "Reduced Material", line = "Openings", position = "Custom Positions" }
+    local prefix = string.match(skill, "^(%a+):")
+    local label = if prefix then labels[prefix] else nil
+    return if label then `Last played · {label}` else "Last played"
+end
+
 local function playLabel(home: App.Home): string
     if home.paused then
         return `Resume game · {home.paused}`
-    elseif home.recent and home.recent.standard then
+    elseif home.recent and home.recent.skill == "Standard" then
         return "Play Standard · Last played"
     end
     return "Play Standard"
@@ -57,7 +65,8 @@ local function favorites()
 end
 
 return function()
-    local home = App.home()
+    local home = actions.current()
+    App.wake(home.nextDue)
     local ready = home.positions >= 0
     if App.desktop then
         UI.board("initial", actions.explore)
@@ -67,7 +76,7 @@ return function()
             sync()
         end
         settings(App.refresh)
-        UI.link("Library", Library.browse, ready)
+        UI.link("Library", Navigation.browse, ready)
     end)
     UI.space(4)
     UI.command(playLabel(home), actions.play, { primary = true, enabled = ready })
@@ -76,8 +85,8 @@ return function()
     end, "Analysis", Study.start)
 
     local recent = home.recent
-    if recent and not recent.standard then
-        UI.menu(recent.title, actions.replay, { detail = recent.detail, fen = recent.start, size = 56 })
+    if recent and recent.skill ~= "Standard" then
+        UI.menu(recent.title, actions.replay, { detail = detail(recent.skill), fen = recent.start, size = 56 })
     end
     if home.message ~= "" then
         UI.copy(home.message, 15)
@@ -93,6 +102,6 @@ return function()
     UI.copy(if App.desktop then "Drop a PGN here or press Ctrl+O for Survival."
         else "You can also share a PGN from Chess.com.", 14)
     UI.command("Import game or position", function()
-        Library.newImport()
+        Navigation.newImport()
     end, { enabled = ready })
 end

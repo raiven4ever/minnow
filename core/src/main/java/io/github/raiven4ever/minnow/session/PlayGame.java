@@ -40,7 +40,7 @@ public final class PlayGame {
         result = "";
         archive = Optional.empty();
         input.orient(match.white());
-        host.show(Practice.Page.GAME);
+        host.signal(Practice.Change.MATCH_STARTED);
         reply();
     }
 

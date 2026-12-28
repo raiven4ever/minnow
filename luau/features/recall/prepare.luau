@@ -12,7 +12,7 @@ local function progress(status: Recall.Status)
     UI.space()
     UI.notice("Each card saves the best move and other accepted moves. Reviews use these saved answers "
         .. "without running Patricia.")
-    UI.link("Stop after current card", Recall.stop)
+    UI.link("Stop after current card", App.refresh)
 end
 
 local function failure(status: Recall.Status)

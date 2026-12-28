@@ -24,10 +24,16 @@ A useful experiment is to let a player open the board editor directly from Play 
 
 This experiment reuses the SDK and both renderers. It requires no host build after launch. For a repeatable example, the Windows [reload integration test](../desktop/src/test/java/io/github/raiven4ever/minnow/desktop/ReloadTest.java) adds this shortcut to a temporary copy of Play modes and opens the editor through it. It also edits a temporary copy of Home, preserves an open settings panel, rejects a broken edit and recovers on the next save.
 
+## Add a mode and change its policy
+
+In the same modes file, copy the Standard menu block. Change its label and the first two arguments to Play.setup to "Black practice". Keep App.initialFen, change the side to "black" and turn off rated play with false. The first argument is the stable skill key. Use a new key for separate progress. The second argument is the display title.
+
+After saving, choose Black practice. The match preview should say "The bot moves first." and offer "Start unrated game". The SDK supplies legal moves, the engine and persistence. Both platforms use the same menu block. The Windows reload test exercises this edit without shipping the additional mode. The Reduced Material slice shows another policy change point in its lowest function.
+
 ## Follow a frame
 
-- Android starts the embedded Luau VM through MainActivity and the native bridge. Windows starts Lute with a private binary stream. Only the transport differs. The archive loader resolves relative imports and the SDK alias within the workspace.
-- The host forwards an event ID and value. The SDK invokes the registered Luau callback, reads one status snapshot after the action, and builds the next tree. Compose renders that tree and sends actions back. The Java SDK retains rule validation, scheduling, engine work, storage and platform access.
+- Android starts the embedded Luau VM through MainActivity and the native bridge. Windows starts Lute with a private binary stream while Compose initializes. The first workspace takes ownership of that process. Each reload candidate has its own process. Only the transport differs. The archive loader resolves relative imports and the SDK alias within the workspace.
+- The host forwards an event ID and value. The SDK invokes the registered Luau callback, reads the status after the action and again if launch or import handling changed it, and builds the next tree. Compose renders that tree and sends actions back. The Java SDK retains rule validation, scheduling, engine work, storage and platform access.
 - Use App.remember for page-local drafts. Use App.persist for workspace state that should survive navigation. Keep the values serializable. Recreate handlers each frame. Reload transfers the data into a candidate runtime and retains the previous runtime if the candidate cannot render. Callbacks from retired runtimes are ignored.
 - In [Library](../luau/features/library), Luau chooses the filter, display order, selection and actions. The SDK returns ordered identifiers and fetches complete records in a batch around the visible grid. Stable string IDs preserve database precision. Selecting, sharing or restoring items uses the relevant IDs across the full collection.
 - Validate business rules in Java and cover them with SDK tests. Cover rendering, process integration and reload in the host. Keep automated tests outside the Luau workspace.

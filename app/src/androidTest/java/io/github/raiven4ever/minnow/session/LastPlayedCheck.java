@@ -10,6 +10,7 @@ import io.github.raiven4ever.minnow.training.ReducedMaterial;
 import java.io.IOException;
 
 final class LastPlayedCheck {
+    private static final String STANDARD = "Standard";
     private LastPlayedCheck() {}
 
     static void run(Context context, SharedPreferences prefs) throws IOException {
@@ -19,12 +20,12 @@ final class LastPlayedCheck {
             Practice host = controller.practice;
             host.bots.load();
             PlaySetup setup = host.setup;
-            setup.standard(false);
+            setup.choose(STANDARD, STANDARD, new Chess(), PlaySetup.Side.WHITE, true);
             require(host.settings.lastPlayed() == null, "Preview set the shortcut");
             replay(host, prefs);
-            setup.standard(true);
+            setup.choose("Fischer Random", "Fischer Random", Chess.parse(setup.shuffle()), PlaySetup.Side.WHITE, true);
             replay(host, prefs);
-            setup.material(ReducedMaterial.PAWNS);
+            setup.choose("set:PAWNS", "Kings and pawns", ReducedMaterial.PAWNS.start(), PlaySetup.Side.WHITE, true);
             replay(host, prefs);
             require("Kings and pawns".equals(setup.getOption().title()), "Lost combination name");
             Chess board = new Chess();
@@ -46,10 +47,11 @@ final class LastPlayedCheck {
         require(game.title().equals(host.store.training.pausedTitle()), "Wrong paused mode");
         games.commit(game, game, true);
         require(host.store.training.pausedTitle() == null, "Finished game still on Resume");
-        host.setup.standard(false);
+        host.setup.choose(STANDARD, STANDARD, new Chess(), PlaySetup.Side.WHITE, true);
         PlaySetup.LastPlayed recent = new GameSettings(Mobile.wrap(prefs)).lastPlayed();
         host.setup.reload(games.ratings());
-        recent.open(host.setup);
+        host.setup.choose(recent.skill(), recent.title(), Chess.parse(game.board().isRandom()
+                ? host.setup.shuffle() : recent.start()), recent.white() ? PlaySetup.Side.WHITE : PlaySetup.Side.BLACK, recent.rated());
         PlaySetup.Option setup = host.setup.getOption();
         require(setup.skill().equals(game.skill()) && setup.title().equals(game.title()), "Wrong mode");
         require(setup.rated() == game.rated() && (setup.side() == PlaySetup.Side.WHITE) == game.white(), "Wrong setup");

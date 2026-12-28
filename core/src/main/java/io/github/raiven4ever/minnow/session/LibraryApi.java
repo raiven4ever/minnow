@@ -12,13 +12,17 @@ final class LibraryApi {
         this.sdk = sdk;
         var library = sdk.practice.parent.library;
         var practice = sdk.practice;
-        sdk.command("library.browse", a -> sdk.practice.parent.navigation.library());
-        sdk.command("library.open", a -> practice.parent.navigation.saved(a.id(1)));
-        sdk.command("library.leave", a -> practice.parent.navigation.leaveLibrary());
+        sdk.command("library.load", a -> library.open(0));
+        sdk.command("library.open", a -> {
+            practice.parent.page(new TrainingController.Loading("Library"));
+            library.open(a.id(1));
+        });
+        sdk.command("library.close", a -> library.close());
+        sdk.command("library.resume", a -> library.resumeScreen());
         sdk.command("library.closeItem", a -> library.show(0));
         sdk.command("library.show", a -> library.show(a.id(1)));
         sdk.query("library.current", a -> item(data().find(screen().opened())));
-        sdk.query("library.query", a -> data().query(a.text(1), a.text(2), a.text(3)));
+        sdk.query("library.query", a -> String.join(",", data().query(a.text(1), a.text(2), a.text(3))));
         sdk.query("library.fetch", a -> map(ids(a), id -> item(data().find(id))));
         sdk.query("library.folders", a -> map(screen().data().collections(), name -> dict("name", name,
                 "count", data().items().stream().filter(i -> i.deleted() == 0 && i.collections().contains(name)).count())));
@@ -42,7 +46,7 @@ final class LibraryApi {
     }
 
     private void imports(LibraryController.Imports imports) {
-        sdk.command("library.newImport", a -> {
+        sdk.command("library.queueImport", a -> {
             if (a.text(1) == null) imports.start();
             else imports.start(sdk.document.apply(a.text(1)));
         });
@@ -76,8 +80,11 @@ final class LibraryApi {
         sdk.query("library.bookmarks", a -> map(sdk.practice.links, LibraryApi::link));
         sdk.query("library.available", a -> map(stars.available(), LibraryApi::link));
         sdk.command("library.mark", a -> stars.change(link(a.object(1)), a.flag(2), a.flag(3)));
-        sdk.command("library.saveBookmarks", a -> stars.save(a.object(1).flag("manual"), a.object(1).flag("recent"),
-                map(a.list(2), value -> link(new Args((Map<?, ?>) value)))));
+        sdk.command("library.saveBookmarks", a -> {
+            var saved = sdk.deliver;
+            stars.save(a.object(1).flag("manual"), a.object(1).flag("recent"),
+                    map(a.list(2), value -> link(new Args((Map<?, ?>) value))), () -> saved.accept(a.n(3), null));
+        });
     }
 
     static Object link(Bookmarks.Link b) {

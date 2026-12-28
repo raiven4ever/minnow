@@ -1,7 +1,7 @@
 --!strict
 local bind = require("./bridge").bind
 
-type Players = { saved: string?, white: string, black: string }
+type Players = { identified: boolean?, saved: string?, white: string, black: string }
 type Progress = { player: string, done: number, total: number }
 export type Session = {
     status: string,
@@ -26,6 +26,8 @@ export type Session = {
 }
 
 return {
+    restoreLaunch = bind("survival.restoreLaunch") :: () -> (),
+    readShare = bind("survival.readShare") :: () -> (),
     start = bind("survival.start") :: () -> (),
     import = bind("survival.import") :: (string) -> (),
     players = bind("survival.players") :: () -> Players,
@@ -36,5 +38,8 @@ return {
     promote = bind("survival.promote") :: (number) -> (),
     restart = bind("survival.restart") :: () -> (),
     next = bind("survival.next") :: () -> (),
+    suspend = bind("survival.suspend") :: () -> (),
+    restore = bind("survival.restore") :: () -> (),
+    resume = bind("survival.resume") :: () -> (),
     retry = bind("survival.retry") :: () -> (),
 }

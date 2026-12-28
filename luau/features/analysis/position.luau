@@ -1,7 +1,7 @@
 --!strict
+local Navigation = require("../navigation")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
-local Library = require("@minnow/library")
 local Recall = require("@minnow/recall")
 local Study = require("@minnow/study")
 local Editor = require("@minnow/editor")
@@ -42,7 +42,7 @@ local function tools(state: Study.State, close: () -> ())
     UI.section("Open")
     UI.column(function()
         UI.menu("Starting position", Study.start)
-        UI.menu("From library", Library.browse, { detail = "Choose a game or position" })
+        UI.menu("From library", Navigation.browse, { detail = "Choose a game or position" })
     end)
 end
 

@@ -7,6 +7,8 @@ import io.github.raiven4ever.minnow.training.AnalysisSession;
 final class SurvivalApi {
     SurvivalApi(Bindings sdk) {
         var host = sdk.practice.parent;
+        sdk.command("survival.restoreLaunch", a -> host.start(((Launch) sdk.state).saved()));
+        sdk.command("survival.readShare", a -> host.imports.read(((Launch) sdk.state).document()));
         sdk.command("survival.start", a -> host.start(null));
         sdk.command("survival.import", a -> host.imports.read(sdk.document.apply(a.text(1))));
         sdk.query("survival.players", a -> players((Choose) sdk.state));
@@ -16,12 +18,15 @@ final class SurvivalApi {
         sdk.command("survival.tap", a -> host.game().tap(a.n(1)));
         sdk.command("survival.promote", a -> host.game().promote(a.n(1)));
         sdk.command("survival.restart", a -> host.game().restart());
-        sdk.command("survival.next", a -> host.navigation.nextPosition());
+        sdk.command("survival.next", a -> host.attempts.nextPosition());
+        sdk.command("survival.suspend", a -> host.sessions.suspendGame());
+        sdk.command("survival.restore", a -> host.sessions.restore());
+        sdk.command("survival.resume", a -> host.sessions.resumeGame());
         sdk.command("survival.retry", a -> host.game().retryTurn());
     }
 
     private static Object players(Choose s) {
-        return dict("saved", s.saved(), "white", s.game().white, "black", s.game().black);
+        return dict("identified", s.game().identify(s.saved()), "saved", s.saved(), "white", s.game().white, "black", s.game().black);
     }
 
     private static Object progress(Importing s) {

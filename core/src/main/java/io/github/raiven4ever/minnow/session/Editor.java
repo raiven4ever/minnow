@@ -72,7 +72,7 @@ public final class Editor {
     public void jump(int index) {
         ply = Math.max(0, Math.min(index, line.size() - 1));
         draft.load(line.get(ply));
-        host.show(preview ? Practice.Page.LINE : Practice.Page.EDITOR);
+        host.signal(preview ? Practice.Change.LINE_SELECTED : Practice.Change.DRAFT_LOADED);
     }
 
     public void load(String text) {

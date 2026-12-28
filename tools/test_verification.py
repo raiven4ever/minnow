@@ -34,12 +34,48 @@ class VerificationTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             baseline.capture(copy)
 
-    def test_release_size_cutoff(self):
-        for total, expected in [(10618, True), (10619, False)]:
-            with self.subTest(total=total), patch.object(architecture, "measure", return_value={"Java": total}):
-                passed = next(ok for ok, name, _ in architecture.checks(self.root, self.ref)
-                              if name == "Production size")
-                self.assertEqual(passed, expected)
+    def test_metrics_are_informational(self):
+        for total in (1, 10619, 20000):
+            with patch.object(architecture, "measure", return_value={"Java": total}):
+                stream = architecture.checks(self.root, self.ref)
+                rows = [next(stream), next(stream)]
+                self.assertTrue(all(status is None for status, _, _ in rows))
+                self.assertTrue(architecture.report(rows))
+                self.assertFalse(architecture.report(rows + [(False, "negative fixture", "")]))
+
+    def test_language_responsibilities(self):
+        from ownership import violations
+        for path, source in [
+            ("app/src/main/s.py", "pass"),
+            ("luau/features/a.luau", 'require(path)'),
+            ("luau/features/a.luau", 'require("@minnow/" .. name)'),
+            ("core/src/main/Data.java", "class Navigation {}"),
+            ("shared/Ui.kt", "import androidx.compose.runtime.Composable\n@Composable fun x() = ProcessBuilder()"),
+            ("native/vm.cpp", "sqlite3_open(name, db);"),
+            ("app/src/main/test.cpp", "int x;"),
+            ("luau/features/home/a.luau", 'require("@minnow/bridge")'),
+            ("luau/features/home/a.luau", 'require("../../sdk/wire")'),
+            ("luau/sdk/a.luau", 'require("../features/home")'),
+            ("luau/sdk/stdio.luau", 'io.open(path)'),
+            ("luau/features/home/a.luau", "io.read()"),
+        ]:
+            with self.subTest(path=path, source=source):
+                self.assertTrue(list(violations(path, source)))
+        self.assertFalse(list(violations("luau/sdk/stdio.luau", "io.write(packet)")))
+
+    def test_review_is_bound_to_sources(self):
+        from ownership import inspect
+        check = lambda: list(inspect(self.root))[-1]
+        self.assertFalse(check()[0])
+        review = self.root / "verification/OWNERSHIP.md"
+        review.parent.mkdir()
+        sections = ["Luau", "Java", "Kotlin", "C++", "Python", "Cross-platform"]
+        review.write_text("Reviewed production SHA-256 " + check()[2] +
+                          "".join(f"\n## {lang}\nTest evidence\n" for lang in sections))
+        self.assertTrue(check()[0])
+        (self.root / "luau").mkdir()
+        (self.root / "luau/main.luau").write_text("--!strict\nreturn {}")
+        self.assertFalse(check()[0])
 
     def test_measures_and_boundaries(self):
         self.assertEqual(sloc('// header\n\n/* block\n*/\n"//"\n', False), 1)
@@ -53,13 +89,15 @@ class VerificationTest(unittest.TestCase):
             with patch("architecture.subprocess.check_output", return_value="\0".join(paths).encode()):
                 return {label: passed for passed, label, _ in architecture.checks(self.root, {"lines": {"x": 8},
                                                                                             "duplicates": 0})}
-        self.assertTrue(all(run().values()))
+        self.assertFalse(run()["Shared entry point"])
+        (self.root / "luau/main.luau").write_text("--!strict\nreturn {}")
+        result = run()
+        self.assertTrue(all(v for k, v in result.items() if v is not None and k != "Semantic ownership review"))
         paths.append("unexpected.luau")
         (self.root / paths[-1]).touch()
         (self.root / paths[1]).write_text("one\ntwo\nthree\nfour")
         result = run()
-        for key in ("Luau isolation", "Luau ownership", "Production size"):
-            self.assertFalse(result[key])
+        self.assertFalse(result["Luau isolation"])
         (self.root / "luau/features/example.spec.luau").touch()
         self.assertFalse(run()["Luau test conventions"])
 

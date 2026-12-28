@@ -79,18 +79,10 @@ public final class Workspace implements AutoCloseable {
         try {
             var frame = (Map<?,?>) Wire.decode(machine.step(sdk, event, data));
             var board = frame.get("board") instanceof Map<?,?> b ? position((String) b.get("value")) : null;
-            return new Frame(frame, board, wake());
+            return new Frame(frame, board, frame.get("wake") instanceof Number due ? due.longValue() : 0);
         } finally {
             running = false;
         }
-    }
-
-    private long wake() {
-        long now = System.currentTimeMillis();
-        if (sdk.state instanceof Home home) return home.nextDue(now);
-        if (sdk.state instanceof Practice.Screen p && p.page() == Practice.Page.DECK)
-            return sdk.practice.recall.getDeck().nextDue(now);
-        return 0;
     }
 
     private Position position(String source) {

@@ -1,6 +1,7 @@
 --!strict
 local bridge = require("./bridge")
 local bind = bridge.bind
+local frame = require("./frame")
 
 export type Item = {
     id: string,
@@ -31,13 +32,17 @@ type Action = () -> ()
 type Ids = {string}
 
 local library = {
-    browse = bind("library.browse") :: Action,
     open = bind("library.open") :: (string) -> (),
-    leave = bind("library.leave") :: Action,
+    load = bind("library.load") :: Action,
+    resume = bind("library.resume") :: Action,
+    close = bind("library.close") :: Action,
     closeItem = bind("library.closeItem") :: Action,
     show = bind("library.show") :: (string) -> (),
     current = bind("library.current") :: () -> Item?,
-    query = bind("library.query") :: ("all" | "trash" | "games" | "positions" | "folder", string?, string?) -> Ids,
+    query = function(kind: "all" | "trash" | "games" | "positions" | "folder", order: string?, folder: string?): Ids
+        local ids: string = bridge.call("library.query", kind, order, folder)
+        return if ids == "" then {} else string.split(ids, ",")
+    end,
     fetch = bind("library.fetch") :: (Ids) -> {Item},
     folders = bind("library.folders") :: () -> {{ name: string, count: number }},
     trashCount = bind("library.trashCount") :: () -> number,
@@ -45,8 +50,10 @@ local library = {
     bookmarks = bind("library.bookmarks") :: () -> {Bookmark},
     available = bind("library.available") :: () -> {Bookmark},
     mark = bind("library.mark") :: (Bookmark, boolean, boolean) -> (),
-    saveBookmarks = bind("library.saveBookmarks") :: (Preferences, {Bookmark}) -> (),
-    newImport = bind("library.newImport") :: (string?) -> (),
+    saveBookmarks = function(preferences: Preferences, links: {Bookmark}, saved: Action)
+        bridge.call("library.saveBookmarks", preferences, links, frame.register(saved, true))
+    end,
+    queueImport = bind("library.queueImport") :: (string?) -> (),
     importRequested = bind("library.importRequested") :: () -> boolean,
     input = bind("library.input") :: () -> string?,
     read = bind("library.read") :: (string) -> (),

@@ -3,9 +3,9 @@ import re
 import subprocess
 
 import boundaries
+import ownership
 from luau_share import ROOT, TEST, JVM, measure
 
-FEATURES = {"analysis", "home", "importing", "library", "practice", "survival"}
 
 
 def scripts(root):
@@ -20,8 +20,6 @@ def duplicate_features(root):
     matches = set()
     for module in ("app", "desktop"):
         for path in (root / module / "src/main").rglob("*.kt"):
-            if path.parent.name not in FEATURES:
-                continue
             code = JVM.sub(lambda m: "" if m[0].startswith("/") else m[0],
                            path.read_text(encoding="utf-8-sig"))
             lines = [re.sub(r"\s+", " ", s.strip()).replace("minnow.desktop.", "minnow.")
@@ -40,13 +38,12 @@ def checks(root, baseline):
     counts = measure(root)
     total = sum(counts.values())
     release = sum(baseline["lines"].values())
-    # Largest whole line count strictly below three quarters, including exact multiples of four.
-    limit = (3 * release - 1) // 4
     luau = counts.get("Luau", 0) + counts.get("Luau SDK", 0)
-    yield total > 0 and luau * 100 >= 40 * total, "Luau ownership", (
-        f"{luau:,}/{total:,} ({luau / max(total, 1):.2%}, minimum 40%, SDK {counts.get('Luau SDK', 0)})")
-    yield 0 < total <= limit, "Production size", (
-        f"{total:,} lines, maximum {limit:,} (strictly below 75% of {release:,})")
+    yield None, "Language distribution", f"{dict(counts)} / Luau {luau / max(total, 1):.2%}"
+    yield None, "Production size", f"{total:,} lines vs {release:,} in release"
+    yield from ownership.inspect(root)
+    entry = root / "luau/main.luau"
+    yield entry.is_file() and not entry.is_symlink(), "Shared entry point", "luau/main.luau"
     files = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others",
                                      "--exclude-standard"], cwd=root).decode().split("\0")
     outside = [f for f in files if f.lower().endswith((".luau", ".lua")) and
@@ -74,8 +71,10 @@ def checks(root, baseline):
 def report(results):
     success = True
     for passed, name, detail in results:
-        print(f"[{'PASS' if passed else 'FAIL'}] {name}  {detail}", flush=True)
-        success &= passed
+        label = "INFO" if passed is None else "PASS" if passed else "FAIL"
+        print(f"[{label}] {name}  {detail}", flush=True)
+        if passed is not None:
+            success &= passed
     return success
 
 

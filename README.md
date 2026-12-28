@@ -12,7 +12,7 @@ The working tree also includes a Library for PGNs and FENs, standalone Analysis,
 
 [Download the latest ARM64 APK](https://github.com/raiven4ever/minnow/releases/latest/download/Minnow.apk) · Android 7 or newer
 
-[Download the Windows x64 installer](https://github.com/raiven4ever/minnow/releases/latest) for Windows 10 or 11. The MSI includes Java and the chess engines. It is unsigned, so Windows may show a SmartScreen warning. Compare the result of `Get-FileHash .\Minnow-0.6.0-windows-x64.msi` with the matching SHA-256 file before installation.
+[Download the Windows x64 installer](https://github.com/raiven4ever/minnow/releases/latest) for Windows 10 or 11. The MSI includes Java and the chess engines. It is unsigned, so Windows may show a SmartScreen warning. Compare the result of `Get-FileHash .\Minnow-0.7.0-windows-x64.msi` with the matching SHA-256 file before installation.
 
 ## Sync a phone and PC
 
@@ -30,10 +30,10 @@ Use JDK 25 x64 and Python 3. The desktop and core builds run without an Android 
 .\desktop\gradlew.bat -p desktop build
 .\desktop\gradlew.bat -p core check
 py -3 tools/boundaries.py
-.\tools\windows.ps1 -Version 0.6.0
+.\tools\windows.ps1 -Version 0.7.0
 ```
 
-Packaging requires WiX 3.14 on PATH, curl and tar. The script verifies engine downloads, creates a runtime image, exercises all three engines with that runtime and builds the per-user MSI and checksum under `desktop/build/release-0.6.0`. Drop a PGN on Home to import into the Library. Ctrl+O starts a Survival import. Escape goes back and Left/Right navigate analysis.
+Packaging requires WiX 3.14 on PATH, curl and tar. The script verifies engine downloads, creates a runtime image, exercises all three engines with that runtime and builds the per-user MSI and checksum under `desktop/build/release-0.7.0`. Drop a PGN on Home to import into the Library. Ctrl+O starts a Survival import. Escape goes back and Left/Right navigate analysis.
 
 ## Development
 

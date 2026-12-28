@@ -11,9 +11,11 @@ final class StudyApi {
         var study = sdk.practice.parent.study;
         sdk.query("study.fen", a -> study.getPosition().fen());
         sdk.query("study.state", a -> state((StudyController.Study) sdk.state, sdk.practice.parent));
-        sdk.command("study.start", a -> sdk.practice.parent.navigation.analyze(new Chess(), true));
-        sdk.command("study.inspect", a -> sdk.practice.parent.navigation.inspect());
-        sdk.command("study.leave", a -> study.back());
+        sdk.command("study.start", a -> sdk.practice.parent.attempts.analyze(new Chess(), true));
+        sdk.command("study.inspect", a -> sdk.practice.parent.attempts.inspect());
+        sdk.command("study.close", a -> study.close());
+        sdk.command("study.suspend", a -> sdk.practice.parent.sessions.suspendStudy());
+        sdk.command("study.resume", a -> sdk.practice.parent.sessions.resumeStudy());
         sdk.command("study.previous", a -> study.previous());
         sdk.command("study.next", a -> study.next());
         sdk.command("study.first", a -> study.first());

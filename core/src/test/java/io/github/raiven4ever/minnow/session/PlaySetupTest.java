@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 public class PlaySetupTest {
     private static PlaySetup.Option option(Side side, Chess board) {
         return new PlaySetup.Option("Test", "Test", board, Rating.seed(null),
-                Bot.custom("Test", false, 4, 2500), side, false, "", false);
+                Bot.custom("Test", false, 4, 2500), side, false, false);
     }
 
     @Test public void fixedColorRespectsThePositionTurn() {

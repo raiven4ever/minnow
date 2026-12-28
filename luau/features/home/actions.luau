@@ -5,12 +5,22 @@ local Library = require("@minnow/library")
 local Survival = require("@minnow/survival")
 local Study = require("@minnow/study")
 
+local function current(): App.Home
+    local home = App.home()
+    if home.paused or (home.recent and not Library.preferences().recent) then
+        home.recent = nil
+    end
+    return home
+end
+
 local function replay()
+    local recent = App.home().recent
     App.prepare(function()
         if Play.paused() then
             Play.resume()
-        else
-            Play.replay()
+        elseif recent then
+            local fen = if recent.skill == "Fischer Random" then Play.shuffle() else recent.start
+            Play.setup(recent.skill, recent.title, fen, if recent.white then "white" else "black", recent.rated)
         end
     end, "play")
 end
@@ -19,11 +29,11 @@ local function play()
     local home = App.home()
     if home.paused then
         App.prepare(Play.resume, "play")
-    elseif home.recent and home.recent.standard then
+    elseif home.recent and Library.preferences().recent and home.recent.skill == "Standard" then
         replay()
     else
         App.prepare(function()
-            Play.standard(false)
+            Play.setup("Standard", "Standard", App.initialFen, "white", true)
         end, "play")
     end
 end
@@ -57,4 +67,4 @@ local function explore(square: number)
     Study.tap(square)
 end
 
-return { show = show, replay = replay, play = play, train = train, open = open, explore = explore }
+return { current = current, show = show, replay = replay, play = play, train = train, open = open, explore = explore }

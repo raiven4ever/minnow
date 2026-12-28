@@ -1,4 +1,5 @@
 --!strict
+local Navigation = require("../navigation")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Library = require("@minnow/library")
@@ -47,10 +48,10 @@ return function()
     group(links, draft.manual, true)
     group(links, draft.manual, false)
     if #links == 0 then
-        UI.menu("Open library", Library.browse, { detail = "Save a game or position to get started." })
+        UI.menu("Open library", Navigation.browse, { detail = "Save a game or position to get started." })
     end
     UI.space()
     UI.command("Save shortcuts", function()
-        Library.saveBookmarks(draft, links)
+        Library.saveBookmarks(draft, links, App.refresh)
     end, { primary = true })
 end

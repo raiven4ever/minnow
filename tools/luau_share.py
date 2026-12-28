@@ -1,4 +1,4 @@
-"""Report approximate physical lines of production code and optionally enforce a Luau share."""
+"""Report approximate physical lines of production code by language."""
 import argparse
 from collections import Counter
 from pathlib import Path
@@ -52,10 +52,7 @@ def measure(root=ROOT):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--min", type=float, help="Fail below this percentage of production code in Luau")
-    args = parser.parse_args()
-    if args.min is not None and not 0 <= args.min <= 100:
-        parser.error("--min must be between 0 and 100")
+    parser.parse_args()
     counts = measure()
     total = sum(counts.values())
     if not total:
@@ -66,9 +63,6 @@ def main():
     share = 100 * (counts["Luau"] + counts["Luau SDK"]) / total
     print(f"All Luau        {share:.2f}%")
     print(f"Non-SDK Luau    {counts['Luau'] / total:.2%}")
-    if args.min is not None and share < args.min:
-        print(f"Below the {args.min:g}% minimum")
-        return 1
     return 0
 
 

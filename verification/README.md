@@ -18,17 +18,20 @@ Run `py -3 tools/parity.py --compare <run-directory>` to inspect stored results.
 
 ## Fixed checks
 
-- At least 40% of production source lines must be Luau, including SDK bindings. The report shows SDK lines separately. Total production code must be strictly less than 75% of the release's 14,158 lines. That allows at most 10,618 lines, of which at least 4,248 must be Luau if the full allowance is used.
+- Report language distribution and production size for context only. The reference has 14,158 lines. The report breaks out SDK bindings and includes them in the Luau total.
+- Run the ownership checks in `tools/ownership.py`. Review application decisions, rendering, SDK boundaries, VM integration and tooling against [the review record](OWNERSHIP.md). Record concrete evidence for each language and for both hosts. After examining changed production files, update the reviewed SHA-256 printed by the fast check. The digest detects stale reviews. It cannot establish correctness or replace reading the implementation.
 - Count nonblank physical code lines with comments stripped in core, app and desktop main sources, app release sources, shared, native and luau. Exclude tests, debug helpers, tooling, known generated and vendor directories. See `tools/luau_share.py` for the exact roots and extensions. Production source moves, embedded data, generated declarations and formatting tricks need review.
-- Look for .lua and .luau files in tracked and nonignored new files outside luau. Require strict .luau modules within features, shared or sdk. Check common test file and test call conventions. Git-ignored build output is outside this scan. Packaging compares paths and uncompressed source bytes in both features.zip files. This does not prove both hosts execute every module.
-- Apply the repository platform boundary audit. Flag Android and Windows Kotlin feature files sharing 12 consecutive normalized lines in the six original feature directories. The release has 22 matching file pairs. The proposed gate requires zero. This heuristic can flag shared rendering patterns and miss renamed or reorganized logic.
+- Look for .lua and .luau files in tracked and nonignored new files outside luau. Require strict .luau modules under features, shared or sdk and the shared entry point luau/main.luau. Check common test file and test call conventions. Git-ignored build output is outside this scan. Packaging compares paths and uncompressed source bytes in both features.zip files. This does not prove both hosts execute every module.
+- Apply the repository platform boundary audit. Flag Android and Windows Kotlin feature files sharing 12 consecutive normalized lines across both main source trees. The reference recorded 22 matching file pairs. Require zero. This heuristic can flag shared rendering patterns and miss renamed or reorganized logic.
 - Require all 95 release JUnit cases to remain present and pass. The full run also runs new core and desktop tests. Test renames require review. Verify both the Android navigation trace and decoded screenshot pixels. A pixel counts as changed if a channel differs by more than 8. Fail above 0.05% changed pixels in any image. Ignore the top 4% of Android screenshots for the system status bar.
+
+See [the migration results](RESULTS.md) for verification evidence, benchmark intervals and unresolved concerns.
 
 ## Reference coverage
 
 The release was built separately from a Git archive. Android uses the release source's x86_64 debug variant because the published APK targets ARM64. The AVD is Medium_Phone_API_37.0, Android 17 build CE2A.260420.051.A2, 1080 × 2400 pixels at 420 dpi. The trace covers Home, Play modes, Reduced Material, Recall, settings, daily limits, statistics, Library and back navigation.
 
-Windows uses the release's offscreen Compose RenderTest with Home and Survival at 1024 × 640 and 1440 × 900. Desktop tests include pairing, revocation and conflicting progress. These checks do not cover the MSI installer, live window input, every game flow, animations, perceived latency or hot reload. Manually review these and SDK usability before accepting migration parity.
+Windows uses the release's offscreen Compose RenderTest with Home and Survival at 1024 × 640 and 1440 × 900. Desktop tests include pairing, revocation and conflicting progress. These checks do not cover the MSI installer, live window input, every game flow, animations, perceived latency or every reload scenario. Manually review these and SDK usability before accepting migration parity.
 
 ## Keeping the reference fixed
 

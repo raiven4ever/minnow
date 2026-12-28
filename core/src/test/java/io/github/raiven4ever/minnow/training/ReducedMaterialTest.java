@@ -1,6 +1,9 @@
 package io.github.raiven4ever.minnow.training;
 
 import io.github.raiven4ever.minnow.chess.Chess;
+import io.github.raiven4ever.minnow.sdk.Ranking;
+import java.util.ArrayList;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Random;
@@ -37,6 +40,12 @@ public class ReducedMaterialTest {
         for (String move : "a4 h5 a5 h4 a6 h3 axb7 hxg2 b8=Q".split(" "))
             position = position.play(position.resolve(move));
         assertEquals('Q', position.getBoard().charAt(1));
+    }
+
+    private static ReducedMaterial weakest(Map<ReducedMaterial, Rating> ratings, Random random) {
+        var scores = new ArrayList<Ranking.Score<ReducedMaterial>>();
+        ratings.forEach((group, rating) -> scores.add(new Ranking.Score<>(group, rating.points(), group.getPiecesPerSide())));
+        return Ranking.sampleMinimum(scores, random).key();
     }
 
     @Test public void weakestUsesActualPiecesAndIndependentRatings() {

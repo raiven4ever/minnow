@@ -4,7 +4,7 @@ import unittest
 
 import baseline
 from benchmark import device, report
-from benchmark_runtime import resources
+from benchmark_runtime import resources, assessment_exit
 
 
 def trial(value):
@@ -23,6 +23,25 @@ def dataset():
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_seed_requires_exact_database_and_explicit_success(self):
+        digest = "7" * 64
+        reply = "INSTRUMENTATION_RESULT: fixture_sha256=" + digest + "\nINSTRUMENTATION_CODE: -1"
+        self.assertTrue(device.seeded(reply, digest))
+        self.assertFalse(device.seeded(reply, "3" * 64))
+        self.assertFalse(device.seeded(reply.replace("-1", "0"), digest))
+        self.assertFalse(device.seeded("INSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0", digest))
+        self.assertFalse(device.seeded("", digest))
+
+    def test_advisory_verdict_requires_measurements(self):
+        data = dataset()
+        for pair in data["windows"]["pairs"]:
+            pair["rewrite"]["startup_ms"] = 5000
+        summary = report.analyze(data)
+        self.assertEqual(summary["status"], "regression")
+        self.assertEqual(assessment_exit(summary, "both"), 0)
+        data.pop("android")
+        self.assertEqual(assessment_exit(report.analyze(data), "both"), 2)
+
     def test_no_allowance_or_offset(self):
         data = dataset()
         self.assertEqual(report.analyze(data)["status"], "pass")

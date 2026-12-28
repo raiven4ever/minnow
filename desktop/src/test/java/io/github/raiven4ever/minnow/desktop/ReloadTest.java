@@ -40,7 +40,8 @@ public class ReloadTest {
         var controller = new TrainingController(platform, state -> {});
         var sdk = new Bindings(controller, true);
         String old = System.setProperty("minnow.workspace", root.toString());
-        try (var runtime = new Workspace(sdk, Lute::new, frames::add, errors::add)) {
+        try (var launcher = new Lute.Launcher();
+             var runtime = new Workspace(sdk, launcher, frames::add, errors::add)) {
             runtime.update(new TrainingController.Home("", 3, controller.practice.recall.getDeck(), null, null));
             try (var observer = new DesktopFeatures(runtime::load, errors::add)) {
                 var home = await("Play Standard");
@@ -74,7 +75,8 @@ public class ReloadTest {
         var controller = new TrainingController(platform, state -> active.get().update(state));
         var sdk = new Bindings(controller, true);
         var bundle = FeatureBundle.load(DesktopFeatures.packaged());
-        try (var runtime = new Workspace(sdk, Lute::new, frames::add, errors::add)) {
+        try (var launcher = new Lute.Launcher();
+             var runtime = new Workspace(sdk, launcher, frames::add, errors::add)) {
             active.set(runtime);
             EventQueue.invokeAndWait(() -> {
                 runtime.update(new TrainingController.Home("", 3, controller.practice.recall.getDeck(), null, null));
@@ -87,7 +89,15 @@ public class ReloadTest {
             });
             await("Fischer Random");
             var modes = await("Fischer Random");
-            click(runtime, modes, "Custom Positions");
+            click(runtime, modes, "Reduced Material");
+            click(runtime, await("Play weakest combination"), "Play weakest combination");
+            var weakest = await("Review game");
+            assertTrue(weakest.data().toString().contains("Kings and pawns"));
+            assertTrue(weakest.data().toString().contains("fewer pieces than the other tied combinations"));
+            click(runtime, weakest, "Review game");
+            var review = await("Start rated game");
+            EventQueue.invokeAndWait(() -> runtime.send(((Number) review.data().get("back")).intValue(), null));
+            click(runtime, await("Fischer Random"), "Custom Positions");
             click(runtime, await("Set up"), "Set up");
             var editor = await("Options");
             assertNotNull(editor.position());
@@ -96,8 +106,14 @@ public class ReloadTest {
             assertEquals("custom", custom.data().get("page"));
             EventQueue.invokeAndWait(() -> runtime.send(((Number) custom.data().get("back")).intValue(), null));
             await("Fischer Random");
-            var changed = withEditorShortcut(unpack());
+            var changed = withPracticeModeAndShortcut(unpack());
             EventQueue.invokeAndWait(() -> runtime.load(changed));
+            click(runtime, await("Black practice"), "Black practice");
+            var setup = await("The bot moves first.");
+            assertEquals("match", setup.data().get("page"));
+            assertTrue(setup.data().toString().contains("Start unrated game"));
+            assertTrue(setup.data().toString().contains("Black practice"));
+            EventQueue.invokeAndWait(() -> runtime.send(((Number) setup.data().get("back")).intValue(), null));
             click(runtime, await("Set up position"), "Set up position");
             assertEquals("editor", await("Use position").data().get("page"));
             assertTrue(errors.toString(), errors.isEmpty());
@@ -108,7 +124,7 @@ public class ReloadTest {
     }
 
     // Recompose the existing editor action and mode template in the temporary workspace only.
-    private static FeatureBundle withEditorShortcut(Path root) throws Exception {
+    private static FeatureBundle withPracticeModeAndShortcut(Path root) throws Exception {
         Path modes = root.resolve("features/play/modes.luau");
         var source = Files.readAllLines(root.resolve("features/play/sources.luau"));
         String binding = source.stream().filter(s -> s.contains("@minnow/editor")).findFirst().orElseThrow();
@@ -119,6 +135,13 @@ public class ReloadTest {
         String end = lines.stream().skip(start + 1L).filter(s -> s.startsWith("    end)")).findFirst().orElseThrow();
         lines.addAll(start, List.of(lines.get(start).replace("Custom Positions", "Set up position")
                 .replace("From your library or board editor", "Open the board editor"), action, end));
+        int standard = java.util.stream.IntStream.range(0, lines.size())
+                .filter(i -> lines.get(i).contains("From the starting position")).findFirst().orElseThrow();
+        var mode = lines.get(standard).replace("Standard", "Black practice")
+                .replace("From the starting position", "Unrated as Black");
+        var policy = lines.get(standard + 1).replace("Standard", "Black practice")
+                .replace("white", "black").replace("true", "false");
+        lines.addAll(standard, List.of(mode, policy, end));
         lines.add(1, binding);
         Files.write(modes, lines);
         return FeatureBundle.load(

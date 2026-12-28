@@ -9,6 +9,7 @@ public final class Args {
     Args(Map<?, ?> fields) { this.fields = Collections.unmodifiableMap(fields); }
     public String text(Object key) { return (String) fields.get(key.toString()); }
     public boolean flag(Object key) { return Boolean.TRUE.equals(fields.get(key.toString())); }
+    double number(Object key) { return ((Number) fields.get(key.toString())).doubleValue(); }
     public int n(Object key) { return ((Number) fields.get(key.toString())).intValue(); }
     long id(Object key) { return Long.parseLong(text(key)); }
     Args object(Object key) { return new Args((Map<?, ?>) fields.get(key.toString())); }
@@ -29,5 +30,4 @@ public final class Args {
         return values;
     }
     static String lower(Enum<?> value) { return value.name().toLowerCase(Locale.ROOT); }
-    static Practice.Page page(String name) { return Practice.Page.valueOf(name.toUpperCase(Locale.ROOT)); }
 }

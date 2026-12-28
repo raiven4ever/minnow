@@ -1,0 +1,35 @@
+# Semantic ownership review
+
+Reviewed production SHA-256 a03fef5b0cdf5ba3b2ee8e18a0f303645834b8412fb7f2914701e0962ecbca19
+
+The digest covers production sources in the verification roots. Review changed responsibilities before replacing it. A passing source scan alone cannot tell whether a new SDK method hides a workflow. Trace from user input through the binding to the resulting state, including cancellation and asynchronous completion.
+
+## Luau
+
+[main.luau](../luau/main.luau) selects views and registers actions. [Navigation](../luau/features/navigation.luau) prioritizes saved attempts over incoming documents, chooses the side for recognized imports, routes domain events and decides whether leaving Library resumes analysis, restores an attempt or goes Home. Home registers the refresh callback for sync. The play slice assigns the skill key, color, rating preference and starting position. Reduced Material chooses the lowest rating, breaks ties by piece count and randomizes remaining ties. These decisions can change without changing the host.
+
+The SDK modules translate typed operations into the binary protocol. The only direct stream access is in the Lute bootstrap. Its native module imports supply the compiler and standard streams. Workspace modules run through the archive resolver. Review future changes to the bootstrap separately from ordinary feature imports.
+
+## Java
+
+The session package retains state for chess positions, engine jobs, paused attempts, analysis timelines, storage and synchronization. Bindings expose domain data and events. For example, PlaySetup parses or accepts an initial board, finds an eligible opponent and validates rating eligibility. Ranking.sampleMinimum accepts numeric scores with no knowledge of materials or ratings. The feature supplies the two criteria in order and explains ties. The Windows host test opens the initially tied combinations and verifies the lowest piece count and explanation. The selection of a specific mode and its menu entry are in the play slice. Library supplies ordered IDs and batch reads. Decimal IDs cross the grid boundary as a delimited string, preserving 64-bit values. Kotlin reports the visible range. Luau requests an initial 16 records, then adjusts for viewport size and scroll position. Play-only preparation skips bookmark reads and preserves loaded links until a catalog refresh. Session snapshots contain resource facts and a source item ID. There is no return-screen callback in StudyController.
+
+Review the controller boundary particularly closely. Java still publishes loading, failure and domain records and has release-era names such as Home and Screen. Changing their contents, the rules that validate a move or the scheduling algorithm requires SDK tests. Adding a destination, deciding a tie policy or assembling a screen belongs in Luau. Check that future domain events describe what happened without naming a destination.
+
+## Kotlin
+
+Shared Compose code renders the supplied node hierarchy, chessboard, controls, animations and dialogs. Layout and board data come from the frame. The promotion picker maps native input to piece indices. Platform hosts forward back, file, window and sync events. A page key resets Compose state. Neither host compares that key to a destination to choose a workflow.
+
+## C++
+
+The native bridge loads the runtime and archive, registers the invocation boundary, applies execution limits and returns encoded results and errors through JNI. It has no storage, chess or rendering implementation. The Windows Lute process uses the same encoded calls. The Java launcher starts one transport alongside window initialization. Only Workspace hands it a module bundle. A reload gets a fresh process, and closing the launcher retires any unused pending child. Both reload tests use this factory.
+
+## Python
+
+Build scripts package and analyze the workspace. Verification checks source boundaries and artifact contents, runs the release cases and compares the trace and rendered images. The benchmark runner builds isolated copies and records observations. Neither distribution requires a Python interpreter at runtime.
+
+## Cross-platform
+
+Both hosts consume the same main module, typed bindings, Java core and Compose renderer. MainActivity handles Android lifecycle, intents and permissions. The desktop window handles file drops, keyboard events and the development watcher. The reload integration test composes an editor shortcut and an unrated game as Black in a temporary copy. The example changes only Luau workspace content. See [the development guide](../docs/LUAU.md).
+
+This review concerns responsibility allocation. The separate parity check covers only the routes and image sizes listed in [the verification guide](README.md). It cannot establish exhaustive parity for every possible game, saved database or interaction.

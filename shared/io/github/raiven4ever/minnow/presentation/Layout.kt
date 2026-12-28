@@ -73,14 +73,17 @@ private fun RowScope.Inline(node: Node) {
 private fun Node.Grid() {
     val state = rememberLazyGridState()
     val entries = children()
-    val keys = list("keys")
+    val identities = text("keys")
+    val keys = remember(identities) { if (identities.isEmpty()) emptyList() else identities.split(',') }
     val start = number("start")
     val limit = number("limit")
     val loaded = limit - start
     val request by remember(state, start, limit, keys.size) {
         derivedStateOf {
             val first = state.firstVisibleItemIndex
-            if ((start > 0 && first < start + 12) || (limit < keys.size && first >= limit - 24)) first else null
+            val last = state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
+            val nearEdge = (start > 0 && first < start + 6) || (limit < keys.size && last >= limit - 4)
+            if (nearEdge) listOf(first, last - first + 1) else null
         }
     }
     LaunchedEffect(request) { request?.let { send(it) } }

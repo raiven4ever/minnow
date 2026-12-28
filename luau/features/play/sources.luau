@@ -1,4 +1,5 @@
 --!strict
+local Navigation = require("../navigation")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Library = require("@minnow/library")
@@ -34,7 +35,7 @@ local function sources(opening: boolean)
         end
     end
     if #ids == 0 then
-        UI.menu("Open library", Library.browse, { detail = "Save a game to get started." })
+        UI.menu("Open library", Navigation.browse, { detail = "Save a game to get started." })
     elseif #ids <= 24 then
         rows(ids)
     else
@@ -56,7 +57,7 @@ return function()
         end
     end)
     if not opening then
-        UI.pair("Library", Library.browse, "Set up", function()
+        UI.pair("Library", Navigation.browse, "Set up", function()
             Editor.fresh(nil)
         end)
     end

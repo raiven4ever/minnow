@@ -54,7 +54,10 @@ class MainActivity : ComponentActivity() {
         val platform = Mobile(this)
         controller = TrainingController(platform) { workspace.update(it) }
         sync = PeerSync(platform, controller.sync, null) {
-            runOnUiThread { if (!isDestroyed && frame?.data?.get("page") == "home") controller.home("") }
+            runOnUiThread {
+                val event = frame?.data?.get("synced") as? Number
+                if (!isDestroyed && event != null) workspace.send(event.toInt(), null)
+            }
         }
         val sdk = Bindings(controller, false)
         sdk.connect(sync)
@@ -123,7 +126,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (PgnInput.hasShare(intent)) controller.imports.read { PgnInput.payload(this, intent) }
+        if (PgnInput.hasShare(intent)) controller.open(null) { PgnInput.payload(this, intent) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

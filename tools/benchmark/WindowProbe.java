@@ -15,7 +15,7 @@ public final class WindowProbe {
         return task.get();
     }
 
-    private static AccessibleContext find(Accessible node, String label) {
+    private static AccessibleContext find(Accessible node, String label, boolean actionable) {
         if (node == null) return null;
         AccessibleContext context = node.getAccessibleContext();
         if (context == null) return null;
@@ -24,21 +24,36 @@ public final class WindowProbe {
         if ((label.equals(title) || label.equals(desc) || (desc != null && desc.startsWith(label + " "))
                 || (title != null && title.startsWith(label + ",")))
                 && context.getAccessibleStateSet().contains(AccessibleState.ENABLED)
-                && context.getAccessibleStateSet().contains(AccessibleState.SHOWING)) return context;
+                && context.getAccessibleStateSet().contains(AccessibleState.SHOWING)) {
+            if (!actionable) return context;
+            // Compose can expose the text and its button as separate accessibility nodes.
+            var owner = context;
+            for (int depth = 0; owner != null && depth < 4; depth++) {
+                var action = owner.getAccessibleAction();
+                if (action != null && action.getAccessibleActionCount() > 0
+                        && owner.getAccessibleStateSet().contains(AccessibleState.ENABLED)) return owner;
+                var parent = owner.getAccessibleParent();
+                owner = parent == null ? null : parent.getAccessibleContext();
+            }
+        }
         for (int i = 0; i < context.getAccessibleChildrenCount(); ++i) {
-            var result = find(context.getAccessibleChild(i), label);
+            var result = find(context.getAccessibleChild(i), label, actionable);
             if (result != null) return result;
         }
         return null;
     }
 
-    private static AccessibleContext waitFor(String label) throws Exception {
+    private static AccessibleContext waitFor(String label, boolean actionable) throws Exception {
         long deadline = System.nanoTime() + 30_000_000_000L;
         do {
             var found = edt(() -> {
                 if (window == null) for (Frame f : Frame.getFrames())
-                    if ("Minnow".equals(f.getTitle()) && f.isShowing()) window = f;
-                return window == null ? null : find(window, label);
+                    if ("Minnow".equals(f.getTitle()) && f.isShowing()) {
+                        window = f;
+                        window.toFront();
+                        window.requestFocus();
+                    }
+                return window == null ? null : find(window, label, actionable);
             });
             if (found != null) return found;
             Thread.sleep(5);
@@ -77,33 +92,45 @@ public final class WindowProbe {
 
     private static void action(String from, String to, String metric) throws Exception {
         Thread.sleep(250);
-        var control = waitFor(from);
+        var control = waitFor(from, true);
+        if (!window.isActive()) {
+            edt(() -> { window.toFront(); window.requestFocus(); return null; });
+            Thread.sleep(200);
+        }
         Rectangle box = bounds(control);
         BufferedImage prior = capture(box);
         var action = edt(control::getAccessibleAction);
         if (action == null) throw new IOException("No action on " + from);
         long start = System.nanoTime();
         if (!edt(() -> action.doAccessibleAction(0))) throw new IOException("Rejected " + from);
-        var ready = waitFor(to);
-        while (!changed(prior, capture(box)) || (!metric.isEmpty() && !metric.equals("board_ms") && !painted(capture(bounds(ready))))) {
+        var target = waitFor(to, false);
+        long refresh = System.nanoTime() + 250_000_000L;
+        while (!changed(prior, capture(box)) || (!metric.isEmpty() && !metric.equals("board_ms") && !painted(capture(bounds(target))))) {
             if (System.nanoTime() - start > 15_000_000_000L) throw new IOException("No visible change at " + from);
+            // An asynchronous load can replace an accessibility node before its first paint.
+            if (System.nanoTime() >= refresh) {
+                target = waitFor(to, false);
+                refresh = System.nanoTime() + 250_000_000L;
+            }
             Thread.sleep(4);
         }
         double ms = (System.nanoTime() - start) / 1e6;
+        var ready = target;
         if (metric.equals("board_ms") && !edt(() -> ready.getAccessibleStateSet().contains(AccessibleState.SELECTED)))
             throw new IOException("Square did not become selected " + to);
         if (!metric.isEmpty()) System.out.println("OBS " + metric + " " + ms);
     }
 
     private static void measure(int count) throws Exception {
-        var play = waitFor("Play Standard");
+        var play = waitFor("Play Standard", true);
         robot = new Robot();
         Rectangle button = bounds(play);
         long deadline = System.nanoTime() + 10_000_000_000L;
         for (;;) {
             var image = capture(button);
             if ((image.getRGB(14, image.getHeight()/2) & 0xffffff) == 0x395f3b) break;
-            if (System.nanoTime() > deadline) throw new IOException("Home did not paint " + button);
+            if (System.nanoTime() > deadline) throw new IOException("Home did not paint " + button
+                    + " observed RGB " + Integer.toHexString(image.getRGB(14, image.getHeight()/2) & 0xffffff));
             Thread.sleep(5);
         }
         System.out.println("OBS ready_epoch_ms " + System.currentTimeMillis());

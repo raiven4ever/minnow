@@ -90,11 +90,9 @@ public final class Recall {
     public void refresh() {
         host.work(store::load, data -> {
             deck = data;
-            host.show(Practice.Page.DECK);
+            host.signal(Practice.Change.DECK_LOADED);
         });
     }
-
-    public void leave() { host.parent.home(""); }
 
     void clock(boolean start) {
         long now = Platform.millis();
@@ -138,7 +136,7 @@ public final class Recall {
         started = 0;
         response = answers.isPresent() ? "" : "Saved answer unavailable · ungraded";
         clock(host.visible);
-        host.show(Practice.Page.REVIEW);
+        host.signal(Practice.Change.CARD_DRAWN);
     }
 
     private void answer(Chess.Move move) {
@@ -171,7 +169,7 @@ public final class Recall {
             return store.load();
         }, updated -> {
             deck = updated;
-            host.show(Practice.Page.DECK);
+            host.signal(Practice.Change.DECK_LOADED);
         });
     }
 
@@ -189,11 +187,11 @@ public final class Recall {
         public void prepare(List<Library.Item> items, boolean white) {
             batch = new ArrayList<>(items);
             bottom = white;
-            host.parent.cards.pause();
+            host.parent.sessions.pause();
             progress = "";
             Library.Item first = items.get(0);
             status = new Progress(first.title(), first.fen(), 0, 0);
-            host.show(Practice.Page.ADD);
+            host.signal(Practice.Change.BATCH_SELECTED);
         }
 
         public void position(Chess source, boolean white) {
@@ -204,12 +202,12 @@ public final class Recall {
 
         void cancel() {
             batch = Collections.emptyList();
-            host.parent.cards.resume();
+            host.parent.sessions.finishBatch();
         }
 
         public void retry() {
             if (host.jobs.busy()) return;
-            host.show(Practice.Page.PREPARE);
+            host.signal(Practice.Change.ENROLLMENT_STARTED);
             List<Library.Item> work = batch;
             boolean white = bottom;
             host.jobs.work(ticket -> new Enrollment(host, store).add(work, white, ticket, next -> {
@@ -258,7 +256,7 @@ public final class Recall {
                 return store.load();
             }, data -> {
                 deck = data;
-                host.show(Practice.Page.DECK);
+                host.signal(Practice.Change.DECK_LOADED);
             });
         }
 
@@ -266,7 +264,7 @@ public final class Recall {
             host.work(() -> {
                 store.change(id, delete);
                 return store.load();
-            }, data -> { deck = data; host.show(Practice.Page.HISTORY); });
+            }, data -> { deck = data; host.signal(Practice.Change.CARD_CHANGED); });
         }
     }
 }

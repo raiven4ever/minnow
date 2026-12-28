@@ -1,4 +1,5 @@
 --!strict
+local Navigation = require("../navigation")
 local App = require("@minnow/app")
 local Library = require("@minnow/library")
 
@@ -63,7 +64,7 @@ local function leave(browser: Browser)
         browser.folder = ""
         browser.trash = false
     else
-        Library.leave()
+        Navigation.leaveLibrary()
     end
 end
 

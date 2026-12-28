@@ -10,20 +10,35 @@ export type Page = "home" | "shortcuts" | "library" | "choose" | "importing" | "
 export type Home = {
     paused: string?,
     positions: number,
+    nextDue: number,
     message: string,
-    recent: { standard: boolean, title: string, detail: string, start: string }?,
+    recent: { skill: string, title: string, start: string, white: boolean, rated: boolean }?,
 }
+
+export type Score = { key: number, primary: number, secondary: number }
 
 type Action = () -> ()
 type File = (string) -> ()
 local app = {
+    sampleMinimum = bridge.bind("sampleMinimum") :: ({Score}) -> {
+        key: number, primaryTies: number, finalTies: number,
+    },
     desktop = bridge.call("desktop") :: boolean,
     initialFen = bridge.call("initialFen") :: string,
     status = frame.status,
+    sessions = bridge.bind("sessions") :: () -> {
+        study: boolean, suspended: boolean, item: string?,
+        library: boolean, playing: boolean, saved: boolean,
+    },
     page = function(): Page return frame.status().page :: Page end,
-    go = bridge.bind("go") :: (Page) -> (),
+    go = frame.navigate :: (Page) -> (),
     home = bridge.bind("home") :: () -> Home,
     refresh = bridge.bind("refresh") :: Action,
+    refreshWithMessage = bridge.bind("refresh") :: (string) -> (),
+    launch = bridge.bind("launch") :: () -> { restored: boolean, playing: boolean, shared: boolean },
+    onSync = function(action: Action)
+        frame.set("synced", frame.register(action))
+    end,
     share = bridge.bind("share") :: ({string}) -> (),
     copy = bridge.bind("copy") :: (string) -> (),
     remember = frame.remember,
@@ -32,6 +47,10 @@ local app = {
     onBack = frame.onBack,
     run = frame.run,
 }
+
+function app.wake(time: number)
+    frame.set("wake", time)
+end
 
 function app.tick(interval: number)
     frame.set("tick", interval)

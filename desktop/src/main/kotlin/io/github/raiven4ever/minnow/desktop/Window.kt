@@ -15,16 +15,16 @@ import java.nio.file.Path
 
 internal val LocalWindow = staticCompositionLocalOf<java.awt.Window> { error("No window") }
 
-private class DesktopSession(val platform: Windows) : AutoCloseable {
+private class DesktopSession(val platform: Windows, launcher: Lute.Launcher) : AutoCloseable {
     var frame by mutableStateOf<Workspace.Frame?>(null)
     var problem by mutableStateOf<String?>(null)
     var pick by mutableStateOf<((String) -> Unit)?>(null)
     private val controller = TrainingController(platform, ::update)
     private val sync = PeerSync(platform, controller.sync, ComputerIdentity.load(platform)) {
-        EventQueue.invokeLater { if (frame?.data?.get("page") == "home") controller.home("") }
+        EventQueue.invokeLater { dispatch("synced") }
     }
     private val sdk = Bindings(controller, true)
-    private val workspace: Workspace = Workspace(sdk, ::Lute, { frame = it }, ::failed)
+    private val workspace: Workspace = Workspace(sdk, launcher, { frame = it }, ::failed)
     private val loader = DesktopFeatures(workspace::load, ::failed)
 
     init {
@@ -87,8 +87,13 @@ private class DesktopSession(val platform: Windows) : AutoCloseable {
     }
 }
 
-fun main() = application {
-    val session = remember { DesktopSession(Windows.open()) }
+fun main() = Lute.Launcher().use { launcher ->
+    application { MinnowWindow(launcher) }
+}
+
+@Composable
+private fun ApplicationScope.MinnowWindow(launcher: Lute.Launcher) {
+    val session = remember { DesktopSession(Windows.open(), launcher) }
     val state = rememberWindowState(width = 1200.dp, height = 820.dp)
     Window(onCloseRequest = ::exitApplication, title = "Minnow", state = state, onPreviewKeyEvent = session::key) {
         DisposableEffect(window) {

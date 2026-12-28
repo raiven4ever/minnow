@@ -26,11 +26,11 @@ final class EditorApi {
         sdk.command("editor.jump", a -> e.jump(a.n(1)));
         sdk.command("editor.select", a -> e.select(e.view().choices().stream().filter(l -> l.key().equals(a.text(1)))
                 .findFirst().orElseThrow(IllegalArgumentException::new)));
-        var navigation = sdk.practice.parent.navigation;
+        var attempts = sdk.practice.parent.attempts;
         sdk.command("editor.edit", a -> e.edit());
         sdk.query("editor.play", a -> e.validated(board -> e.prepare(board, PlayApi.side(a.text(1)))));
-        sdk.command("editor.analyze", a -> e.validated(board -> navigation.analyze(board, draft.view().bottom())));
-        sdk.command("editor.survive", a -> e.validated(navigation::standalone));
+        sdk.command("editor.analyze", a -> e.validated(board -> attempts.analyze(board, draft.view().bottom())));
+        sdk.command("editor.survive", a -> e.validated(attempts::standalone));
         sdk.command("editor.save", a -> {
             var done = sdk.deliver;
             e.validated(board -> e.save(board, a.text(1), a.flag(2), id -> done.accept(a.n(3), id.toString())));
