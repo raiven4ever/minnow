@@ -66,7 +66,7 @@ class BoardTest {
             listOf(mapOf("kind" to "square", "from" to square, "brush" to mapOf("color" to color))))
         val position = mapOf("pieces" to Chess().board, "arrow" to mapOf("from" to 32, "to" to 39))
         val a = Node(frame, runtime, mapOf("id" to "a", "position" to position, "theme" to theme,
-            "tap" to 1, "move" to 2, "cancel" to 3, "movable" to "white",
+            "tap" to 1, "move" to 2, "cancel" to 3, "annotate" to 4, "movable" to "white",
             "destinations" to mapOf("52" to listOf(36)),
             "layers" to listOf(layer("under", 0, 0xffff0000L), layer("over", 0, 0xff008800L))))
         val blue = mapOf("kind" to "arrow", "from" to 24, "to" to 31,
@@ -85,9 +85,13 @@ class BoardTest {
                 val pixels = ImageIO.read(ByteArrayInputStream(checkNotNull(image.encodeToData()).bytes))
                 assertEquals(0xff008800.toInt(), pixels.getRGB(20, 20))
                 assertEquals(0xff0000ff.toInt(), pixels.getRGB(620, 300))
-                for (y in 176..183) assertEquals(0xffe5a000.toInt(), pixels.getRGB(100, y))
+                // Default gold at 80% opacity over a light square.
+                for (y in 176..183) {
+                    val color = java.awt.Color(pixels.getRGB(100, y))
+                    assertTrue(color.red in 229..232 && color.green in 174..177 && color.blue in 46..49)
+                }
                 assertEquals(0xff2563eb.toInt(), pixels.getRGB(500, 180))
-                assertEquals(0xffe5a000.toInt(), pixels.getRGB(500, 140))
+                assertNotEquals(0xffe5a000.toInt(), pixels.getRGB(500, 140))
                 // The shaft meets the tile directly, without a white stroke.
                 for (y in 172..188) assertTrue((pixels.getRGB(100, y) and 0xff) <= 0xee)
                 assertEquals(0xffeeeeee.toInt(), pixels.getRGB(20, 100))
@@ -108,6 +112,15 @@ class BoardTest {
             assertEquals(36, (move["to"] as Number).toInt())
             drag(180f, 140f)
             assertEquals(listOf(2, 3), inputs.map { it.first })
+            val right = androidx.compose.ui.input.pointer.PointerButton.Secondary
+            scene.sendPointerEvent(PointerEventType.Press, Offset(20f, 100f), button = right)
+            scene.sendPointerEvent(PointerEventType.Move, Offset(100f, 180f))
+            scene.sendPointerEvent(PointerEventType.Release, Offset(100f, 180f), button = right)
+            scene.render().close()
+            assertEquals(listOf(2, 3, 4), inputs.map { it.first })
+            val arrow = inputs.last().second as Map<*, *>
+            assertEquals(16, (arrow["from"] as Number).toInt())
+            assertEquals(34, (arrow["to"] as Number).toInt())
         } finally {
             scene.close()
             runtime.close()

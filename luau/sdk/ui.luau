@@ -255,7 +255,7 @@ end
 
 -- A primary board occupies the desktop pane. Additional boards are inline on both hosts.
 function ui.board(board: Board.Spec)
-    frame.set("board", board)
+    frame.set("board", Board.withDrawing(board))
     emit("board", { primary = true })
 end
 

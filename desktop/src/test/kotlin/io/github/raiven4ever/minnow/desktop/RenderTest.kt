@@ -69,6 +69,13 @@ class RenderTest {
                 file.writeBytes(checkNotNull(image.encodeToData()).bytes)
                 check(file.length() > 10000)
             }
+            val board = checkNotNull(frame).data["board"] as Map<*, *>
+            workspace.send((board["annotate"] as Number).toInt(), mapOf("from" to 12, "to" to 28))
+            val annotated = checkNotNull(frame).data["board"] as Map<*, *>
+            check(annotated["position"] == board["position"])
+            val layer = (annotated["layers"] as List<*>).last() as Map<*, *>
+            val arrow = (layer["marks"] as List<*>).single() as Map<*, *>
+            check(arrow["kind"] == "arrow")
         } finally {
             scene.close()
             workspace.close()

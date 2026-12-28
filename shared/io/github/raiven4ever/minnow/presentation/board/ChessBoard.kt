@@ -68,7 +68,7 @@ private const val FADE_DURATION = .45f
 private const val HEAD_LENGTH = .56f
 private const val HEAD_RADIUS = .34f
 private const val SHAFT_RADIUS = .12f
-private const val ARROW_FILL = 0xffe5a000
+private const val ARROW_FILL = 0xcce5a000
 private const val MARK_FILL = 0xef007458
 
 private val names = mapOf('K' to "king", 'Q' to "queen", 'R' to "rook",

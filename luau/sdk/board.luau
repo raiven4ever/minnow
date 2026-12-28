@@ -70,6 +70,39 @@ function board.new(id: string, position: Position, options: Options?): Spec
     }
 end
 
+-- Primary boards share drawing behavior. Leave custom drawing handlers in control.
+function board.withDrawing(spec: Spec): Spec
+    if spec.annotate then
+        return spec
+    end
+    local pieces = spec.position.pieces or spec.position.fen or ""
+    local state = frame.remember("annotations/" .. spec.id, function()
+        return { pieces = pieces, marks = {} :: {Mark} }
+    end)
+    if state.pieces ~= pieces then
+        state.pieces, state.marks = pieces, {}
+    end
+    local result = table.clone(spec)
+    if #state.marks > 0 then
+        local layers: {Layer} = if spec.layers then table.clone(spec.layers) else {}
+        layers[#layers + 1] = { plane = "over", marks = state.marks }
+        result.layers = layers
+    end
+    result.annotate = frame.register(function(input: Input)
+        for index, mark in state.marks do
+            if mark.from == input.from and mark.to == input.to then
+                table.remove(state.marks, index)
+                return
+            end
+        end
+        state.marks[#state.marks + 1] = {
+            kind = if input.from == input.to then "ring" else "arrow",
+            from = input.from, to = input.to,
+        }
+    end)
+    return result
+end
+
 function board.still(fen: string, bottom: boolean?, options: Options?): Spec
     return board.new(fen, { fen = fen, bottom = bottom }, options)
 end

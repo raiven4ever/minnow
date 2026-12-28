@@ -68,7 +68,7 @@ public class ReloadTest {
         }
     }
 
-    @Test public void mapComposesAnnotationsWithoutMovingThePosition() throws Exception {
+    @Test public void drawingOnAnalysisDoesNotMovePieces() throws Exception {
         Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
         var platform = new Windows(temp.newFolder("store").toPath(), Path.of("."));
         var active = new java.util.concurrent.atomic.AtomicReference<Workspace>();
@@ -83,17 +83,20 @@ public class ReloadTest {
                 runtime.load(bundle);
             });
             click(runtime, await("Play Standard"), "Analysis");
-            click(runtime, await("Tools"), "Tools");
-            click(runtime, await("Move map"), "Move map");
-            var map = await("16 destinations");
-            sendBoard(runtime, map, "tap", 52);
-            var selected = await("e2 - 2 destinations");
-            sendBoard(runtime, selected, "annotate", Map.of("from", 52, "to", 36));
+            var start = await("Starting position");
+            var arrow = Map.of("from", 52, "to", 36);
+            sendBoard(runtime, start, "annotate", arrow);
             var drawn = await("kind=arrow");
-            click(runtime, drawn, "Clear");
-            click(runtime, await("16 destinations"), "Done");
-            var original = await("Starting position");
-            assertEquals("study", ((Map<?, ?>) original.data().get("board")).get("id"));
+            assertTrue(drawn.data().toString().contains("Starting position"));
+            sendBoard(runtime, drawn, "annotate", arrow);
+            var erased = await("Starting position");
+            assertFalse(erased.data().toString().contains("kind=arrow"));
+            sendBoard(runtime, erased, "annotate", Map.of("from", 36, "to", 36));
+            sendBoard(runtime, await("kind=ring"), "tap", 52);
+            var selected = await("selected=52");
+            assertTrue(selected.data().toString().contains("kind=ring"));
+            sendBoard(runtime, selected, "tap", 36);
+            assertFalse(await("e2e4").data().toString().contains("kind=ring"));
             assertTrue(errors.toString(), errors.isEmpty());
         } finally {
             controller.close();

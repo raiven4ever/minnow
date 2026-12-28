@@ -1,6 +1,6 @@
 # Semantic ownership review
 
-Reviewed production SHA-256 b446cce492eb96d6293aba713b7441ca6743c3b5f1e3838831305e62096b0ca6
+Reviewed production SHA-256 1cefde52ea072a4e5d3a748f5bccd3f84adb7151aa958ae11ae8939596f283f2
 
 The digest covers production sources in the verification roots. Review changed responsibilities before replacing it. A passing source scan alone cannot tell whether a new SDK method hides a workflow. Trace from user input through the binding to the resulting state, including cancellation and asynchronous completion.
 
@@ -38,4 +38,4 @@ This review concerns responsibility allocation. The separate parity check covers
 
 Traced all four placements (primary pane, inline, menu, Library card) to Node.Board. Only ChessBoard.kt draws board squares and piece sprites. The same fill-only arrow path (default #E5A000) draws recommendations, gesture previews and annotations. The host artwork adapters rasterize individual assets. Native pointer handling resolves a square and reports input through registered events. Each composition owns its gesture, playback and motion. The bounded shared atlas only holds images.
 
-The Java Workspace now transports an opaque frame. It no longer chooses a position by a feature name. BoardApi supplies domain snapshots, legal moves and placement editing. BoardGeometry and BoardMotion calculate coordinates and move paths, including the rook in Fischer Random. Luau chooses session actions, editable tools, side, orientation, replay, annotations and their lifetime. The Analysis Move map consumes the ordinary position, marks and event API. There is no host branch or SDK endpoint for that visualization. No changes to the interpreter or platform service boundary.
+The Java Workspace now transports an opaque frame. It no longer chooses a position by a feature name. BoardApi supplies domain snapshots, legal moves and placement editing. BoardGeometry and BoardMotion calculate coordinates and move paths, including the rook in Fischer Random. Luau chooses session actions, editable tools, side, orientation, replay, annotations and their lifetime. The shared Luau board adapter toggles a separate annotation layer for each primary board. Native input distinguishes secondary clicks and touch holds from regular moves. The renderer applies the default 80% opacity to gold arrows and preserves custom brushes. No changes to the interpreter or platform service boundary.

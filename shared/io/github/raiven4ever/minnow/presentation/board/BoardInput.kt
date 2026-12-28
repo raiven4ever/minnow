@@ -1,7 +1,6 @@
 package io.github.raiven4ever.minnow.presentation.board
 
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.*
@@ -39,7 +38,12 @@ internal fun Node.acceptTap(position: Position, square: Int): Boolean {
 
 internal suspend fun PointerInputScope.track(g: Gesture, position: Position, latest: () -> Node, ready: () -> Boolean) {
     awaitEachGesture {
-        val down = awaitFirstDown(false, PointerEventPass.Initial)
+        // awaitFirstDown can filter secondary mouse presses on desktop.
+        var press = awaitPointerEvent(PointerEventPass.Initial)
+        while (press.changes.none { it.changedToDownIgnoreConsumed() }) {
+            press = awaitPointerEvent(PointerEventPass.Initial)
+        }
+        val down = press.changes.singleOrNull() ?: return@awaitEachGesture
         val width = size.width.toFloat()
         fun hit(offset: Offset) = BoardGeometry.hit(offset.x, offset.y, width, position.white)
         val from = hit(down.position)
@@ -47,27 +51,45 @@ internal suspend fun PointerInputScope.track(g: Gesture, position: Position, lat
         val spec = latest()
         val secondary = currentEvent.buttons.isSecondaryPressed
         val keys = currentEvent.keyboardModifiers
-        val draw = "annotate" in spec.data && (spec.flag("draw") || secondary || keys.isShiftPressed)
+        val annotates = "annotate" in spec.data
+        var draw = annotates && (spec.flag("draw") || secondary || keys.isShiftPressed)
+        val hold = annotates && down.type == PointerType.Touch
         val drop = "drop" in spec.data && spec.text("dropPiece").isNotEmpty()
         val piece = if (drop) spec.text("dropPiece").first() else position.pieces[from]
         val movable = spec.movable(piece) && ("move" in spec.data || "delete" in spec.data)
-        if (!draw && !drop && !movable) return@awaitEachGesture
+        if (!draw && !drop && !movable && !hold) return@awaitEachGesture
         val threshold = if ("dragDistance" in spec.data) spec.number("dragDistance").dp.toPx()
             else viewConfiguration.touchSlop
         var active = draw || drop
+        var remaining = viewConfiguration.longPressTimeoutMillis
         if (active) down.consume()
         try {
             while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val event = if (hold && !active) withTimeoutOrNull(remaining) {
+                    awaitPointerEvent(PointerEventPass.Initial)
+                } else awaitPointerEvent(PointerEventPass.Initial)
+                if (event == null) {
+                    draw = true
+                    active = true
+                    g.drawing = true
+                    g.point = down.position
+                    g.origin = from
+                    g.target = from
+                    continue
+                }
                 val change = event.changes.firstOrNull { it.id == down.id }
                 if (change == null || event.changes.size != 1 || change.isConsumed) {
                     if (active) latest().send(key = "cancel")
                     break
                 }
                 val point = change.position
-                if (!active && (point - down.position).getDistance() > threshold) active = true
+                if (!active && (point - down.position).getDistance() > threshold) {
+                    if (!movable) break
+                    active = true
+                }
                 if (!active) {
                     if (!change.pressed) break
+                    remaining = viewConfiguration.longPressTimeoutMillis - (change.uptimeMillis - down.uptimeMillis)
                     continue
                 }
                 change.consume()

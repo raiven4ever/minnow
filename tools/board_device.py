@@ -62,19 +62,22 @@ def capture(folder, drag=False):
             ui.adb("shell", "input", "swipe", *center(nodes, "e7"), *center(nodes, "e5"), "480")
             squares(lambda n: "black pawn" in n["e5"]["label"])
             print("Drag e7 to e5 passed", flush=True)
-            click("Tools")
-            click("Move map")
             nodes = squares(lambda n: "black pawn" in n["e5"]["label"])
-            ui.adb("shell", "input", "tap", *center(nodes, "g1"))
-            ui.screen("g1 - 3 destinations")
-            click("Draw")
-            ui.adb("shell", "input", "swipe", *center(nodes, "g1"), *center(nodes, "f3"), "480")
-            ui.screen("Select")
-            (folder / "map.png").write_bytes(ui.adb("exec-out", "screencap", "-p"))
-            click("Clear")
-            click("Done")
-            squares(lambda n: "black pawn" in n["e5"]["label"])
-            print("Move map and return to unchanged analysis passed")
+            bounds = nodes["a8"]["bounds"][:2] + nodes["h1"]["bounds"][2:]
+            args = []
+            for phase in ("plain", "arrow", "erased", "ring", "cleared"):
+                if phase != "plain":
+                    dest = "f3" if phase in ("arrow", "erased") else "g1"
+                    ui.adb("shell", "input", "draganddrop", *center(nodes, "g1"), *center(nodes, dest), "650")
+                    squares(lambda n: n == nodes)
+                png = folder / (phase + ".png")
+                png.write_bytes(ui.adb("exec-out", "screencap", "-p"))
+                args.extend([png, *map(str, bounds)])
+            hashes = subprocess.check_output([JDK / "java.exe", ROOT / "tools/BoardPixels.java", *args], text=True)
+            plain, arrow, erased, ring, cleared = hashes.splitlines()
+            if plain != erased or plain != cleared or len({plain, arrow, ring}) != 3:
+                raise RuntimeError("Drawing did not toggle cleanly on the live board")
+            print("Direct arrow and circle drawing and erasing preserved the live position")
 
 
 def fingerprints(folder):

@@ -4,7 +4,6 @@ local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Study = require("@minnow/study")
 local position = require("./position")
-local training = require("./training")
 local settings = require("./settings")
 
 local function navigation(state: Study.State)
@@ -65,19 +64,13 @@ return function()
     end
     if panel.name ~= "" then
         App.onBack(close)
-        if panel.name == "map" then
-            training(state, close)
-            return
-        end
         if App.desktop then
             UI.board(Board.interactive("study", state.position, Study.tap, {
-            movable = if state.white then "white" else "black",
-        }))
+                movable = if state.white then "white" else "black",
+            }))
         end
         if panel.name == "tools" then
-            position.tools(state, close, function()
-                open("map")
-            end)
+            position.tools(state, close)
         else
             settings(state, panel.name == "replies", close)
         end
@@ -93,8 +86,8 @@ return function()
         UI.text(state.evaluation, { bold = true, size = 15, align = "end", lineHeight = 20, weight = 1 })
     end, { inset = 20, spacing = 12 })
     UI.board(Board.interactive("study", state.position, Study.tap, {
-            movable = if state.white then "white" else "black",
-        }))
+        movable = if state.white then "white" else "black",
+    }))
     navigation(state)
     controls(state, open)
 end
