@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 /** Leaving the current line always pauses automated play on both sides. */
 public abstract class StudyNavigation {
     Optional<AnalysisSession> session = Optional.empty();
-    StudyOptions options = StudyOptions.initial();
+    StudyOptions options;
 
     StudyNavigation() {}
 

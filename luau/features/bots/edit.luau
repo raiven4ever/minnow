@@ -1,57 +1,124 @@
 --!strict
+local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Bots = require("@minnow/bots")
 
-local function engine(draft: Bots.Draft, random: boolean)
-    UI.menu("Engine", function()
-        if not random then
-            local defaults = Bots.defaults(not draft.maia)
-            draft.maia = defaults.maia
-            draft.level = defaults.level
-            draft.budget = defaults.budget
+local function family(draft: Bots.Draft, use: Bots.Use)
+    local engines: {Bots.Engine} = { "STOCKFISH", "PATRICIA" }
+    local labels = { "Stockfish", "Patricia" }
+    if use == "EVALUATION" or use == "RECALL" then
+        UI.menu("Engine", nil, { value = if use == "RECALL" then "Patricia 5.1" else "Stockfish 19" })
+        return
+    end
+    if use ~= "RANDOM" then
+        engines[3] = "MAIA"
+        table.insert(labels, "Maia 3")
+    end
+    UI.section("Engine")
+    UI.choices(labels, table.find(engines, draft.engine) or 1, function(index)
+        if engines[index] == draft.engine then
+            return
         end
-    end, { value = if draft.maia then "Maia 3" else "Stockfish 19" })
+        local nextDraft = Bots.defaults(engines[index])
+        draft.engine, draft.level, draft.budget = nextDraft.engine, nextDraft.level, nextDraft.budget
+        draft.kind, draft.threads, draft.hash = nextDraft.kind, nextDraft.threads, nextDraft.hash
+        draft.limits = nextDraft.limits
+    end)
 end
 
-local function parameters(draft: Bots.Draft)
-    local level = if draft.maia then "Maia Elo" else "Skill level"
-    local budget = if draft.maia then "Temperature" else "Nodes"
-    UI.menu(level, function()
-        local label = if draft.maia then "Maia Elo (800–2400)" else "Skill (0–20)"
-        UI.prompt(label, draft.level, function(value)
-            draft.level = value
-        end)
-    end, { value = draft.level })
-    UI.menu("Search limit", nil, { value = budget })
-    UI.menu(budget, function()
-        local label = if draft.maia then "Temperature (0–2, above zero)" else "Nodes (1–40000)"
-        UI.prompt(label, draft.budget, function(value)
+local function parameters(draft: Bots.Draft, use: Bots.Use)
+    UI.column(function()
+        if draft.engine == "MAIA" then
+            UI.field("Maia Elo (800 to 2400)", draft.level, function(value)
+                draft.level = value
+            end)
+            UI.field("Temperature (above 0 to 2)", draft.budget, function(value)
+                draft.budget = value
+            end)
+            return
+        end
+        local patricia = draft.engine == "PATRICIA"
+        if use == "RECALL" or use == "EVALUATION" then
+            UI.text("Full strength required for scoring")
+        else
+            UI.field(if patricia then "Skill (1 to 21)" else "Skill (0 to 20)", draft.level, function(value)
+                draft.level = value
+            end)
+        end
+        if use ~= "RECALL" then
+            local kinds = { "DEPTH", "TIME", "NODES" }
+            UI.choices({ "Depth", "Time", "Nodes" }, table.find(kinds, draft.kind) or 1, function(index)
+                draft.limits[draft.kind] = draft.budget
+                draft.kind = kinds[index]
+                draft.budget = draft.limits[draft.kind]
+            end)
+        end
+        local label = if draft.kind == "TIME" then "Time (ms)" elseif draft.kind == "NODES" then "Nodes" else "Depth"
+        UI.field(label, draft.budget, function(value)
             draft.budget = value
         end)
-    end, { value = draft.budget })
+        UI.field("Threads (1 to 8)", draft.threads, function(value)
+            draft.threads = value
+        end)
+        UI.field("Hash (1 to 256 MB)", draft.hash, function(value)
+            draft.hash = value
+        end)
+    end, 10)
 end
 
-return function(draft: Bots.Draft, random: boolean, cancel: () -> (), select: (string?) -> ())
-    UI.bar("Edit bot", cancel, function()
-        UI.link("Cancel", cancel)
-    end)
-    UI.section("Name")
-    UI.field("", draft.name, function(name)
-        draft.name = name
-    end, { inset = 20 })
-    UI.space(14)
-    UI.column(function()
-        engine(draft, random)
-        parameters(draft)
-    end)
-    local valid = Bots.valid(draft)
-    UI.space()
-    UI.notice("This bot has no current strength estimate. Games against it won’t affect your rating.", "Unrated")
-    if not valid and draft.name:find("%S") then
-        UI.copy("Check the name and engine settings.", nil, "error")
+return function(draft: Bots.Draft, use: Bots.Use, back: () -> (), saved: (string) -> (), protected: boolean, refs: {[string]: string})
+    App.onBack(back)
+    local issue = Bots.error(draft, use, refs)
+    local function save()
+        saved(Bots.save(draft, use, refs))
     end
-    UI.space()
-    UI.command("Save bot", function()
-        select(Bots.save(draft))
-    end, { primary = true, enabled = valid })
+    UI.bar(if draft.id == "" then "New configuration" else "Edit configuration", back, function()
+        UI.link("Save", save, issue == nil)
+    end)
+    UI.field("Name", draft.name, function(value)
+        draft.name = value
+    end, { inset = 20, fill = true })
+    family(draft, use)
+    parameters(draft, use)
+    if issue then
+        UI.copy(issue, 15, "error")
+    end
+    UI.command("Save configuration", save, { primary = true, enabled = issue == nil })
+    if draft.id == "" then
+        UI.copy("Custom configurations are unrated.", 15)
+        return
+    end
+    UI.notice("Saving updates this configuration everywhere it is used. Duplicate it for independent settings.")
+    UI.command("Duplicate configuration", function()
+        draft.id = ""
+        draft.name ..= " copy"
+    end)
+    local warning = Bots.deleteError(draft.id)
+    if protected and not warning then
+        warning = "Select another configuration first."
+    end
+    if warning then
+        UI.copy(warning, 15)
+    end
+    local dialog = App.remember("deleteEngine", function()
+        return { open = false }
+    end)
+    UI.command("Delete configuration", function()
+        dialog.open = true
+    end, { enabled = warning == nil })
+    if dialog.open then
+        local function close()
+            dialog.open = false
+        end
+        UI.dialog("Delete configuration?", close, function()
+            UI.text(draft.name)
+        end, {
+            confirm = "Delete", cancel = "Cancel",
+            submit = function()
+                Bots.delete(draft.id)
+                close()
+                back()
+            end,
+        })
+    end
 end

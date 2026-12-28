@@ -12,6 +12,7 @@ export type Session = {
     streak: number,
     target: number,
     limit: string,
+    opponent: string,
     grading: boolean,
     promoting: boolean,
     grade: string?,

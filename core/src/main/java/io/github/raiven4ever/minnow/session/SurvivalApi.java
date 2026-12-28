@@ -14,7 +14,7 @@ final class SurvivalApi {
         sdk.query("survival.players", a -> players((Choose) sdk.state));
         sdk.query("survival.progress", a -> progress((Importing) sdk.state));
         sdk.command("survival.analyze", a -> host.imports.analyze(((Choose) sdk.state).game(), a.flag(1), a.flag(2)));
-        sdk.query("survival.session", a -> session((Playing) sdk.state, sdk.practice.settings, host.sourceId));
+        sdk.query("survival.session", a -> session((Playing) sdk.state, sdk.practice.bots, host.sourceId));
         sdk.command("survival.tap", a -> host.game().tap(a.n(1)));
         sdk.command("survival.promote", a -> host.game().promote(a.n(1)));
         sdk.command("survival.restart", a -> host.game().restart());
@@ -33,11 +33,11 @@ final class SurvivalApi {
         return dict("player", s.player(), "done", s.done(), "total", s.total());
     }
 
-    private static Object session(Playing s, GameSettings settings, long source) {
+    private static Object session(Playing s, Bots bots, long source) {
         var game = s.session();
         return dict("position", BoardApi.snapshot(s.position()), "status", s.status(), "history", new AnalysisSession(game.board()).notation(),
                 "phase", lower(game.phase()), "streak", game.streak(), "target", game.target(),
-                "limit", settings.getSurvivalLimit().command(), "grading", s.grading(), "promoting", s.promoting(),
+                "limit", bots.selected(Bots.Use.EVALUATION).details(), "opponent", bots.opponent(game.board().isRandom()).name(), "grading", s.grading(), "promoting", s.promoting(),
                 "grade", game.grade() == null ? null : game.grade().name(), "attempted", game.attempted(),
                 "accuracy", game.accuracy(), "outcome", game.outcome(), "remaining", s.remaining(),
                 "source", source == 0 ? null : Long.toString(source), "checking", s.checking(), "retry", s.retry(),

@@ -5,7 +5,6 @@ local bind = require("./bridge").bind
 export type Role = {
     id: string,
     name: string,
-    depth: number,
     manual: boolean,
     details: string?,
 }
@@ -19,6 +18,7 @@ export type Options = {
 export type State = {
     position: Surface.Position,
     bottom: boolean,
+    random: boolean,
     white: boolean,
     options: Options,
     evaluation: string,
@@ -55,7 +55,6 @@ return {
     configure = bind("study.configure") :: (Options) -> (),
     change = bind("study.change") :: (Options, boolean, Role, boolean) -> Options,
     changeAnalyst = bind("study.changeAnalyst") :: (Options, Role) -> Options,
-    stockfish = bind("study.stockfish") :: (number) -> Role,
-    roles = bind("study.roles") :: (boolean, number) -> {Role},
+    resolve = bind("study.resolve") :: (Options) -> Options,
     profile = bind("study.profile") :: (string) -> Role,
 }

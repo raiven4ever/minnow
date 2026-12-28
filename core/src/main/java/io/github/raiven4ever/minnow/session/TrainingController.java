@@ -66,7 +66,7 @@ public final class TrainingController {
         engines = new Engines(this.context);
         library = new LibraryController(this, store, publish);
         practice = new Practice(this, engines, store, publish);
-        study = new StudyController(engines, practice.executable("stockfish"), publish);
+        study = new StudyController(engines, practice.bots, publish);
     }
 
     record Launch(SavedState saved, Document document) implements State {}
@@ -131,7 +131,7 @@ public final class TrainingController {
         jobs.work(ticket -> {
             engines.close();
             int count = store.pending();
-            practice.bots.load();
+            practice.bots.presets.load();
             String paused = store.training.pausedTitle();
             PlaySetup.LastPlayed recent = store.settings.lastPlayed();
             Home home = new Home(message, count, new DeckStore(store).load(true), paused, recent);
@@ -216,7 +216,8 @@ public final class TrainingController {
             if (board.outcome() != null) throw new IllegalArgumentException("This position has already ended.");
             page(LOADING_SURVIVAL);
             sourceId = 0;
-            new Game(Survival.begin(-1, board, 100, Survival.target(100)), null).activate();
+            double window = store.settings.window().effective(GameSettings.DEFAULT_SIZE);
+            new Game(Survival.begin(-1, board, window, Survival.target(window)), null).activate();
         }
 
         void openStudy(AnalysisSession line, long id) {
@@ -353,7 +354,7 @@ public final class TrainingController {
             if (session.phase() == Survival.Phase.PLAYER && !analysis.isPresent()) {
                 if (pending.isPresent()) submit(pending.get());
                 else {
-                    analysis = Optional.of(new Analysis(session.board(), engines, store.settings.getSurvivalLimit()));
+                    analysis = Optional.of(new Analysis(session.board(), engines, practice.bots.selected(Bots.Use.EVALUATION).limit()));
                     jobs.prepare(analysis.get());
                 }
             } else if (session.phase() == Survival.Phase.OPPONENT) {
@@ -369,7 +370,7 @@ public final class TrainingController {
             boolean resubmitting = pending.isPresent() && analysis.isPresent();
             if (!pending.isPresent()) slideEnd = start + SLIDE_MS;
             if (!analysis.isPresent())
-                analysis = Optional.of(new Analysis(before.board(), engines, store.settings.getSurvivalLimit()));
+                analysis = Optional.of(new Analysis(before.board(), engines, practice.bots.selected(Bots.Use.EVALUATION).limit()));
             Analysis turn = analysis.get();
             boolean ready = !resubmitting && turn.submit(move);
             pending = Optional.of(move);
@@ -381,7 +382,7 @@ public final class TrainingController {
                 Evaluation grade = turn.grade();
                 Platform.debug("Minnow", "Grade readyAtSubmit=" + ready + " latency="
                         + (Platform.millis() - start) + " ms");
-                return before.submit(move, grade);
+                return before.submit(move, grade, store.settings.window().frozen());
             });
             jobs.later(() -> {
                 if (busy() && analysis.isPresent() && pending.isPresent()) {
@@ -396,7 +397,8 @@ public final class TrainingController {
             retry = false;
             status = "";
             emit();
-            update(() -> before.reply(engines.reply(before.board(), 2000, 1)));
+            var bot = practice.bots.opponent(before.board().isRandom());
+            update(() -> before.reply(engines.move(before.board(), bot)));
         }
 
         private void update(Change change) {

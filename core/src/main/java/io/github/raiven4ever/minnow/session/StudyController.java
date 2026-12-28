@@ -14,16 +14,21 @@ public final class StudyController extends StudyNavigation {
 
     private final Consumer<TrainingController.State> publish;
     private final StudySearch search;
+    private final Bots bots;
     private final StudyBoard board = new StudyBoard();
 
-    StudyController(Engines engines, String executable, Consumer<TrainingController.State> publish) {
-        search = new StudySearch(engines, executable, this::emit, this::submit);
+    StudyController(Engines engines, Bots bots, Consumer<TrainingController.State> publish) {
+        this.bots = bots;
+        search = new StudySearch(engines, this::emit, this::submit);
         this.publish = publish;
     }
 
     void open(AnalysisSession initial, boolean whiteAtBottom) {
         session = Optional.of(initial);
         board.orient(whiteAtBottom);
+        var analyst = bots.selected(Bots.Use.ANALYST);
+        if (getPosition().isRandom() && analyst.maia()) analyst = bots.selected(Bots.Use.EVALUATION);
+        options = StudyOptions.initial(analyst);
         stopReplies();
     }
 
@@ -58,8 +63,18 @@ public final class StudyController extends StudyNavigation {
     }
 
     public void configure(StudyOptions settings) {
+        bots.select(Bots.Use.ANALYST, settings.analyst().bot().id());
         options = settings;
         retry();
+    }
+
+    void refreshProfiles() {
+        if (!active()) return;
+        StudyOptions next = options.resolve(bots, getPosition().isRandom());
+        if (!next.equals(options)) {
+            options = next;
+            retry();
+        }
     }
 
     public void retry() { refresh(""); }

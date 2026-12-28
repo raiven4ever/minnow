@@ -2,7 +2,6 @@
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Play = require("@minnow/play")
-local settings = require("./settings")
 
 local function mode(piece: string, name: string, detail: string, choose: () -> ())
     UI.space(22)
@@ -11,7 +10,9 @@ end
 
 return function()
     UI.bar("Play modes", App.back, function()
-        settings()
+        UI.link("Settings", function()
+            App.go("modeSettings")
+        end)
         UI.link("Bots", function()
             Play.setup("Standard", "Standard", App.initialFen, "white", true)
             App.go("bots")

@@ -14,7 +14,7 @@ local function status(game: Survival.Session): string
     elseif game.status ~= "" then
         return game.status
     elseif game.phase == "opponent" then
-        return "Maia is thinking…"
+        return game.opponent .. " is thinking…"
     elseif game.phase == "review" then
         return "Attempt ended"
     elseif game.phase == "complete" then
@@ -56,7 +56,7 @@ local function details(game: Survival.Session)
             elseif left == 1 then "Survive one more move"
             else `Survive {left} more moves`
         UI.text(label, { top = 10, color = "muted" })
-        UI.text("Stockfish 19   /   " .. game.limit, { color = "muted", size = 14 })
+        UI.text(game.limit, { color = "muted", size = 14 })
     end, 0, 20, { fill = true })
 end
 
@@ -70,7 +70,7 @@ local function controls(game: Survival.Session)
         UI.link("From library", Navigation.browse)
     end
     if game.retry then
-        UI.command(if game.grading then "Retry analysis" else "Retry Maia", Survival.retry, { primary = true })
+        UI.command(if game.grading then "Retry analysis" else "Retry reply", Survival.retry, { primary = true })
     elseif game.phase == "review" then
         UI.command("Analyze blunder", Study.inspect)
         UI.command("Restart", Survival.restart, { primary = true })
@@ -96,7 +96,7 @@ return function()
     end)
     UI.row(function()
         UI.icon("arrow_back", "ink", "Back", App.back)
-        UI.text("Maia · 2000", { weight = 1, size = 18, bold = true })
+        UI.text(game.opponent, { weight = 1, size = 18, bold = true })
         UI.text(`{game.streak} / {game.target}`, { color = "green", size = 18, bold = true })
     end, { inset = 12 })
     UI.text(status(game), { inset = 16, live = true, color = "muted", align = "center" })

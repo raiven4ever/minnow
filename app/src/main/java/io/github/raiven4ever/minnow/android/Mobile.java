@@ -9,6 +9,8 @@ import io.github.raiven4ever.minnow.session.*;
 import java.io.*;
 
 public final class Mobile implements Platform {
+    @Override public String version() { return io.github.raiven4ever.minnow.BuildConfig.VERSION_NAME; }
+
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
 

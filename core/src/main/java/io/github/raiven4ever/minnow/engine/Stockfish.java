@@ -20,6 +20,8 @@ public final class Stockfish implements AutoCloseable {
         t.setDaemon(true);
         return t;
     });
+    private int threads = 1;
+    private int hash = 16;
     private final Process process;
     private final BufferedReader output;
     private final PrintWriter input;
@@ -114,6 +116,11 @@ public final class Stockfish implements AutoCloseable {
             return new Control(new SearchLimit(SearchLimit.Kind.DEPTH, depth), STUDY_TIMEOUT_MS);
         }
 
+        public static Control study(SearchLimit limit) {
+            long grace = limit.kind() == SearchLimit.Kind.TIME ? limit.value() : 0;
+            return new Control(limit, STUDY_TIMEOUT_MS + grace);
+        }
+
         // Survival runs until Stockfish reaches the selected limit or the turn cancels it.
         Control(SearchLimit limit) {
             this(limit, 0);
@@ -173,10 +180,22 @@ public final class Stockfish implements AutoCloseable {
         }
     }
 
+    private void configure(SearchLimit limit) {
+        if (threads != limit.threads()) {
+            threads = limit.threads();
+            input.println("setoption name Threads value " + threads);
+        }
+        if (hash != limit.hash()) {
+            hash = limit.hash();
+            input.println("setoption name Hash value " + hash);
+        }
+    }
+
     public Search search(String root, Chess.Move only, Control control) throws IOException {
         ScheduledFuture<?> timer = timeout();
         try {
             if (control != null) control.check();
+            configure(control == null ? new SearchLimit(SearchLimit.Kind.NODES, 40000) : control.limit);
             input.println("ucinewgame");
             input.println("isready");
             until("readyok");

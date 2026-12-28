@@ -16,10 +16,10 @@ final class PracticeCheck {
 
     static void run(Store store, Context context) throws IOException {
         Bots bots = new Bots(new Mobile(context));
-        bots.load();
-        Bot standard = bots.nearest(Rating.seed(null), false);
+        bots.presets.load();
+        Bot standard = bots.presets.nearest(Rating.seed(null), false);
         require("maia3-5m-850-t140-p100".equals(standard.id()), "Unexpected 400 match");
-        Bot random = bots.nearest(Rating.seed(null), true);
+        Bot random = bots.presets.nearest(Rating.seed(null), true);
         require(!random.maia(), "Incompatible Chess960 engine");
         play(store, context, random);
         manual(store, standard);

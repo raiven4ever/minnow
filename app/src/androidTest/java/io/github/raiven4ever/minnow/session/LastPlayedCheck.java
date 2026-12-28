@@ -18,7 +18,7 @@ final class LastPlayedCheck {
                 new Store(new Mobile(context), null, new GameSettings(Mobile.wrap(prefs))));
         try {
             Practice host = controller.practice;
-            host.bots.load();
+            host.bots.presets.load();
             PlaySetup setup = host.setup;
             setup.choose(STANDARD, STANDARD, new Chess(), PlaySetup.Side.WHITE, true);
             require(host.settings.lastPlayed() == null, "Preview set the shortcut");

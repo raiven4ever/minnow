@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.concurrent.*;
 
 public final class Windows implements Platform {
+    @Override public String version() { return System.getProperty("minnow.version", "Development"); }
+
     private final Path folder;
     private final Path engines;
     private final Map<String,Preferences> files = new ConcurrentHashMap<>();

@@ -2,4 +2,7 @@
     <instrumentation
         android:name="io.github.raiven4ever.minnow.session.AnalysisBenchmark"
         android:targetPackage="io.github.raiven4ever.minnow" />
+    <instrumentation
+        android:name="io.github.raiven4ever.minnow.session.SettingsInstrumentation"
+        android:targetPackage="io.github.raiven4ever.minnow" />
 </manifest>

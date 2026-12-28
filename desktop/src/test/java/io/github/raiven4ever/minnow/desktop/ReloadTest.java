@@ -17,6 +17,15 @@ public class ReloadTest {
     private final BlockingQueue<Workspace.Frame> frames = new LinkedBlockingQueue<>();
     private final BlockingQueue<String> errors = new LinkedBlockingQueue<>();
 
+    @Test public void settingsSurviveReopen() throws Exception {
+        var host = new Windows(temp.newFolder("settings").toPath(), Path.of("."));
+        try {
+            SettingsCheck.run(host);
+        } finally {
+            host.shutdown();
+        }
+    }
+
     @Test public void editsKeepDraftAndBadLoadKeepsPreviousMachine() throws Exception {
         Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
         checkReload(unpack());
@@ -37,28 +46,52 @@ public class ReloadTest {
 
     private void checkReload(Path root) throws Exception {
         var platform = new Windows(temp.newFolder("store").toPath(), Path.of("."));
-        var controller = new TrainingController(platform, state -> {});
+        var active = new java.util.concurrent.atomic.AtomicReference<Workspace>();
+        var controller = new TrainingController(platform, state -> active.get().update(state));
         var sdk = new Bindings(controller, true);
         String old = System.setProperty("minnow.workspace", root.toString());
         try (var launcher = new Lute.Launcher();
              var runtime = new Workspace(sdk, launcher, frames::add, errors::add)) {
+            active.set(runtime);
             runtime.update(new TrainingController.Home("", 3, controller.practice.recall.getDeck(), null, null));
             try (var observer = new DesktopFeatures(runtime::load, errors::add)) {
                 var home = await("Play Standard");
                 int settings = event(home.data(), "Settings");
                 EventQueue.invokeAndWait(() -> runtime.send(settings, null));
-                await("Game settings");
-                Path view = root.resolve("features/home/view.luau");
+                var page = await("Training window");
+                assertTrue(page.data().toString().contains("Version " + platform.version()));
+                int frozen = event(page.data(), "Frozen");
+                EventQueue.invokeAndWait(() -> runtime.send(frozen, 2));
+                await("Fixed window size");
+                Path view = root.resolve("features/settings/view.luau");
                 String source = Files.readString(view);
-                Files.writeString(view, source.replace("Play Standard", "Start standard chess"));
-                var updated = await("Start standard chess");
-                assertTrue(updated.data().toString().contains("Game settings"));
+                Files.writeString(view, source.replace("Training window", "Updated window"));
+                var updated = await("Updated window");
+                assertTrue(updated.data().toString().contains("Fixed window size"));
                 Files.writeString(view, source.substring(0, source.lastIndexOf("end")));
                 assertNotNull("invalid edit was not rejected", errors.poll(15, TimeUnit.SECONDS));
-                EventQueue.invokeAndWait(() -> runtime.send(0, null));
-                await("Start standard chess");
+                click(runtime, updated, "Evaluation engine");
+                var choices = await("Edit Stockfish - Survival");
+                assertFalse(choices.data().toString().contains("Maia 3"));
+                click(runtime, choices, "Edit Stockfish - Survival");
+                click(runtime, await("Edit configuration"), "Duplicate configuration");
+                var copy = await("New configuration");
+                int name = event(copy.data(), "Name");
+                EventQueue.invokeAndWait(() -> runtime.send(name, "Quick"));
+                click(runtime, await("value=Quick"), "Save configuration");
+                click(runtime, await("Quick /"), "Save");
+                var returned = await("Play Standard");
+                assertTrue(controller.practice.settings.window().frozen());
+                click(runtime, returned, "Analysis");
+                click(runtime, await("Starting position"), "Settings");
+                click(runtime, await("Analysis settings"), "Engine");
+                click(runtime, await("Edit Quick"), "Edit Quick");
+                int depth = event(await("Edit configuration").data(), "Depth");
+                EventQueue.invokeAndWait(() -> runtime.send(depth, "12"));
+                click(runtime, await("value=12"), "Save configuration");
+                click(runtime, await("depth 12"), "Done");
+                assertTrue(await("Starting position").data().toString().contains("Quick"));
                 Files.writeString(view, source);
-                await("Play Standard");
             }
         } finally {
             if (old == null) System.clearProperty("minnow.workspace");
@@ -206,7 +239,8 @@ public class ReloadTest {
 
     private static int event(Map<?,?> node, String label) {
         if (label.equals(node.get("second"))) return ((Number) node.get("other")).intValue();
-        if (label.equals(node.get("text"))) return ((Number) node.get("event")).intValue();
+        if ("Frozen".equals(label) && node.get("options") instanceof List<?> options && options.contains(label)) return ((Number) node.get("event")).intValue();
+        if (label.equals(node.get("text")) && node.get("event") instanceof Number) return ((Number) node.get("event")).intValue();
         if (node.get("children") instanceof List<?> children) for (Object child : children) {
             int event = event((Map<?,?>) child, label);
             if (event != 0) return event;

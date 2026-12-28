@@ -47,7 +47,7 @@ Copy-Item 'desktop/src/main/resources/*.txt' $assets
 $image = Join-Path $build ("package-" + [guid]::NewGuid())
 $package = Join-Path $Jdk 'bin/jpackage.exe'
 & $package --type app-image --name Minnow --dest $image --input $inputDir --main-jar Minnow.jar `
-    --main-class io.github.raiven4ever.minnow.desktop.WindowKt --app-version $Version `
+    --main-class io.github.raiven4ever.minnow.desktop.WindowKt --app-version $Version --java-options "-Dminnow.version=$Version" `
     --java-options '-Dminnow.engines=$APPDIR\engines' --java-options '--enable-native-access=ALL-UNNAMED' `
     --add-modules 'java.se,jdk.crypto.ec,jdk.unsupported,jdk.zipfs,jdk.charsets,jdk.localedata,jdk.accessibility' `
     --jlink-options '--strip-debug --no-man-pages --no-header-files'

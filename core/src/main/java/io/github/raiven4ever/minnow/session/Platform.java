@@ -7,6 +7,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public interface Platform {
+    default String version() { return "Development"; }
     Database.Connection database(String name, int version, Database.Schema schema);
     Preferences preferences(String name);
     InputStream asset(String name) throws IOException;

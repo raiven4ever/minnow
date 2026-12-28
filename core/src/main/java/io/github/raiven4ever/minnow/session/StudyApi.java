@@ -4,10 +4,12 @@ import static io.github.raiven4ever.minnow.session.Args.*;
 import io.github.raiven4ever.minnow.session.StudyOptions.Role;
 import io.github.raiven4ever.minnow.training.Bot;
 import io.github.raiven4ever.minnow.chess.Chess;
-import java.util.*;
 
 final class StudyApi {
+    private final Practice practice;
+
     StudyApi(Bindings sdk) {
+        practice = sdk.practice;
         var study = sdk.practice.parent.study;
         sdk.query("study.fen", a -> study.getPosition().fen());
         sdk.query("study.state", a -> state((StudyController.Study) sdk.state, sdk.practice.parent));
@@ -29,36 +31,31 @@ final class StudyApi {
         sdk.command("study.configure", a -> study.configure(read(a.object(1))));
         sdk.query("study.change", a -> options(read(a.object(1)).change(a.flag(2), readRole(a.object(3)), a.flag(4))));
         sdk.query("study.changeAnalyst", a -> options(read(a.object(1)).changeAnalyst(readRole(a.object(2)))));
-        sdk.query("study.stockfish", a -> role(Role.stockfish(a.n(1))));
-        sdk.query("study.roles", a -> roles(a.flag(1), a.n(2)));
-        sdk.query("study.profile", a -> role(Role.profile(BotApi.find(sdk.practice.bots, a.text(1)))));
+        sdk.query("study.resolve", a -> options(read(a.object(1))));
+        sdk.query("study.profile", a -> role(profile(a.text(1))));
     }
 
     private static Object state(StudyController.Study s, TrainingController host) {
         var nav = s.navigation();
-        return dict("position", BoardApi.snapshot(s.position()), "bottom", s.position().white(), "white", s.whiteToMove(), "options", options(s.options()),
+        return dict("random", host.study.getPosition().isRandom(), "position", BoardApi.snapshot(s.position()), "bottom", s.position().white(), "white", s.whiteToMove(), "options", options(s.options()),
                 "evaluation", s.evaluation(), "notation", s.notation(), "previous", nav.canPrevious(), "next", nav.canNext(),
                 "error", s.error(), "blocked", "The side in check must move.".equals(s.error()) && host.study.getPosition().check(s.whiteToMove()),
                 "returnLabel", nav.returnLabel(), "promoting", s.promoting(), "survival", host.game() != null);
     }
 
-    private static Object roles(boolean analyst, int depth) {
-        List<Role> roles = new ArrayList<>();
-        if (!analyst) roles.add(StudyOptions.MANUAL);
-        roles.add(Role.stockfish(depth > 0 ? depth : 16));
-        roles.add(StudyOptions.MINNOW);
-        return map(roles, StudyApi::role);
+    private Role profile(String id) {
+        return Role.profile(practice.bots.require(id, practice.parent.study.getPosition().isRandom()
+                ? Bots.Use.RANDOM : Bots.Use.PLAYER));
     }
 
-    private static Object role(Role r) {
-        Bot bot = r.bot();
-        return dict("id", bot == null ? r.name() : bot.encode(), "name", r.name(), "depth", r.depth(),
-                "manual", r.manual(), "details", bot == null ? null : bot.details());
+    private static Object role(Role role) {
+        Bot bot = role.bot();
+        return role.manual() ? dict("manual", true, "name", "Human", "id", "")
+                : dict("manual", false, "name", bot.name(), "id", bot.id(), "details", bot.details());
     }
 
-    private static Role readRole(Args a) {
-        if (a.flag("manual")) return StudyOptions.MANUAL;
-        return a.n("depth") > 0 ? Role.stockfish(a.n("depth")) : Role.profile(Bot.parse(a.text("id")));
+    private Role readRole(Args a) {
+        return a.flag("manual") ? StudyOptions.MANUAL : profile(a.text("id"));
     }
 
     private static Object options(StudyOptions o) {
@@ -66,7 +63,7 @@ final class StudyApi {
                 "linkWhite", o.linkWhite(), "linkBlack", o.linkBlack());
     }
 
-    private static StudyOptions read(Args a) {
+    private StudyOptions read(Args a) {
         return new StudyOptions(readRole(a.object("analyst")), readRole(a.object("white")), readRole(a.object("black")),
                 a.flag("linkWhite"), a.flag("linkBlack"));
     }

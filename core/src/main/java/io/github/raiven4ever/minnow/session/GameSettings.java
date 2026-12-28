@@ -12,6 +12,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 public final class GameSettings {
+    private static final String FROZEN_KEY = "window_frozen";
+    private static final String SIZE_KEY = "window_size";
+    public static final int DEFAULT_SIZE = 100;
+    private static final int MIN_SIZE = 10;
     private static final String AUTO_SAVE = "auto_save";
     private static final String SURVIVAL = "survival_grades";
     private static final String LIMIT = "survival_limit";
@@ -28,6 +32,18 @@ public final class GameSettings {
 
     GameSettings(Preferences preferences) {
         this.preferences = preferences;
+    }
+
+    public record Window(boolean frozen, int size) {
+        double effective(double adaptive) {
+            if (frozen) return size;
+            return Double.isFinite(adaptive) ? Math.max(MIN_SIZE, adaptive) : DEFAULT_SIZE;
+        }
+    }
+
+    public Window window() {
+        int size = preferences.getInt(SIZE_KEY, DEFAULT_SIZE);
+        return new Window(preferences.getBoolean(FROZEN_KEY, false), size >= MIN_SIZE ? size : DEFAULT_SIZE);
     }
 
     public Set<Grade> getSurvivalGrades() {
@@ -50,13 +66,11 @@ public final class GameSettings {
         return new SearchLimit(Kind.DEPTH, amount(Kind.DEPTH));
     }
 
-    public void save(boolean automatic, Set<Grade> grades, Kind active, Map<Kind, String> values) {
-        Preferences.Editor editor = edit(automatic, grades).putString(LIMIT, active.name());
-        for (Kind kind : Kind.values()) {
-            String text = values.get(kind);
-            if (!kind.valid(text)) throw new IllegalArgumentException("Invalid " + kind.name() + " limit");
-            editor.putInt(LIMIT + kind.name(), Integer.parseInt(text));
-        }
+    void saveWindow(boolean automatic, Set<Grade> grades, boolean frozen, String size, Map<Bots.Use,String> roles) {
+        int amount = io.github.raiven4ever.minnow.training.Survival.parseSize(size);
+        if (amount == 0) throw new IllegalArgumentException("Invalid training window");
+        Preferences.Editor editor = edit(automatic, grades).putBoolean(FROZEN_KEY, frozen).putInt(SIZE_KEY, amount);
+        roles.forEach((use, id) -> editor.putString(use.name(), id));
         editor.apply();
     }
 

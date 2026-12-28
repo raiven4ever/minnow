@@ -35,6 +35,8 @@ end
 
 local views: {[string]: () -> ()} = {
     home = require("./features/home/view"),
+    settings = require("./features/settings/view"),
+    modeSettings = require("./features/settings/view"),
     shortcuts = require("./features/home/shortcuts"),
     library = require("./features/library/view"),
     choose = import.choose,

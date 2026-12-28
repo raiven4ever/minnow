@@ -19,7 +19,7 @@ public final class PlayerEngine implements AutoCloseable {
         timer.setDaemon(true);
         return timer;
     });
-    private static final int INITIAL_DEPTH = 6, MAX_DEPTH = 10;
+    private static final int INITIAL_DEPTH = 6, RETRIES = 4;
     private static final Pattern SCORE = Pattern.compile(" depth (\\d+) .*?score (cp|mate) (-?\\d+) .*?pv (\\S+)");
     private final Process process;
     private final BufferedReader lines;
@@ -34,15 +34,33 @@ public final class PlayerEngine implements AutoCloseable {
     }
 
     public Chess.Move play(Chess board, Bot bot) throws IOException {
+        configure(board, bot);
+        return board.resolve(run(Stockfish.position(board), bot.limit().command(), line -> {}));
+    }
+
+    private void configure(Chess board, Bot bot) {
+        var limit = bot.limit();
         commands.println("setoption name UCI_Chess960 value " + board.isRandom());
-        commands.println("setoption name Skill Level value " + bot.level());
-        return board.resolve(run(Stockfish.position(board), "nodes " + (int) bot.budget(), line -> {}));
+        commands.println("setoption name Threads value " + limit.threads());
+        commands.println("setoption name Hash value " + limit.hash());
+        String skill = bot.engine() == Bot.Engine.PATRICIA ? "Skill_Level" : "Skill Level";
+        commands.println("setoption name " + skill + " value " + bot.level());
     }
 
     public RecallAnswers prepare(Chess board) throws IOException {
+        return prepare(board, INITIAL_DEPTH);
+    }
+
+    public RecallAnswers prepare(Chess board, Bot bot) throws IOException {
+        if (!bot.prepares()) throw new IllegalArgumentException("Use full-strength Patricia with a depth limit.");
+        configure(board, bot);
+        return prepare(board, bot.limit().value());
+    }
+
+    private RecallAnswers prepare(Chess board, int initial) throws IOException {
         commands.println("setoption name MultiPV value " + board.legal().size());
         // MultiPV can return a later line above bestmove. Never combine depths or override Patricia.
-        for (int depth = INITIAL_DEPTH; depth <= MAX_DEPTH; depth++) {
+        for (int depth = initial; depth <= initial + RETRIES; depth++) {
             Optional<RecallAnswers> result = search(board, depth);
             if (result.isPresent()) return result.get();
         }
@@ -62,7 +80,7 @@ public final class PlayerEngine implements AutoCloseable {
     }
 
     private String run(String root, String limit, java.util.function.Consumer<String> observe) throws IOException {
-        ScheduledFuture<?> timer = TIMER.schedule(process::destroy, 45, TimeUnit.SECONDS);
+        ScheduledFuture<?> timer = TIMER.schedule(process::destroy, limit.startsWith("movetime ") ? 75 : 45, TimeUnit.SECONDS);
         try {
             commands.println("isready");
             while (!"readyok".equals(read())) { /* drain options */ }

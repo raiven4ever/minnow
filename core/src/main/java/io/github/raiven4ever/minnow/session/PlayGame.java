@@ -36,7 +36,7 @@ public final class PlayGame {
     }
 
     void resume(Match match) {
-        current = match;
+        current = match.refresh(host.bots.find(match.bot().id()));
         result = "";
         archive = Optional.empty();
         input.orient(match.white());
@@ -50,7 +50,7 @@ public final class PlayGame {
         host.work(() -> {
             Bot bot = prior.bot();
             Chess.Move move = bot.maia() ? host.engines.reply(prior.board(), bot.level(), bot.budget())
-                    : session.engine().play(prior.board(), bot);
+                    : session.engine(bot).play(prior.board(), bot);
             return host.games.commit(prior, prior.advance(move), false);
         }, this::accept);
     }
@@ -58,8 +58,8 @@ public final class PlayGame {
     final class Session {
         private Optional<PlayerEngine> process = Optional.empty();
 
-        private PlayerEngine engine() throws IOException {
-            if (!process.isPresent()) process = Optional.of(new PlayerEngine(host.executable("stockfish")));
+        private PlayerEngine engine(Bot bot) throws IOException {
+            if (!process.isPresent()) process = Optional.of(new PlayerEngine(host.executable(bot.engine().executable)));
             return process.get();
         }
 

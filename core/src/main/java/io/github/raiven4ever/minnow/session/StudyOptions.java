@@ -1,21 +1,26 @@
 package io.github.raiven4ever.minnow.session;
 
 import io.github.raiven4ever.minnow.training.Bot;
-import io.github.raiven4ever.minnow.engine.Stockfish;
 
 /** Linked players follow changes to the analyst. Unlink keeps the last applied values. */
 public record StudyOptions(Role analyst, Role white, Role black, boolean linkWhite, boolean linkBlack) {
-    public record Role(String name, int depth, Bot bot) {
-        public boolean manual() { return depth == 0 && bot == null; }
-        public static Role stockfish(int depth) { return new Role("Stockfish", depth, null); }
-        public static Role profile(Bot bot) { return new Role(bot.name(), 0, bot); }
+    public record Role(Bot bot) {
+        Role resolve(Bots bots, Bots.Use use) {
+            return manual() ? this : profile(bots.require(bot.id(), use));
+        }
+        public boolean manual() { return bot == null; }
+        public static Role profile(Bot bot) { return new Role(java.util.Objects.requireNonNull(bot)); }
     }
 
-    public static final Role MANUAL = new Role("Manual", 0, null);
-    public static final Role MINNOW = Role.profile(Bot.custom("Minnow", true, 2000, 1));
+    public static final Role MANUAL = new Role(null);
 
-    public static StudyOptions initial() {
-        return new StudyOptions(Role.stockfish(Stockfish.SURVIVAL_DEPTH), MANUAL, MANUAL, false, false);
+    public static StudyOptions initial(Bot analyst) {
+        return new StudyOptions(Role.profile(analyst), MANUAL, MANUAL, false, false);
+    }
+
+    StudyOptions resolve(Bots bots, boolean random) {
+        var use = random ? Bots.Use.RANDOM : Bots.Use.PLAYER;
+        return new StudyOptions(analyst.resolve(bots, use), white.resolve(bots, use), black.resolve(bots, use), linkWhite, linkBlack);
     }
 
     public StudyOptions stop() { return new StudyOptions(analyst, MANUAL, MANUAL, false, false); }

@@ -8,9 +8,11 @@ local bind = bridge.bind
 export type Side = "white" | "black" | "random"
 export type Settings = {
     automatic: boolean,
-    active: string,
+    version: string,
+    roles: {[string]: string},
+    frozen: boolean,
+    size: string,
     grades: {[string]: boolean},
-    amounts: {[string]: string},
 }
 export type Option = {
     title: string,
@@ -55,15 +57,10 @@ export type Combination = { group: string, rating: number, pieces: number, rank:
 type Action = () -> ()
 
 local play = {
-    limits = {
-        { id = "TIME", label = "Time (ms)" },
-        { id = "DEPTH", label = "Depth" },
-        { id = "NODES", label = "Nodes" },
-    },
     grades = bridge.call("grades") :: {string},
     settings = bind("play.settings") :: () -> Settings,
     defaultGrades = bind("play.defaultGrades") :: () -> {[string]: boolean},
-    limitError = bind("play.limitError") :: (string, string) -> string?,
+    target = bind("play.target") :: (string) -> number?,
     saveSettings = bind("play.saveSettings") :: (Settings) -> (),
     resume = bind("play.resume") :: Action,
     setup = bind("play.setup") :: (string, string, string, Side, boolean) -> (),
@@ -80,17 +77,5 @@ local play = {
     resign = bind("play.resign") :: Action,
     save = bind("play.save") :: Action,
 }
-
-function play.validSettings(draft: Settings): boolean
-    if not next(draft.grades) then
-        return false
-    end
-    for kind, amount in draft.amounts do
-        if play.limitError(kind, amount) then
-            return false
-        end
-    end
-    return true
-end
 
 return play

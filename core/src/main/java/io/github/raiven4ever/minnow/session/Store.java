@@ -79,13 +79,15 @@ final class Store implements AutoCloseable {
 
     void save(Survival s) {
         transaction(db -> {
-            db.execSQL("UPDATE exercises SET target=?,streak=?,line=?,attempted=?,grade=?,accuracy=?,recommendation=?,outcome=?"
-                    + " WHERE id=? AND outcome IS NULL", s.target(), s.streak(), s.line(), s.attempted(),
+            // Keep the last adaptive target and effective window intact while frozen.
+            boolean frozen = settings.window().frozen();
+            db.execSQL("UPDATE exercises SET target=CASE WHEN ? THEN target ELSE ? END,streak=?,line=?,attempted=?,grade=?,accuracy=?,recommendation=?,outcome=?"
+                    + " WHERE id=? AND outcome IS NULL", frozen ? 1 : 0, s.target(), s.streak(), s.line(), s.attempted(),
                     s.grade() == null ? null : s.grade().name(), s.accuracy(),
                     s.recommendation() == null ? null : s.recommendation().uci(), s.outcome(), s.id());
             if (DatabaseUtils.longForQuery(db, "SELECT changes()", null) != SINGLE_EXERCISE)
                 throw new IllegalStateException("Exercise has already ended");
-            db.execSQL("UPDATE player SET effective=? WHERE id=1", new Object[]{s.window()});
+            if (!frozen) db.execSQL("UPDATE player SET effective=? WHERE id=1", new Object[]{s.window()});
         });
     }
 }

@@ -118,19 +118,16 @@ final class LibraryTraining {
             long id = c.getLong(0);
             Chess start = c.isNull(1) ? Chess.parse(c.getString(11))
                     : new Pgn(c.getString(1)).getPositions().get(c.getInt(2));
-            double window = Math.max(10, c.getDouble(3));
-            if (!Double.isFinite(window)) window = 100;
-            if (c.isNull(4)) {
-                Survival active = Survival.begin(id, start, window, Survival.target(window));
-                store.save(active);
-                return active;
-            }
-            Chess current = start;
+            var mode = store.settings.window();
+            double window = mode.effective(c.getDouble(3));
             String line = c.getString(6);
-            if (!line.isEmpty()) for (String move : line.split(" ")) current = current.play(current.resolve(move));
-            return new Survival(id, start, current, c.getLong(4), c.getLong(5), window,
+            Chess current = Survival.replay(start, line);
+            long target = c.isNull(4) || mode.frozen() ? Survival.target(window) : c.getLong(4);
+            Survival active = new Survival(id, start, current, target, c.getLong(5), window,
                     line, c.getString(7), c.isNull(8) ? null : Evaluation.Grade.valueOf(c.getString(8)),
                     c.getDouble(9), c.isNull(10) ? null : current.resolve(c.getString(10)), null);
+            if (c.isNull(4) && !mode.frozen()) store.save(active);
+            return active;
         }
     }
 

@@ -9,11 +9,11 @@ return function(state: Study.State, replies: boolean, close: () -> ())
     local draft = App.remember("studySettings", function()
         return { options = state.options, editing = "" }
     end)
-    local options = draft.options
+    local options = Study.resolve(draft.options)
     local player = if opponent then options.white else options.black
     local linked = if opponent then options.linkWhite else options.linkBlack
     if replies then
-        role.edit(if opponent then "White" else "Black", player, state.bottom, close, function(value)
+        role(if opponent then "White" else "Black", player, options, state.random, close, function(value)
             Study.configure(Study.change(options, opponent, value, false))
             close()
         end)
@@ -30,7 +30,7 @@ return function(state: Study.State, replies: boolean, close: () -> ())
         local engine = draft.editing == "Analyst"
         local white = draft.editing == "White"
         local current = if engine then options.analyst elseif white then options.white else options.black
-        role.edit(draft.editing, current, state.bottom, cancel, function(value)
+        role(draft.editing, current, options, state.random, cancel, function(value)
             if engine then
                 analyst(value)
             else
@@ -51,7 +51,7 @@ return function(state: Study.State, replies: boolean, close: () -> ())
         UI.menu("Engine", function()
             draft.editing = "Analyst"
         end, { value = options.analyst.name })
-        role.depth(options.analyst, "Depth", analyst)
+        UI.copy(options.analyst.details or "", 15)
     end)
     UI.section("Players")
     UI.column(function()
@@ -63,11 +63,6 @@ return function(state: Study.State, replies: boolean, close: () -> ())
                 detail = if white == opponent then "Opponent" else "Your side",
                 value = if white then options.white.name else options.black.name,
             })
-        end
-        if not linked and player.depth > 0 then
-            role.depth(player, "Opponent depth", function(value)
-                draft.options = Study.change(options, opponent, value, false)
-            end)
         end
     end)
     UI.section("Link analyst and opponent")

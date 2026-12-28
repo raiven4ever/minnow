@@ -33,8 +33,19 @@ public final class PlaySetup {
 
     PlaySetup(Practice host) { this.host = host; }
     void reload(Map<String,Rating> values) { ratings.clear(); ratings.putAll(values); }
-    public Option getOption() { return option; }
-    Match newMatch() { return option.newMatch(generator); }
+    public Option getOption() {
+        if (option != null && !option.automatic()) {
+            Bot latest = host.bots.find(option.opponent.id());
+            if (latest == null || option.start.isRandom() && latest.maia()) {
+                latest = host.bots.presets.nearest(option.rating(), option.start.isRandom());
+                option = new Option(option.skill, option.title, option.start, option.rating, latest, option.side, false, true);
+            } else if (!latest.equals(option.opponent)) {
+                option = new Option(option.skill, option.title, option.start, option.rating, latest, option.side, false, false);
+            }
+        }
+        return option;
+    }
+    Match newMatch() { return getOption().newMatch(generator); }
 
     private Rating rating(String skill, boolean randomMode) {
         Rating prior = ratings.get(skill);
@@ -50,12 +61,13 @@ public final class PlaySetup {
 
     void choose(String skill, String title, Chess board, Side side, boolean rated) {
         Rating rating = rating(skill, board.isRandom());
-        option = new Option(skill, title, board, rating, host.bots.nearest(rating, board.isRandom()), side, rated, true);
+        option = new Option(skill, title, board, rating, host.bots.presets.nearest(rating, board.isRandom()), side, rated, true);
         host.signal(Practice.Change.OPTIONS_UPDATED);
     }
 
     public void configure(Bot bot, Side side, boolean rated) {
-        Bot selected = bot == null ? host.bots.nearest(option.rating, option.start.isRandom()) : bot;
+        Bot selected = bot == null ? host.bots.presets.nearest(option.rating, option.start.isRandom()) : bot;
+        if (option.start.isRandom() && selected.maia()) throw new IllegalArgumentException("Choose a Chess960 engine.");
         option = new Option(option.skill, option.title, option.start, option.rating, selected,
                 side, rated && selected.estimate() != null,
                 bot == null || (bot.equals(option.opponent) && option.automatic));

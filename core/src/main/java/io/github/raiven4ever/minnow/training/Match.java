@@ -4,6 +4,11 @@ import io.github.raiven4ever.minnow.chess.Chess;
 
 public record Match(String skill, String title, String start, String moves, Bot bot, boolean white,
                     boolean rated, Rating before, Chess board) {
+    public Match refresh(Bot profile) {
+        if (rated || profile == null || !profile.id().equals(bot.id()) || board.isRandom() && profile.maia()) return this;
+        return new Match(skill, title, start, moves, profile, white, false, before, board);
+    }
+
     public Match advance(Chess.Move move) {
         return new Match(skill, title, start, (moves + " " + move.uci()).trim(), bot, white, rated,
                 before, board.play(move));

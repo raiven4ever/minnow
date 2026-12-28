@@ -83,6 +83,13 @@ final class Engines implements AutoCloseable, Analysis.Source {
     }
 
 
+    Chess.Move move(Chess board, io.github.raiven4ever.minnow.training.Bot bot) throws IOException {
+        if (bot.maia()) return reply(board, bot.level(), bot.budget());
+        try (var player = new io.github.raiven4ever.minnow.training.PlayerEngine(context.executable(bot.engine().executable))) {
+            return player.play(board, bot);
+        }
+    }
+
     Chess.Move reply(Chess board, int rating, double temperature) throws IOException {
         modelLock.lock();
         try {

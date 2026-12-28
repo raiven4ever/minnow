@@ -58,12 +58,13 @@ dependencies {
 }
 
 android {
+    sourceSets.androidTest.java.srcDir('../core/src/hostTest/java')
     sourceSets.main {
         kotlin.srcDir(rootProject.file("shared"))
         assets.srcDir(layout.buildDirectory.dir('generated/luau/assets').get().asFile)
         jniLibs.srcDir(layout.buildDirectory.dir('generated/luau/jni').get().asFile)
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     lint {
         checkTestSources = true
         def freshness = ['AndroidGradlePluginVersion', 'GradleDependency', 'NewerVersionAvailable']

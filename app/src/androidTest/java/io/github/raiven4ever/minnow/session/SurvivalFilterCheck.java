@@ -63,7 +63,9 @@ final class SurvivalFilterCheck {
         GameSettings saved = new GameSettings(Mobile.wrap(prefs));
         try (Engines engines = new Engines(new Mobile(context))) {
             for (Kind active : Kind.values()) {
-                settings.save(true, Exercises.DEFAULT_GRADES, active, values);
+                var editor = prefs.edit().putString("survival_limit", active.name());
+                values.forEach((kind, value) -> editor.putInt("survival_limit" + kind, Integer.parseInt(value)));
+                editor.apply();
                 require(saved.getSurvivalLimit().kind() == active, "Wrong limit mode");
                 for (Kind kind : Kind.values())
                     require(saved.amount(kind) == Integer.parseInt(values.get(kind)), "Lost " + kind);

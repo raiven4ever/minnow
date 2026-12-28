@@ -19,7 +19,7 @@ final class PlayApi {
         sdk.query("play.shuffle", a -> p.setup.shuffle());
         sdk.command("play.setup", a -> p.setup.choose(a.text(1), a.text(2), Chess.parse(a.text(3)), side(a.text(4)), a.flag(5)));
         sdk.query("play.option", a -> option(p.setup.getOption()));
-        sdk.command("play.configure", a -> p.setup.configure(BotApi.find(p.bots, a.text(1)), side(a.text(2)), a.flag(3)));
+        sdk.command("play.configure", a -> p.setup.configure(a.text(1) == null ? null : p.bots.require(a.text(1), Bots.Use.PLAYER), side(a.text(2)), a.flag(3)));
         game(sdk, p.game);
     }
 

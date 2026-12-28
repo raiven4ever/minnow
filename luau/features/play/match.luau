@@ -11,7 +11,7 @@ end
 
 local function opponent(option: Play.Option)
     local bot = option.opponent
-    local engine = if bot.maia then "Maia 3" else "Stockfish 19"
+    local engine = bot.engine
     UI.menu(if option.automatic then "Automatic opponent" else "Opponent", bots, {
         detail = `{engine}  ·  {bot.name}`,
         value = if bot.estimate then `Est. {math.round(bot.estimate)}` else "Unrated",

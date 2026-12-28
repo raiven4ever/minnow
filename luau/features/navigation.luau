@@ -110,6 +110,7 @@ local function resolve(tag: string, previous: string): string
 end
 
 local parents: {[string]: App.Page} = {
+    modeSettings = "modes",
     weakest = "material",
     match = "modes",
     custom = "modes",

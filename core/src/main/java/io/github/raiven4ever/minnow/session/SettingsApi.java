@@ -2,28 +2,36 @@ package io.github.raiven4ever.minnow.session;
 
 import static io.github.raiven4ever.minnow.session.Args.*;
 import io.github.raiven4ever.minnow.engine.Evaluation.Grade;
-import io.github.raiven4ever.minnow.engine.SearchLimit.Kind;
+import io.github.raiven4ever.minnow.session.Bots.Use;
 import io.github.raiven4ever.minnow.training.Exercises;
+import io.github.raiven4ever.minnow.training.Survival;
 import java.util.*;
 
 final class SettingsApi {
+    private static final List<Use> ROLES = List.of(Use.EVALUATION, Use.OPPONENT, Use.RECALL);
+    private final GameSettings settings;
+    private final Bots bots;
+
     SettingsApi(Bindings sdk) {
-        GameSettings settings = sdk.practice.settings;
+        settings = sdk.practice.settings;
+        bots = sdk.practice.bots;
         sdk.query("grades", a -> map(Arrays.asList(Grade.values()), Grade::name));
-        sdk.query("play.settings", a -> settings(settings));
+        sdk.query("play.settings", a -> snapshot(sdk.practice.parent.context.version()));
         sdk.query("play.defaultGrades", a -> grades(Exercises.DEFAULT_GRADES));
-        sdk.query("play.limitError", a -> {
-            Kind kind = Kind.valueOf(a.text(1));
-            return kind.valid(a.text(2)) ? null : "Enter a whole number from 1 to " + kind.maximum + ".";
+        sdk.query("play.target", a -> {
+            int size = Survival.parseSize(a.text(1));
+            return size == 0 ? null : Survival.target(size);
         });
-        sdk.command("play.saveSettings", a -> save(settings, a.object(1)));
+        sdk.command("play.saveSettings", a -> save(a.object(1)));
     }
 
-    private static Object settings(GameSettings settings) {
-        var amounts = dict();
-        for (Kind k : Kind.values()) amounts.put(k.name(), Integer.toString(settings.amount(k)));
-        return dict("automatic", settings.isAutoSave(), "active", settings.getSurvivalLimit().kind().name(),
-                "grades", grades(settings.getSurvivalGrades()), "amounts", amounts);
+    private Object snapshot(String version) {
+        var roles = dict();
+        for (Use use : ROLES) roles.put(use.name(), bots.selected(use).id());
+        var window = settings.window();
+        return dict("automatic", settings.isAutoSave(), "version", version, "roles", roles,
+                "grades", grades(settings.getSurvivalGrades()),
+                "frozen", window.frozen(), "size", Integer.toString(window.size()));
     }
 
     private static Object grades(Set<Grade> selected) {
@@ -32,11 +40,13 @@ final class SettingsApi {
         return result;
     }
 
-    private static void save(GameSettings settings, Args a) {
+    private void save(Args a) {
         var selected = EnumSet.noneOf(Grade.class);
         for (Grade grade : Grade.values()) if (a.object("grades").flag(grade)) selected.add(grade);
-        var amounts = new EnumMap<Kind,String>(Kind.class);
-        for (Kind kind : Kind.values()) amounts.put(kind, a.object("amounts").text(kind));
-        settings.save(a.flag("automatic"), selected, Kind.valueOf(a.text("active")), amounts);
+        var roles = new EnumMap<Use,String>(Use.class);
+        for (Use use : ROLES) roles.put(use, bots.require(a.object("roles").text(use), use).id());
+        String size = a.text("size");
+        if (!a.flag("frozen") && Survival.parseSize(size) == 0) size = Integer.toString(settings.window().size());
+        settings.saveWindow(a.flag("automatic"), selected, a.flag("frozen"), size, roles);
     }
 }

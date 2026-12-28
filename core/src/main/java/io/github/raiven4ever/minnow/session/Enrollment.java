@@ -54,7 +54,7 @@ final class Enrollment {
         String key = LibraryEntry.parse(false, fen).key();
         if (store.linked(key, id)) return false;
         try (PlayerEngine engine = new PlayerEngine(host.executable("patricia"))) {
-            String snapshot = engine.prepare(board).snapshot();
+            String snapshot = engine.prepare(board, host.bots.selected(Bots.Use.RECALL)).snapshot();
             store.enroll(key, fen, bottom, snapshot, id);
             return true;
         }

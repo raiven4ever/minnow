@@ -30,6 +30,7 @@ check.dependsOn platformAudit
 application { mainClass = 'io.github.raiven4ever.minnow.desktop.WindowKt' }
 
 kotlin.sourceSets.main.kotlin.srcDir('../shared')
+sourceSets.test.java.srcDir('../core/src/hostTest/java')
 sourceSets.main.resources.srcDir(layout.buildDirectory.dir('generated/luau'))
 def python = providers.gradleProperty('pythonExecutable').orNull
 def windows = System.getProperty('os.name').startsWith('Windows')

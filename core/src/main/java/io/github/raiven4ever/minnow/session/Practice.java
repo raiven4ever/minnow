@@ -82,7 +82,7 @@ public final class Practice {
     void prepare(boolean includeLibrary, Runnable ready) {
         parent.page(new TrainingController.Loading("Minnow"));
         work(() -> {
-            bots.load();
+            bots.presets.load();
             return new Data(includeLibrary ? library.load() : Library.Data.EMPTY,
                     includeLibrary ? Bookmarks.read(store.getReadableDatabase()) : List.of(), games.ratings(), games.resume());
         }, data -> {

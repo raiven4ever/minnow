@@ -2,6 +2,24 @@
 
 The app runs offline. Both APKs contain a native UCI executable and the same Maia model. Android extracts the executable into the installation directory through legacy JNI packaging. The app copies the model to its own cache on first use.
 
+## Shared configurations
+
+Open Settings from Home or Play modes. The About row displays the installed version. Use Engines to name a configuration or duplicate an existing one. You can also edit a configuration from a role picker. Saving the editor updates that identity immediately across features. Save on Settings or Done in Analysis applies role assignments separately. Back discards pending assignments. To remove a configuration in use, assign another one first.
+
+| Engine | User controls | Compatible roles |
+| --- | --- | --- |
+| Stockfish 19 | Skill 0-20, depth, milliseconds or nodes, threads and hash | Play, Analysis, Survival opponent and Survival scoring at skill 20 |
+| Patricia 5.1 | Skill 1-21, depth, milliseconds or nodes, threads and hash | Play, Analysis, Survival opponent and Recall at skill 21 with a depth limit |
+| Maia 3 | Elo 800-2400 and temperature above zero through 2 | Standard chess play, Analysis and Survival opponent |
+
+The old Analysis label “Minnow” meant Maia 3 at 2000 Elo and temperature 1. The built-in Maia configuration makes that identity explicit. Fischer Random pickers omit Maia. If a saved standard-chess role uses Maia, a Fischer Random position falls back to the scoring configuration. Full-strength Stockfish gives scores in standard Analysis. Other profiles suggest a move. Automatic replies start off.
+
+Saved configurations use stable IDs. The original Survival search limit initializes the scoring profile. Other saved limits, move filters, game saving preferences and named custom bots remain available. Only calibrated presets carry rating estimates. Copying one creates an unrated configuration. A resumed rated game retains its original calibration.
+
+## Survival window
+
+Adaptive starts at 100 and uses the saved effective window. An accepted move adds one. A mistake changes the window to the greater of 10 and 90% of its previous value plus one. Frozen accepts a whole size from 10 through 2147483647 and holds it across moves and retries. At size 10 the goal is one move. Otherwise the goal is the ceiling of log(0.5) divided by log(1 - 10 / size). Sizes 100 and 200 give streak targets of 7 and 14. Returning to Adaptive resumes its previous window and saved target while retaining the played line.
+
 ## Stockfish 19
 
 The [official Android arm64 archive](https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-android-arm64-universal.tar.gz) contains the ARM executable and the source tree used for x86-64. Its SHA-256 is `ebb24051aa4a222b4daaf049b882ecf1163d370c128fe02316602643f4d5e426`. The ARM executable was copied unchanged to the arm64-v8a JNI directory as `libstockfish.so`.
@@ -71,7 +89,7 @@ The runtime registry in `assets/calibration.txt` contains all 594 supplied estim
 clang++ --target=${target}-linux-android24 src/patricia.cpp src/fathom/src/tbprobe.c -O3 -DNDEBUG -std=c++20 -ffast-math -static-libstdc++ -fPIE -pie -s -Wl,-z,max-page-size=16384 -o libpatricia.so
 ```
 
-Preparation requests every legal move at depth 6. If Patricia reports incomplete scores or another line beats its own bestmove, search again at increasing depths through 10. Each attempt uses its own complete set of scores. Fail without enrolling the card if none agrees. Existing answers never trigger this search.
+Preparation requests every legal move at the configured depth (default 6). If Patricia reports incomplete scores or another line beats its own bestmove, retry up to four additional depths. Each attempt uses its own complete set of scores. Fail without enrolling the card if none agrees. Existing answers never trigger this search.
 
 ## Windows x64
 

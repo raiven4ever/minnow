@@ -1,6 +1,6 @@
 # Semantic ownership review
 
-Reviewed production SHA-256 1cefde52ea072a4e5d3a748f5bccd3f84adb7151aa958ae11ae8939596f283f2
+Reviewed production SHA-256 74565a4279d8a5f6883918c91824ccc4666eaf22196cee96e7049f9fce1af420
 
 The digest covers production sources in the verification roots. Review changed responsibilities before replacing it. A passing source scan alone cannot tell whether a new SDK method hides a workflow. Trace from user input through the binding to the resulting state, including cancellation and asynchronous completion.
 
@@ -39,3 +39,9 @@ This review concerns responsibility allocation. The separate parity check covers
 Traced all four placements (primary pane, inline, menu, Library card) to Node.Board. Only ChessBoard.kt draws board squares and piece sprites. The same fill-only arrow path (default #E5A000) draws recommendations, gesture previews and annotations. The host artwork adapters rasterize individual assets. Native pointer handling resolves a square and reports input through registered events. Each composition owns its gesture, playback and motion. The bounded shared atlas only holds images.
 
 The Java Workspace now transports an opaque frame. It no longer chooses a position by a feature name. BoardApi supplies domain snapshots, legal moves and placement editing. BoardGeometry and BoardMotion calculate coordinates and move paths, including the rook in Fischer Random. Luau chooses session actions, editable tools, side, orientation, replay, annotations and their lifetime. The shared Luau board adapter toggles a separate annotation layer for each primary board. Native input distinguishes secondary clicks and touch holds from regular moves. The renderer applies the default 80% opacity to gold arrows and preserves custom brushes. No changes to the interpreter or platform service boundary.
+
+## Settings and engine review
+
+Home and Play modes open the same Luau Settings page. Its draft owns pending role assignments, filters and the window selection. Back returns to the originating page. The shared picker also runs inside Analysis and game setup. Its editor saves a configuration separately from assigning a role. Duplicating clears the identity and keeps the parameters. Only the SDK issues a fresh identity on creation.
+
+Traced Settings through SettingsApi to GameSettings, Survival attempts through LibraryTraining and Store, and selectors through BotApi and Bots to the engine workers. The SDK validates numbers, role compatibility and references, restores legacy rows, protects calibrated games and calculates streak targets. Analysis resolves shared identities before refreshing the search. Existing Recall answers remain immutable. Both hosts provide version metadata and storage. No platform-specific Settings view, engine editor or sample route is included.

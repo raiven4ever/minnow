@@ -7,7 +7,6 @@ local Library = require("@minnow/library")
 local Study = require("@minnow/study")
 local Recall = require("@minnow/recall")
 local actions = require("./actions")
-local settings = require("../play/settings")
 local sync = require("../sync/view")
 
 local function detail(skill: string): string
@@ -76,7 +75,9 @@ return function()
         if App.desktop then
             sync()
         end
-        settings(App.refresh)
+        UI.link("Settings", function()
+            App.go("settings")
+        end)
         UI.link("Library", Navigation.browse, ready)
     end)
     UI.space(4)
