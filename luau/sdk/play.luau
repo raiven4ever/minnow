@@ -11,7 +11,7 @@ export type Settings = {
     version: string,
     roles: {[string]: string},
     frozen: boolean,
-    size: string,
+    target: string,
     grades: {[string]: boolean},
 }
 export type Option = {

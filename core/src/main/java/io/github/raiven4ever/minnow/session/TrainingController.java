@@ -216,8 +216,9 @@ public final class TrainingController {
             if (board.outcome() != null) throw new IllegalArgumentException("This position has already ended.");
             page(LOADING_SURVIVAL);
             sourceId = 0;
-            double window = store.settings.window().effective(GameSettings.DEFAULT_SIZE);
-            new Game(Survival.begin(-1, board, window, Survival.target(window)), null).activate();
+            var mode = store.settings.window();
+            double window = GameSettings.DEFAULT_SIZE;
+            new Game(Survival.begin(-1, board, window, mode.target(window)), null).activate();
         }
 
         void openStudy(AnalysisSession line, long id) {

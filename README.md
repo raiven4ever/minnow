@@ -33,7 +33,7 @@ py -3 tools/boundaries.py
 .\tools\windows.ps1 -Version 0.7.0
 ```
 
-Packaging requires WiX 3.14 on PATH, curl and tar. The script verifies engine downloads, creates a runtime image, exercises all three engines with that runtime and builds the per-user MSI and checksum under `desktop/build/release-0.7.0`. Drop a PGN on Home to import into the Library. Ctrl+O starts a Survival import. Escape goes back and Left/Right navigate analysis.
+Packaging requires WiX 3.14 on PATH, a JDK 25 with a signed Windows launcher, curl and tar. The script verifies downloads, bundles a Java runtime with jlink and builds the per-user MSI and checksum under `desktop/build/release-0.7.0`. Desktop and Start menu shortcuts open Minnow with the bundled javaw.exe. The release check reads the MSI tables, verifies the launcher signature and exercises Home and all three engines offscreen. Upgrades move the database, SQLite sidecars and preferences into `%LOCALAPPDATA%\MinnowData` before older installers remove their application directory. The MSI itself and some third-party binaries remain unsigned. Windows may evaluate each separately. Drop a PGN on Home to import into the Library. Ctrl+O starts a Survival import. Escape goes back and Left/Right navigate analysis.
 
 ## Development
 

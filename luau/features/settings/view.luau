@@ -42,14 +42,14 @@ local function window(draft: Play.Settings)
         UI.copy("The window grows with accepted moves and shrinks after mistakes.", 15)
         return
     end
-    local target = Play.target(draft.size)
-    UI.field("Fixed window size", draft.size, function(text)
-        draft.size = text
+    local target = Play.target(draft.target)
+    UI.field("Streak target", draft.target, function(text)
+        draft.target = text
     end, { inset = 20, fill = true, error = not target })
     if target then
-        UI.copy(`Streak target: {target}. Your adaptive window is paused.`, 15)
+        UI.copy("Choose how many correct moves in a row complete an attempt. Adaptive progress stays paused.", 15)
     else
-        UI.copy("Enter a whole number from 10 to 2147483647.", 15, "error")
+        UI.copy("Enter a whole number of at least 1.", 15, "error")
     end
 end
 
@@ -90,7 +90,7 @@ return function()
         Play.saveSettings(draft)
         close()
     end
-    local valid = next(draft.grades) ~= nil and (not draft.frozen or Play.target(draft.size) ~= nil)
+    local valid = next(draft.grades) ~= nil and (not draft.frozen or Play.target(draft.target) ~= nil)
     UI.bar("Settings", close, function()
         UI.link("Save", save, valid)
     end)

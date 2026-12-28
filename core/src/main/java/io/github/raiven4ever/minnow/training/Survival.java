@@ -24,10 +24,10 @@ public record Survival(long id, Chess start, Chess board, long target, long stre
         return current;
     }
 
-    public static int parseSize(String text) {
+    public static int parseTarget(String text) {
         if (text == null || !text.matches("[0-9]{1,10}")) return 0;
         long size = Long.parseLong(text);
-        return size >= MIN_WINDOW && size <= Integer.MAX_VALUE ? (int) size : 0;
+        return size >= 1 && size <= Integer.MAX_VALUE ? (int) size : 0;
     }
 
     public static Survival begin(long id, Chess start, double window, long target) {

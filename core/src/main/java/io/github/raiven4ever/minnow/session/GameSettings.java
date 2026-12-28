@@ -5,6 +5,7 @@ import io.github.raiven4ever.minnow.engine.SearchLimit;
 import io.github.raiven4ever.minnow.engine.SearchLimit.Kind;
 import io.github.raiven4ever.minnow.training.Exercises;
 import io.github.raiven4ever.minnow.training.Match;
+import io.github.raiven4ever.minnow.training.Survival;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Map;
@@ -13,7 +14,8 @@ import java.util.stream.Collectors;
 
 public final class GameSettings {
     private static final String FROZEN_KEY = "window_frozen";
-    private static final String SIZE_KEY = "window_size";
+    private static final String TARGET_KEY = "frozen_target";
+    private static final int DEFAULT_TARGET = 7;
     public static final int DEFAULT_SIZE = 100;
     private static final int MIN_SIZE = 10;
     private static final String AUTO_SAVE = "auto_save";
@@ -34,16 +36,24 @@ public final class GameSettings {
         this.preferences = preferences;
     }
 
-    public record Window(boolean frozen, int size) {
+    public record Window(boolean frozen, int frozenTarget) {
+        long target(double adaptive) {
+            return frozen ? frozenTarget : Survival.target(adaptive);
+        }
+
         double effective(double adaptive) {
-            if (frozen) return size;
             return Double.isFinite(adaptive) ? Math.max(MIN_SIZE, adaptive) : DEFAULT_SIZE;
         }
     }
 
     public Window window() {
-        int size = preferences.getInt(SIZE_KEY, DEFAULT_SIZE);
-        return new Window(preferences.getBoolean(FROZEN_KEY, false), size >= MIN_SIZE ? size : DEFAULT_SIZE);
+        int target = preferences.getInt(TARGET_KEY, 0);
+        if (target <= 0) {
+            // v0.9.0 stored a window. Preserve the streak it produced.
+            int legacy = preferences.getInt("window_size", 0);
+            target = legacy >= MIN_SIZE ? (int) Survival.target(legacy) : DEFAULT_TARGET;
+        }
+        return new Window(preferences.getBoolean(FROZEN_KEY, false), target);
     }
 
     public Set<Grade> getSurvivalGrades() {
@@ -66,10 +76,10 @@ public final class GameSettings {
         return new SearchLimit(Kind.DEPTH, amount(Kind.DEPTH));
     }
 
-    void saveWindow(boolean automatic, Set<Grade> grades, boolean frozen, String size, Map<Bots.Use,String> roles) {
-        int amount = io.github.raiven4ever.minnow.training.Survival.parseSize(size);
-        if (amount == 0) throw new IllegalArgumentException("Invalid training window");
-        Preferences.Editor editor = edit(automatic, grades).putBoolean(FROZEN_KEY, frozen).putInt(SIZE_KEY, amount);
+    void saveWindow(boolean automatic, Set<Grade> grades, boolean frozen, String target, Map<Bots.Use,String> roles) {
+        int amount = Survival.parseTarget(target);
+        if (amount == 0) throw new IllegalArgumentException("Invalid streak target");
+        Preferences.Editor editor = edit(automatic, grades).putBoolean(FROZEN_KEY, frozen).putInt(TARGET_KEY, amount);
         roles.forEach((use, id) -> editor.putString(use.name(), id));
         editor.apply();
     }

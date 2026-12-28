@@ -48,7 +48,11 @@ public final class SettingsCheck {
         var prefs = new GameSettings(host);
         check(!prefs.isAutoSave() && prefs.getSurvivalGrades().equals(Set.of(Evaluation.Grade.Blunder)), "preferences");
         check(prefs.amount(Kind.DEPTH) == 12 && !prefs.window().frozen(), "inactive depth");
-        check(Survival.parseSize("9") == 0 && Survival.parseSize("2147483648") == 0, "size range");
+        check(Survival.parseTarget("0") == 0 && Survival.parseTarget("2147483648") == 0
+                && Survival.parseTarget("1") == 1 && Survival.parseTarget("1.5") == 0, "target range");
+        check(prefs.window().frozenTarget() == 7, "default streak");
+        host.preferences("bot_games").edit().putInt("window_size", 200).apply();
+        check(prefs.window().frozenTarget() == 14, "legacy window conversion");
         check(Survival.target(10) == 1 && Survival.target(100) == 7 && Survival.target(200) == 14, "targets");
         try (var store = new Store(host, null)) {
             var board = new Chess();
@@ -58,16 +62,18 @@ public final class SettingsCheck {
             var miss = new Evaluation(best.best(), null, null, Evaluation.Grade.Blunder, 0);
             check(first.submit(board.resolve("f3"), miss).window() == 91, "adaptive mistake");
             check(first.submit(best.best(), best).window() == 101, "adaptive growth");
-            prefs.saveWindow(false, prefs.getSurvivalGrades(), true, "200", Map.of());
+            prefs.saveWindow(false, prefs.getSurvivalGrades(), true, "1", Map.of());
+            check(store.training.resumeItem(id, true).submit(best.best(), best, true).outcome() != null, "one move");
+            prefs.saveWindow(false, prefs.getSurvivalGrades(), true, "5", Map.of());
             var frozen = store.training.resumeItem(id, true);
-            check(new GameSettings(host).window().frozen() && frozen.window() == 200 && frozen.target() == 14, "frozen reload");
+            check(new GameSettings(host).window().frozen() && frozen.window() == 100 && frozen.target() == 5, "frozen reload");
             var retry = frozen.submit(board.resolve("f3"), miss, true).restart();
-            check(retry.window() == 200, "frozen retry");
+            check(retry.target() == 5 && retry.window() == 100, "frozen retry");
             store.save(retry.submit(best.best(), best, true));
-            prefs.saveWindow(false, prefs.getSurvivalGrades(), false, "200", Map.of());
+            prefs.saveWindow(false, prefs.getSurvivalGrades(), false, "5", Map.of());
             var resumed = store.training.resumeItem(id, true);
             check(resumed.window() == 100 && resumed.target() == 7 && resumed.streak() == 1, "adaptive resume");
-            check(new GameSettings(host).window().size() == 200, "remember size");
+            check(new GameSettings(host).window().frozenTarget() == 5, "remember streak");
         }
     }
 

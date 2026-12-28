@@ -45,22 +45,17 @@ if ((Get-FileHash $model).Hash -ne 'f7bd01b3e41dceb5e93eb9f4c61e9c4db8b35411effd
 Copy-Item $model $assets
 Copy-Item 'desktop/src/main/resources/*.txt' $assets
 $image = Join-Path $build ("package-" + [guid]::NewGuid())
-$package = Join-Path $Jdk 'bin/jpackage.exe'
-& $package --type app-image --name Minnow --dest $image --input $inputDir --main-jar Minnow.jar `
-    --main-class io.github.raiven4ever.minnow.desktop.WindowKt --app-version $Version --java-options "-Dminnow.version=$Version" `
-    --java-options '-Dminnow.engines=$APPDIR\engines' --java-options '--enable-native-access=ALL-UNNAMED' `
-    --add-modules 'java.se,jdk.crypto.ec,jdk.unsupported,jdk.zipfs,jdk.charsets,jdk.localedata,jdk.accessibility' `
-    --jlink-options '--strip-debug --no-man-pages --no-header-files'
+$runtime = Join-Path $image 'Minnow/runtime'
+New-Item -ItemType Directory -Path "$image/Minnow/app" -Force | Out-Null
+Copy-Item "$inputDir/*.jar" "$image/Minnow/app"
+Copy-Item $assets "$image/Minnow/app" -Recurse
+& "$Jdk/bin/jlink.exe" --output $runtime --strip-debug --no-man-pages --no-header-files `
+    --add-modules 'java.se,jdk.crypto.ec,jdk.unsupported,jdk.zipfs,jdk.charsets,jdk.localedata,jdk.accessibility'
 if ($LASTEXITCODE) { throw 'Could not bundle runtime' }
-& "$image/Minnow/runtime/bin/java.exe" --enable-native-access=ALL-UNNAMED -cp "$image/Minnow/app/*;$build/classes/java/test" `
-    io.github.raiven4ever.minnow.desktop.EngineSmoke "$image/Minnow/app/engines"
-if ($LASTEXITCODE) { throw 'Packaged engine test failed' }
-& $package --type msi --app-image "$image/Minnow" --name Minnow --app-version $Version --dest $output `
-    --win-per-user-install --win-menu --win-shortcut --win-upgrade-uuid 87d88dec-f3da-480d-a63a-b63b0dce0581
-if ($LASTEXITCODE) { throw 'MSI packaging failed' }
-$msi = "Minnow-$Version.msi"
 $final = "Minnow-$Version-windows-x64.msi"
-Copy-Item "$output/$msi" "$output/$final"
+py -3 tools/windows_msi.py $image $Version "$output/$final"
+if ($LASTEXITCODE) { throw 'MSI packaging failed' }
+& "$PSScriptRoot/check_windows.ps1" -Msi "$output/$final" -Image "$image/Minnow" -Version $Version
 $sha = (Get-FileHash "$output/$final" -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$output/$final.sha256", "$sha  $final`n", [Text.Encoding]::ASCII)
 Write-Output "$sha  $final"

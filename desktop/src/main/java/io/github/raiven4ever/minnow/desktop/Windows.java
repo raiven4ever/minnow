@@ -22,7 +22,14 @@ public final class Windows implements Platform {
 
     public static Windows open() throws IOException {
         String root = System.getenv().getOrDefault("LOCALAPPDATA", System.getProperty("user.home"));
-        return new Windows(Path.of(root, "Minnow"), Path.of(System.getProperty("minnow.engines","engines")).toAbsolutePath());
+        return new Windows(profile(Path.of(root)), Path.of(System.getProperty("minnow.engines","engines")).toAbsolutePath());
+    }
+
+    static Path profile(Path local) {
+        Path legacy = local.resolve("Minnow");
+        Path data = local.resolve("MinnowData");
+        // Unpackaged users may still have a pre-MSI database.
+        return Files.exists(legacy.resolve("minnow.db")) && !Files.exists(data.resolve("minnow.db")) ? legacy : data;
     }
 
     @Override public Database.Connection database(String name, int version, Database.Schema schema) {

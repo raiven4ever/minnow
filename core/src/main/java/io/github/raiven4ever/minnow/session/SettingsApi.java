@@ -19,8 +19,8 @@ final class SettingsApi {
         sdk.query("play.settings", a -> snapshot(sdk.practice.parent.context.version()));
         sdk.query("play.defaultGrades", a -> grades(Exercises.DEFAULT_GRADES));
         sdk.query("play.target", a -> {
-            int size = Survival.parseSize(a.text(1));
-            return size == 0 ? null : Survival.target(size);
+            int target = Survival.parseTarget(a.text(1));
+            return target == 0 ? null : target;
         });
         sdk.command("play.saveSettings", a -> save(a.object(1)));
     }
@@ -31,7 +31,7 @@ final class SettingsApi {
         var window = settings.window();
         return dict("automatic", settings.isAutoSave(), "version", version, "roles", roles,
                 "grades", grades(settings.getSurvivalGrades()),
-                "frozen", window.frozen(), "size", Integer.toString(window.size()));
+                "frozen", window.frozen(), "target", Integer.toString(window.frozenTarget()));
     }
 
     private static Object grades(Set<Grade> selected) {
@@ -45,8 +45,8 @@ final class SettingsApi {
         for (Grade grade : Grade.values()) if (a.object("grades").flag(grade)) selected.add(grade);
         var roles = new EnumMap<Use,String>(Use.class);
         for (Use use : ROLES) roles.put(use, bots.require(a.object("roles").text(use), use).id());
-        String size = a.text("size");
-        if (!a.flag("frozen") && Survival.parseSize(size) == 0) size = Integer.toString(settings.window().size());
-        settings.saveWindow(a.flag("automatic"), selected, a.flag("frozen"), size, roles);
+        String target = a.text("target");
+        if (!a.flag("frozen") && Survival.parseTarget(target) == 0) target = Integer.toString(settings.window().frozenTarget());
+        settings.saveWindow(a.flag("automatic"), selected, a.flag("frozen"), target, roles);
     }
 }

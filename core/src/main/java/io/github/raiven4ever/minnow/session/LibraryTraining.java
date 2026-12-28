@@ -122,7 +122,7 @@ final class LibraryTraining {
             double window = mode.effective(c.getDouble(3));
             String line = c.getString(6);
             Chess current = Survival.replay(start, line);
-            long target = c.isNull(4) || mode.frozen() ? Survival.target(window) : c.getLong(4);
+            long target = c.isNull(4) || mode.frozen() ? mode.target(window) : c.getLong(4);
             Survival active = new Survival(id, start, current, target, c.getLong(5), window,
                     line, c.getString(7), c.isNull(8) ? null : Evaluation.Grade.valueOf(c.getString(8)),
                     c.getDouble(9), c.isNull(10) ? null : current.resolve(c.getString(10)), null);

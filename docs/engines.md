@@ -18,7 +18,7 @@ Saved configurations use stable IDs. The original Survival search limit initiali
 
 ## Survival window
 
-Adaptive starts at 100 and uses the saved effective window. An accepted move adds one. A mistake changes the window to the greater of 10 and 90% of its previous value plus one. Frozen accepts a whole size from 10 through 2147483647 and holds it across moves and retries. At size 10 the goal is one move. Otherwise the goal is the ceiling of log(0.5) divided by log(1 - 10 / size). Sizes 100 and 200 give streak targets of 7 and 14. Returning to Adaptive resumes its previous window and saved target while retaining the played line.
+Adaptive starts at 100 and uses the saved effective window. An accepted move adds one. A mistake changes the window to the greater of 10 and 90% of its previous value plus one. At adaptive size 10 the goal is one move. Otherwise the goal is the ceiling of log(0.5) divided by log(1 - 10 / size). Sizes 100 and 200 give streak targets of 7 and 14. Frozen takes a streak target directly, with a minimum of 1 and a default of 7. A saved v0.9.0 window retains its equivalent streak target. Returning to Adaptive resumes its previous window and saved target while retaining the played line.
 
 ## Stockfish 19
 

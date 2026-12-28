@@ -17,6 +17,18 @@ public class ReloadTest {
     private final BlockingQueue<Workspace.Frame> frames = new LinkedBlockingQueue<>();
     private final BlockingQueue<String> errors = new LinkedBlockingQueue<>();
 
+    @Test public void profileSurvivesInstallerChange() throws Exception {
+        var root = temp.newFolder("profile").toPath();
+        var data = root.resolve("MinnowData");
+        assertEquals(data, Windows.profile(root));
+        var legacy = Files.createDirectory(root.resolve("Minnow"));
+        Files.createFile(legacy.resolve("minnow.db"));
+        assertEquals(legacy, Windows.profile(root));
+        Files.createDirectories(data);
+        Files.move(legacy.resolve("minnow.db"), data.resolve("minnow.db"));
+        assertEquals(data, Windows.profile(root));
+    }
+
     @Test public void settingsSurviveReopen() throws Exception {
         var host = new Windows(temp.newFolder("settings").toPath(), Path.of("."));
         try {
@@ -62,12 +74,16 @@ public class ReloadTest {
                 assertTrue(page.data().toString().contains("Version " + platform.version()));
                 int frozen = event(page.data(), "Frozen");
                 EventQueue.invokeAndWait(() -> runtime.send(frozen, 2));
-                await("Fixed window size");
+                var frozenPage = await("Streak target");
+                assertTrue(frozenPage.data().toString().contains("value=7"));
+                int target = event(frozenPage.data(), "Streak target");
+                EventQueue.invokeAndWait(() -> runtime.send(target, "5"));
+                await("value=5");
                 Path view = root.resolve("features/settings/view.luau");
                 String source = Files.readString(view);
                 Files.writeString(view, source.replace("Training window", "Updated window"));
                 var updated = await("Updated window");
-                assertTrue(updated.data().toString().contains("Fixed window size"));
+                assertTrue(updated.data().toString().contains("Streak target"));
                 Files.writeString(view, source.substring(0, source.lastIndexOf("end")));
                 assertNotNull("invalid edit was not rejected", errors.poll(15, TimeUnit.SECONDS));
                 click(runtime, updated, "Evaluation engine");
@@ -82,6 +98,7 @@ public class ReloadTest {
                 click(runtime, await("Quick /"), "Save");
                 var returned = await("Play Standard");
                 assertTrue(controller.practice.settings.window().frozen());
+                assertEquals(5, controller.practice.settings.window().frozenTarget());
                 click(runtime, returned, "Analysis");
                 click(runtime, await("Starting position"), "Settings");
                 click(runtime, await("Analysis settings"), "Engine");
