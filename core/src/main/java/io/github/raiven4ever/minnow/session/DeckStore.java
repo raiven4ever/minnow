@@ -55,6 +55,9 @@ final class DeckStore {
         }
         java.util.Map<Long,Recall.Source> sources = new java.util.concurrent.ConcurrentHashMap<>();
         if (dashboard) return new Recall.Deck(cards, events, sources, options);
+        try (Cursor c = db.rawQuery("SELECT c.id,h.history FROM cards c JOIN card_context h ON h.identity=c.identity", null)) {
+            while (c.moveToNext()) sources.put(c.getLong(0), Recall.Source.context(c));
+        }
         try (Cursor c = db.rawQuery("SELECT s.card,l.title,l.id FROM card_sources s JOIN library l ON l.id=s.item "
                 + "WHERE l.deleted=0 ORDER BY s.item", null)) {
             while (c.moveToNext()) sources.putIfAbsent(c.getLong(0), Recall.Source.read(c));

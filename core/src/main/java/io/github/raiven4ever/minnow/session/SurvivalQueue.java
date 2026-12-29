@@ -6,8 +6,8 @@ import java.util.List;
 
 /** Local playback state. Removing an entry never changes its library or exercise records. */
 final class SurvivalQueue {
-    record Entry(long id, String title, boolean white, int pending) {}
-    record Screen(List<Entry> entries) implements TrainingController.State {}
+    record Entry(long id, String title, boolean white, int pending, String target) {}
+    record Screen(List<Entry> entries, List<String> phases) implements TrainingController.State {}
     record Completion(int remaining, boolean lastInGame) {}
 
     private static final String RESET = "UPDATE exercises SET target=NULL,streak=0,line='',attempted=NULL,"
@@ -46,15 +46,15 @@ final class SurvivalQueue {
 
     Screen screen() {
         var entries = new ArrayList<Entry>();
-        String sql = "SELECT g.id,l.title,g.white,sum(e.outcome IS NULL) "
+        String sql = "SELECT g.id,l.title,g.white,sum(e.outcome IS NULL),g.customTarget "
                 + "FROM games g JOIN library l ON l.id=g.item JOIN exercises e ON e.game=g.id "
                 + "LEFT JOIN survival_pass p ON p.exercise=e.id WHERE l.deleted=0 " + store.training.filter()
                 + "GROUP BY g.id HAVING sum(e.outcome IS NULL)>0 OR count(p.exercise)>0 ORDER BY g.id";
         try (Cursor c = store.getReadableDatabase().rawQuery(sql, null)) {
             while (c.moveToNext()) entries.add(new Entry(c.getLong(0), c.getString(1), c.getInt(2) != 0,
-                    c.getInt(3)));
+                    c.getInt(3), c.getString(4)));
         }
-        return new Screen(entries);
+        return new Screen(entries, store.phases.saved());
     }
 
     void remove(long game) {
@@ -66,7 +66,17 @@ final class SurvivalQueue {
 
     // Explicit Library launches may replay a finished game. Restoring or advancing never does.
     Survival open(long item, boolean white) {
+        return open(item, white, null);
+    }
+
+    Survival open(long item, boolean white, ExerciseSetup setup) {
         store.transaction(db -> {
+            if (setup != null) {
+                String fen = DatabaseUtils.stringForQuery(db, "SELECT coalesce(max(fen),'') FROM library WHERE id=? AND game=0",
+                        new String[]{Long.toString(item)});
+                if (!fen.isEmpty()) LibraryTraining.ensurePosition(db, item, fen);
+                setup.apply(db, item, white);
+            }
             String where = "item=? AND (white=? OR pgn IS NULL)";
             db.execSQL("DELETE FROM survival_removed WHERE game IN (SELECT id FROM games WHERE " + where + ")",
                     item, white ? 1 : 0);
@@ -94,7 +104,12 @@ final class SurvivalQueue {
                     : "AND g.id=(SELECT game FROM exercises WHERE id=?)";
             db.execSQL(RESET + "SELECT e.id" + VISIBLE + store.training.filter() + selection + ")",
                     wholePass ? new Object[0] : new Object[]{exercise});
-            if (wholePass) db.execSQL("DELETE FROM survival_pass");
+            if (wholePass) {
+                db.execSQL("UPDATE games SET white=(random() & 1) WHERE colorChoice='RANDOM' AND pgn IS NULL "
+                        + "AND id IN (SELECT e.game FROM exercises e JOIN survival_pass p ON p.exercise=e.id "
+                        + "WHERE e.outcome IS NULL AND e.line='')");
+                db.execSQL("DELETE FROM survival_pass");
+            }
         });
         options.edit().remove("current").apply();
         return wholePass ? store.resume() : store.training.firstPending(

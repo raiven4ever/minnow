@@ -8,6 +8,16 @@ import java.util.Map;
 import java.util.concurrent.*;
 
 public final class Windows implements Platform {
+    private interface Power extends com.sun.jna.win32.StdCallLibrary {
+        Power API = com.sun.jna.Native.load("kernel32", Power.class);
+        int GetSystemPowerStatus(byte[] status);
+    }
+
+    @Override public boolean charging() {
+        byte[] status = new byte[12];
+        return Power.API.GetSystemPowerStatus(status) != 0 && status[0] == 1;
+    }
+
     @Override public String version() { return System.getProperty("minnow.version", "Development"); }
 
     private final Path folder;

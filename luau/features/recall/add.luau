@@ -7,26 +7,27 @@ local Recall = require("@minnow/recall")
 return function()
     local selection = Recall.selection()
     local orientation = App.remember("orientation", function()
-        return { white = selection.bottom }
+        return { side = 3 }
     end)
     UI.bar("Add to Recall", App.back, function()
         UI.link("Cancel", App.back)
     end)
-    local saved = false
+    local games = false
     UI.section("Selected items")
     UI.column(function()
         for _, item in selection.items do
-            saved = saved or item.id ~= "0"
+            games = games or item.game
             UI.menu(item.title, nil, {
-                detail = if item.game then "Turns from both sides" else "One saved position",
+                detail = if item.game then "One puzzle per selected turn" else "One saved position",
                 board = Board.still(item.fen),
                 size = 62,
             })
         end
     end)
-    if saved then
-        UI.choices({ "White at bottom", "Black at bottom" }, if orientation.white then 1 else 2, function(index)
-            orientation.white = index == 1
+    if games then
+        UI.section("Game turns to include")
+        UI.choices({ "White", "Black", "Both" }, orientation.side, function(index)
+            orientation.side = index
         end)
     end
     UI.space()
@@ -34,6 +35,6 @@ return function()
     UI.space()
     UI.copy("Patricia will prepare one-move solutions.", 15)
     UI.command("Add selected items", function()
-        Recall.create(orientation.white)
+        Recall.create(({ "WHITE", "BLACK", "BOTH" })[orientation.side])
     end, { primary = true })
 end

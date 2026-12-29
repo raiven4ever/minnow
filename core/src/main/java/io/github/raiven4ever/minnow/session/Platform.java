@@ -6,7 +6,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-public interface Platform {
+interface PowerSource {
+    default boolean charging() { return false; }
+}
+
+public interface Platform extends PowerSource {
     default String version() { return "Development"; }
     Database.Connection database(String name, int version, Database.Schema schema);
     Preferences preferences(String name);

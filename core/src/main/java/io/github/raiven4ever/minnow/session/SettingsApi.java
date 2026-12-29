@@ -13,9 +13,11 @@ final class SettingsApi {
     private final GameSettings settings;
     private final Bots bots;
     private final Preferences playback;
+    private final TrainingSettings training;
 
     SettingsApi(Bindings sdk) {
         playback = sdk.practice.store.queue.options;
+        training = new TrainingSettings(sdk, playback);
         settings = sdk.practice.settings;
         bots = sdk.practice.bots;
         sdk.query("grades", a -> map(Arrays.asList(Grade.values()), Grade::name));
@@ -32,7 +34,7 @@ final class SettingsApi {
         var roles = dict();
         for (Use use : ROLES) roles.put(use.name(), bots.selected(use).id());
         var window = settings.window();
-        return dict("automatic", settings.isAutoSave(), "version", version, "roles", roles,
+        return dict("training", training.fields(), "automatic", settings.isAutoSave(), "version", version, "roles", roles,
                 "grades", grades(settings.getSurvivalGrades()),
                 SHUFFLE, playback.getBoolean(SHUFFLE, false), LOOP, playback.getBoolean(LOOP, false),
                 "frozen", window.frozen(), "target", Integer.toString(window.frozenTarget()));
@@ -51,7 +53,8 @@ final class SettingsApi {
         for (Use use : ROLES) roles.put(use, bots.require(a.object("roles").text(use), use).id());
         String target = a.text("target");
         if (!a.flag("frozen") && Survival.parseTarget(target) == 0) target = Integer.toString(settings.window().frozenTarget());
+        var changes = training.changes(a.object("training"));
         settings.saveWindow(a.flag("automatic"), selected, a.flag("frozen"), target, roles);
-        playback.edit().putBoolean(SHUFFLE, a.flag(SHUFFLE)).putBoolean(LOOP, a.flag(LOOP)).apply();
+        changes.putBoolean(SHUFFLE, a.flag(SHUFFLE)).putBoolean(LOOP, a.flag(LOOP)).apply();
     }
 }

@@ -14,6 +14,7 @@ dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.8.1'
     implementation 'org.jetbrains.compose.desktop:desktop-jvm-windows-x64:1.9.3'
     implementation 'org.jetbrains.compose.material3:material3:1.9.0'
+    implementation 'net.java.dev.jna:jna:5.17.0'
     implementation 'org.xerial:sqlite-jdbc:3.50.3.0'
     implementation 'com.microsoft.onnxruntime:onnxruntime:1.20.0'
     implementation 'com.google.zxing:core:3.5.4'

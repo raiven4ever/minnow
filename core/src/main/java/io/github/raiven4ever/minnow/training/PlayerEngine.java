@@ -102,6 +102,8 @@ public final class PlayerEngine implements AutoCloseable {
         return line;
     }
 
+    public void cancel() { process.destroy(); }
+
     @Override public void close() throws IOException {
         process.destroy();
         commands.close();

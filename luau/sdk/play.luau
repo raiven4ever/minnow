@@ -6,7 +6,13 @@ local bridge = require("./bridge")
 local bind = bridge.bind
 
 export type Side = "white" | "black" | "random"
+export type Pool = {[string]: string}
+export type Training = {
+    generate: boolean, charging: boolean, autoRecall: boolean,
+    enroll: {[string]: boolean}, middle: Pool, ending: Pool,
+}
 export type Settings = {
+    training: Training,
     automatic: boolean,
     version: string,
     roles: {[string]: string},
@@ -60,6 +66,9 @@ type Action = () -> ()
 
 local play = {
     grades = bridge.call("grades") :: {string},
+    validTarget = bind("training.validTarget") :: (string) -> boolean,
+    defaults = bind("training.defaults") :: () -> Pool,
+    validate = bind("training.validate") :: (Training) -> string,
     settings = bind("play.settings") :: () -> Settings,
     defaultGrades = bind("play.defaultGrades") :: () -> {[string]: boolean},
     target = bind("play.target") :: (string) -> number?,

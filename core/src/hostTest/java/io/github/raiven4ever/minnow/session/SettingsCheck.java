@@ -51,6 +51,7 @@ public final class SettingsCheck {
         check(new Bots(host).find("maia3:Legacy") == null, "deleted legacy row");
         windows(host);
         SurvivalQueueCheck.run(host);
+        PhaseCheck.run(host);
     }
 
     private static void windows(Platform host) {
@@ -87,6 +88,8 @@ public final class SettingsCheck {
     }
 
     public static void engines(Platform host) throws IOException {
+        PhaseCheck.background(host);
+        new PhaseEngineCheck(host).run();
         var bots = new Bots(host);
         var board = new Chess();
         try (var engines = new Engines(host)) {

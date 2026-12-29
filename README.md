@@ -4,7 +4,7 @@ Practice positions from your own chess games on Android and Windows. Share a PGN
 
 In **Home → Settings → Survival analysis**, select Time (milliseconds), Depth or Nodes. Edit any of the three values and tap Save. Minnow remembers all three and applies the selected limit to each Stockfish search. While you think, it works through the remaining legal moves in Maia’s predicted order. Only Time mode imposes a time limit. High depth and node settings can increase grading time and battery use. PGN import keeps its own 40,000-node limit.
 
-The working tree also includes a Library for PGNs and FENs, standalone Analysis, bot games and Recall. Use Play for Standard, Fischer Random, saved opening lines, custom setups and reduced material. Only Add to Recall creates puzzles. Patricia saves answers at creation so review works without an engine search. Completed bot games appear in Library → Games by default. Choose Settings → Manual to save individual games instead. Use Export .pgn to write a file or Share PGN to send the moves as text.
+The working tree also includes a Library for PGNs and FENs, standalone Analysis, bot games and Recall. Use Play for Standard, Fischer Random, saved opening lines, custom setups and reduced material. Survival mistakes can enter Recall automatically. You can also add a game or one displayed position. Patricia saves answers at creation so review works without an engine search. Completed bot games appear in Library → Games by default. Choose Settings → Manual to save individual games instead. Use Export .pgn to write a file or Share PGN to send the moves as text.
 
 **Last played** on Home opens setup for your most recent finished bot game, even with manual saving. It remembers the starting position, side and rated choice. Fischer Random draws a new board. Standard uses the existing Play Standard button. A paused game takes priority until you finish it. To hide the shortcut, turn off **Edit shortcuts → Show last played mode** and tap **Save shortcuts**.
 
@@ -13,6 +13,14 @@ The working tree also includes a Library for PGNs and FENs, standalone Analysis,
 [Download the latest ARM64 APK](https://github.com/raiven4ever/minnow/releases/latest/download/Minnow.apk) · Android 7 or newer
 
 [Download the Windows x64 installer](https://github.com/raiven4ever/minnow/releases/latest) for Windows 10 or 11. The MSI includes Java and the chess engines. It is unsigned, so Windows may show a SmartScreen warning. Compare the result of `Get-FileHash .\Minnow-0.7.0-windows-x64.msi` with the matching SHA-256 file before installation.
+
+## Survival practice
+
+Choose **Survive** on Home to train from a game, a position, or one of three chess phases. Pick White, Random or Black. If the other side moves first, Minnow plays that move for you. From Library, **Survive** opens setup with a Global or Custom streak target. Each entry keeps its own target. Choose Global again to follow your Adaptive or Frozen settings.
+
+Open **Library → Collections** to see Middlegames and Endgames. Unlock a collection to paste a FEN or remove a position, then relock it. Manual positions stay until you remove them.
+
+In **Settings**, search for a control or open **Survival / Recall** to choose which mistakes become puzzles. Automatic enrollment starts on for inaccuracies, mistakes and blunders. [Training workflows and defaults](docs/SURVIVAL.md) cover material generation, phase boundaries, limits and storage.
 
 ## Survival playback
 
@@ -28,7 +36,7 @@ Under **Settings → Survival → Queue playback**, turn on **Shuffle positions*
 2. In **Home > Sync** on Android, grant local network access if requested. Scan the QR code, or tap **Find nearby PC** and confirm the matching six digits on both devices. Keep the QR code private.
 3. Leave both apps open to exchange changes automatically. **Sync now** checks for changes and **Unpair** removes access. To pair again, unpair on both devices. The PC uses TCP and UDP port 47591. Guest Wi-Fi with client isolation can prevent pairing.
 
-One paired phone and PC exchange Library items, collections, favorites, shortcuts, bots, ratings, paused games, Survival attempts, Recall cards, review history and training preferences. Engine limits stay local. Keep both device clocks accurate. The latest edit wins per card or attempt. If a game forks, the newer continuation keeps the rating and the other line goes into the Library as an unrated copy. To see changes on an already open board, return Home and reopen it.
+One paired phone and PC exchange Library items, collections, favorites, shortcuts, bots, ratings, paused games, Survival attempts, Recall cards, review history and training preferences. Engine limits, queue preferences, per-entry overrides, phase pools, active phase runs and pending Recall work stay local. Keep both device clocks accurate. The latest edit wins per card or attempt. If a game forks, the newer continuation keeps the rating and the other line goes into the Library as an unrated copy. To see changes on an already open board, return Home and reopen it.
 
 ## Windows development
 

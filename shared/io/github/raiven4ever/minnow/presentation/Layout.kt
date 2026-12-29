@@ -2,6 +2,8 @@ package io.github.raiven4ever.minnow.presentation
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -100,6 +102,24 @@ private fun Node.Grid() {
 }
 
 @Composable
+private fun Node.Destination() {
+    val request = remember { BringIntoViewRequester() }
+    val reveal = flag("reveal")
+    var highlighted by remember(text("key"), reveal) { mutableStateOf(reveal) }
+    LaunchedEffect(text("key"), reveal) {
+        if (reveal) {
+            withFrameNanos { }
+            request.bringIntoView()
+            kotlinx.coroutines.delay(1400)
+            highlighted = false
+        }
+    }
+    val tint = if (highlighted) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else Color.Transparent
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(request).background(tint, RoundedCornerShape(12.dp)),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) { Stack(this@Destination) }
+}
+
+@Composable
 internal fun Node.Draw(modifier: Modifier = Modifier) {
     when (kind) {
         "row" -> Row(Modifier.fillMaxWidth().padding(style.number("inset").dp, style.number("vertical").dp),
@@ -109,6 +129,7 @@ internal fun Node.Draw(modifier: Modifier = Modifier) {
             .padding(number("inset").dp, style.number("vertical").dp),
             horizontalAlignment = if (style.flag("center")) Alignment.CenterHorizontally else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(number("spacing").dp)) { Stack(this@Draw) }
+        "destination" -> Destination()
         "grid" -> Grid()
         "selectable" -> SelectionContainer { Content() }
         "scroll" -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),

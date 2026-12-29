@@ -3,6 +3,10 @@ package io.github.raiven4ever.minnow.session;
 final class DatabaseUtils {
     private DatabaseUtils() {}
 
+    static boolean changed(Database db) {
+        return longForQuery(db, "SELECT changes()", null) > 0;
+    }
+
     static String sqlEscapeString(String value) { return "'" + value.replace("'", "''") + "'"; }
 
     static long queryNumEntries(Database db, String table, String condition, String[] args) {

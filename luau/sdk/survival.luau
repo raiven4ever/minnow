@@ -4,17 +4,21 @@ local bind = require("./bridge").bind
 
 type Players = { identified: boolean?, saved: string?, white: string, black: string }
 type Progress = { player: string, done: number, total: number }
-export type Entry = { id: string, title: string, white: boolean, pending: number }
+export type Entry = { id: string, title: string, white: boolean, pending: number, target: string }
 export type Session = {
     id: string,
     lastInGame: boolean,
+    objective: string?,
+    recall: string,
+    success: boolean,
     loop: boolean,
     position: Surface.Position,
     status: string,
     history: string,
     phase: string,
     streak: number,
-    target: number,
+    target: string,
+    left: string,
     limit: string,
     opponent: string,
     grading: boolean,
@@ -33,10 +37,22 @@ export type Session = {
 }
 
 return {
+    open = bind("training.open") :: () -> (),
+    menu = bind("training.menu") :: () -> { saved: {string}, pending: number },
+    startPhase = bind("training.start") :: (string, string) -> (),
+    resumePhase = bind("training.resume") :: (string) -> (),
+    repeatPhase = bind("training.repeat") :: (boolean) -> (),
+    discard = bind("training.discard") :: (string) -> (),
+    pool = bind("training.pool") :: (string, string, string) -> (),
+    collection = bind("training.collection") :: () -> {
+        name: string, locked: boolean, message: string, generating: boolean,
+        entries: {{ key: string, fen: string, origin: string, wins: number, failures: number, score: number }},
+    },
     restoreLaunch = bind("survival.restoreLaunch") :: () -> (),
     readShare = bind("survival.readShare") :: () -> (),
     queue = bind("survival.queue") :: () -> (),
     remove = bind("survival.remove") :: (string) -> (),
+    savedPhases = bind("survival.savedPhases") :: () -> {string},
     entries = bind("survival.entries") :: () -> {Entry},
     replay = bind("survival.replay") :: (boolean) -> (),
     done = bind("survival.done") :: () -> (),

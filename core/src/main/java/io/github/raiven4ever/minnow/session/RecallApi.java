@@ -92,7 +92,7 @@ final class RecallApi {
         });
         sdk.command("recall.prepare", a -> actions.prepare(map(LibraryApi.ids(a), library.data()::find), a.flag(2)));
         sdk.command("recall.create", a -> {
-            actions.bottom = a.flag(1);
+            actions.sides = Enrollment.Sides.valueOf(a.text(1));
             actions.retry();
         });
         sdk.command("recall.retry", a -> actions.retry());

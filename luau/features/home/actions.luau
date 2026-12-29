@@ -45,11 +45,7 @@ local function show(page: App.Page)
 end
 
 local function train()
-    if App.home().positions > 0 then
-        Survival.start()
-    else
-        App.pickFile(Survival.import)
-    end
+    Survival.open()
 end
 
 local function open(link: Library.Bookmark)

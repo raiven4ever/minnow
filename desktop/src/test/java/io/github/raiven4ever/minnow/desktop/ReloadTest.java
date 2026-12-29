@@ -118,6 +118,48 @@ public class ReloadTest {
         }
     }
 
+    @Test public void searchSettingsAndStartPhase() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        var platform = new Windows(temp.newFolder("phase").toPath(), Path.of("."));
+        SettingsCheck.seedQueue(platform);
+        var active = new java.util.concurrent.atomic.AtomicReference<Workspace>();
+        var controller = new TrainingController(platform, state -> active.get().update(state));
+        try (var launcher = new Lute.Launcher();
+             var runtime = new Workspace(new Bindings(controller, true), launcher, frames::add, errors::add)) {
+            active.set(runtime);
+            var bundle = FeatureBundle.load(DesktopFeatures.packaged());
+            EventQueue.invokeAndWait(() -> {
+                runtime.update(new TrainingController.Home("", 1, controller.practice.recall.getDeck(), null, null));
+                runtime.load(bundle);
+            });
+            click(runtime, await("Play Standard"), "Settings");
+            var settings = await("Search settings");
+            int search = event(settings.data(), "Search settings");
+            EventQueue.invokeAndWait(() -> runtime.send(search, "NoMatch999"));
+            var empty = await("No settings found");
+            EventQueue.invokeAndWait(() -> runtime.send(event(empty.data(), "Search settings"), "bATter"));
+            var result = await("Clear search");
+            assertTrue(result.data().toString().contains("Survival / Generation"));
+            click(runtime, result, "Only while charging");
+            var target = await("reveal=true");
+            assertTrue(target.data().toString().contains("Generation/Only while charging"));
+            click(runtime, target, "Save settings");
+            click(runtime, await("Play Standard"), "Survive");
+            var menu = await("Phase practice");
+            for (String option : List.of("From a game", "From a position", "Opening", "Middlegame", "Endgame"))
+                assertTrue(option, event(menu.data(), option) > 0);
+            click(runtime, menu, "Opening");
+            var opening = await("Reach the middlegame");
+            assertFalse(opening.data().toString().contains("Survival target"));
+            click(runtime, opening, "Done");
+            await("Phase practice");
+            assertTrue(errors.toString(), errors.isEmpty());
+        } finally {
+            controller.close();
+            platform.shutdown();
+        }
+    }
+
     @Test public void removeFromSurvivalQueue() throws Exception {
         Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
         var platform = new Windows(temp.newFolder("queue").toPath(), Path.of("."));

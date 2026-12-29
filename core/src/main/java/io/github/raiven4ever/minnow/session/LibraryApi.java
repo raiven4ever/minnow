@@ -28,7 +28,14 @@ final class LibraryApi {
                 "count", data().items().stream().filter(i -> i.deleted() == 0 && i.collections().contains(name)).count())));
         sdk.query("library.trashCount", a -> data().items().stream().filter(i -> i.deleted() > 0).count());
         sdk.command("library.analyze", a -> library.analyze(data().find(a.id(1))));
-        sdk.command("library.survive", a -> practice.parent.startItem(data().find(a.id(1)), a.flag(2)));
+        sdk.query("library.setup", a -> data().setups().getOrDefault(a.id(1), Map.of()));
+        sdk.command("library.survive", a -> {
+            var setup = ExerciseSetup.parse(a.text(2), a.text(3));
+            long id = a.id(1);
+            String resume = data().setups().getOrDefault(id, Map.of()).get("resume");
+            boolean white = resume != null && "RANDOM".equals(a.text(2)) ? "WHITE".equals(resume) : setup.color().choose();
+            practice.parent.startItem(data().find(id), white, setup);
+        });
         imports(library.imports);
         actions(library);
         bookmarks(practice.stars);

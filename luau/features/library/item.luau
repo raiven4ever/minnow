@@ -6,6 +6,7 @@ local Library = require("@minnow/library")
 local Play = require("@minnow/play")
 local Recall = require("@minnow/recall")
 local Browser = require("./browser")
+local Setup = require("../survival/setup")
 
 local function edit(browser: Browser.Browser, item: Library.Item)
     UI.menu("Rename", function()
@@ -27,20 +28,18 @@ local function edit(browser: Browser.Browser, item: Library.Item)
     end)
 end
 
-local function actions(item: Library.Item, white: boolean)
+local function actions(item: Library.Item, setup: () -> ())
     UI.space(14)
     UI.pair("Analyze", function()
         Library.analyze(item.id)
-    end, "Survive", function()
-        Library.survive(item.id, white)
-    end)
+    end, "Survive", setup)
     UI.command(if item.game then "Play from a move" else "Play from here", function()
         App.prepare(function()
             Play.source(item.id, false, -1, "")
         end)
     end)
-    UI.command("Add to Recall", function()
-        Recall.prepare({ item.id }, white)
+    UI.command(if item.game then "Add game to Recall" else "Add position to Recall", function()
+        Recall.prepare({ item.id }, true)
     end)
     UI.space()
     local verb = if App.desktop then "Copy" else "Share"
@@ -52,8 +51,12 @@ end
 
 return function(browser: Browser.Browser, item: Library.Item)
     local state = App.remember("item/" .. item.id, function()
-        return { editing = false, white = true }
+        return { editing = false, setup = false }
     end)
+    if state.setup then
+        Setup.item(item, function() state.setup = false end)
+        return
+    end
     App.onBack(Library.closeItem)
     UI.bar(item.title, Library.closeItem, function()
         if item.game then
@@ -79,15 +82,11 @@ return function(browser: Browser.Browser, item: Library.Item)
     end
     if item.game then
         UI.copy(detail .. "  ·  Game", 16)
-        UI.section("My side in Survival")
-        UI.choices({ "White", "Black" }, if state.white then 1 else 2, function(index)
-            state.white = index == 1
-        end)
     else
         UI.title(detail)
         local labels = table.clone(item.collections)
         table.insert(labels, 1, "Saved position")
         UI.copy(table.concat(labels, "  ·  "), 15)
     end
-    actions(item, state.white)
+    actions(item, function() state.setup = true end)
 end

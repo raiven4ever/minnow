@@ -8,6 +8,12 @@ local Library = require("@minnow/library")
 local Recall = require("@minnow/recall")
 local Study = require("@minnow/study")
 
+local objectives: {[string]: string} = {
+    OPENING = "Opening · Reach the middlegame",
+    MIDDLEGAME = "Middlegame · Reach the endgame",
+    ENDGAME = "Endgame · Win or draw",
+}
+
 local function status(game: Survival.Session): string
     if game.checking then
         return `Checking {game.status}…`
@@ -37,7 +43,7 @@ local function feedback(game: Survival.Session)
     local outcome = game.outcome
     if outcome then
         UI.row(function()
-            UI.icon("task_alt", "green")
+            UI.icon(if game.success then "task_alt" else "close", if game.success then "green" else "ink")
             UI.copy(outcome, nil, "ink")
         end)
     end
@@ -48,12 +54,13 @@ local function details(game: Survival.Session)
     UI.column(function()
         UI.text(if game.history == "" then "Starting position" else game.history, { lineHeight = 25, color = "ink" })
     end, 0, 20, { fill = true })
+    if game.objective then return end
     UI.section("Survival target")
     UI.column(function()
-        UI.progress(game.streak / math.max(game.target, 1), 0, "green")
-        local left = game.target - game.streak
-        local label = if left <= 0 then "Target reached"
-            elseif left == 1 then "Survive one more move"
+        UI.progress(game.streak / math.max(tonumber(game.target) or 1, 1), 0, "green")
+        local left = game.left
+        local label = if left == "0" then "Target reached"
+            elseif left == "1" then "Survive one more move"
             else `Survive {left} more moves`
         UI.text(label, { top = 10, color = "muted" })
         UI.text(game.limit, { color = "muted", size = 14 })
@@ -61,6 +68,14 @@ local function details(game: Survival.Session)
 end
 
 local function completed(game: Survival.Session)
+    if game.objective then
+        local function another() Survival.repeatPhase(true) end
+        UI.command("Practice another", another, { primary = true })
+        UI.command("Play again", function() Survival.repeatPhase(false) end)
+        UI.command("Done", Survival.done)
+        if game.loop then App.after("next-phase", 2500, another) end
+        return
+    end
     local function again()
         Survival.replay(false)
     end
@@ -90,13 +105,20 @@ end
 
 local function controls(game: Survival.Session)
     if not game.grading and game.phase ~= "opponent" then
-        UI.link("Add shown position to Recall", function()
-            Recall.position("survival")
-        end)
+        if game.recall == "added" then
+            UI.copy("Added to Recall", 15, "green")
+        elseif game.recall == "pending" then
+            UI.copy("Queued for Recall", 15)
+        else
+            if game.recall == "failed" then UI.copy("Recall will retry automatically.", 15) end
+            UI.link("Add shown position to Recall", function()
+                Recall.position("survival")
+            end)
+        end
     end
     if not game.grading and game.phase == "player" then
         UI.link("From library", Navigation.browse)
-        if game.id ~= "-1" then
+        if not game.objective and game.id ~= "-1" then
             UI.link("Survival queue", Survival.queue)
         end
     end
@@ -108,7 +130,7 @@ local function controls(game: Survival.Session)
     elseif game.remaining >= 0 then
         completed(game)
     end
-    if game.loop and game.phase ~= "complete" and not game.grading then
+    if (game.loop or game.objective) and game.phase ~= "complete" and not game.grading then
         UI.command("Done", Survival.done)
     end
     if game.promoting then
@@ -129,8 +151,9 @@ return function()
     UI.row(function()
         UI.icon("arrow_back", "ink", "Back", App.back)
         UI.text(game.opponent, { weight = 1, size = 18, bold = true })
-        UI.text(`{game.streak} / {game.target}`, { color = "green", size = 18, bold = true })
+        UI.text(if game.objective then `{game.streak} moves` else `{game.streak} / {game.target}`, { color = "green", size = 18, bold = true })
     end, { inset = 12 })
+    if game.objective then UI.copy(objectives[game.objective], 16, "ink") end
     UI.text(status(game), { inset = 16, live = true, color = "muted", align = "center" })
     UI.board(Board.interactive("survival", game.position, Survival.tap, {
         movable = if game.white then "white" else "black",

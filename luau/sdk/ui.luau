@@ -65,6 +65,10 @@ function ui.row(body: Action, options: Row?)
     emit("row", { style = options }, body)
 end
 
+function ui.destination(key: string, reveal: boolean, body: Action)
+    emit("destination", { key = key, reveal = reveal }, body)
+end
+
 function ui.scroll(body: Action)
     emit("scroll", nil, body)
 end

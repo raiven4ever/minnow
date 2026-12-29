@@ -19,7 +19,7 @@ public abstract class GameBoard {
 
     GameBoard(Survival session, Consumer<State> publish) {
         this.session = session;
-        input.orient(session.start().isWhiteToMove());
+        input.orient(session.practice().white());
         this.publish = publish;
     }
 

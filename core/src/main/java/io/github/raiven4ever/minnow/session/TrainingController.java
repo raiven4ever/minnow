@@ -1,6 +1,7 @@
 package io.github.raiven4ever.minnow.session;
 
 import io.github.raiven4ever.minnow.chess.Chess;
+import io.github.raiven4ever.minnow.chess.GamePhase;
 import io.github.raiven4ever.minnow.chess.Pgn;
 import io.github.raiven4ever.minnow.engine.Analysis;
 import io.github.raiven4ever.minnow.engine.Evaluation;
@@ -49,6 +50,8 @@ public final class TrainingController {
     private final TrainingJobs jobs;
     private final Store store;
     private final Engines engines;
+    private final PhasePractice phases;
+    final TrainingIdle idle;
     public final Imports imports = new Imports();
     private Optional<Game> active = Optional.empty();
     private boolean foreground;
@@ -64,8 +67,10 @@ public final class TrainingController {
         this.store = store;
         sync = new SyncData(store, context);
         engines = new Engines(this.context);
+        phases = new PhasePractice(store, engines);
         library = new LibraryController(this, store, publish);
         practice = new Practice(this, engines, store, publish);
+        idle = new TrainingIdle(practice);
         study = new StudyController(engines, practice.bots, publish);
     }
 
@@ -77,13 +82,18 @@ public final class TrainingController {
     }
 
     public void save(SavedState state) {
-        active.filter(game -> game.session.id() > 0).ifPresent(game -> game.save(state));
+        active.filter(game -> game.session.id() != -1).ifPresent(game -> {
+            game.save(state);
+            if (game.session.practice().objective() != null)
+                state.putString("objective", game.session.practice().objective().name());
+        });
         state.putLong("libraryId", sourceId);
         state.putBoolean("librarySide", sourceWhite);
     }
 
     public void setForeground(boolean visible) {
         foreground = visible;
+        idle.foreground(visible);
         practice.foreground(visible);
         if (sessions.showingCards) return;
         study.setForeground(visible && !sessions.suspended);
@@ -93,6 +103,7 @@ public final class TrainingController {
     }
 
     public void close() {
+        idle.pause();
         active.ifPresent(Game::stopAnalysis);
         study.close();
         library.close();
@@ -101,6 +112,7 @@ public final class TrainingController {
     }
 
     void page(State state) {
+        idle.pause();
         sessions.showingCards = false;
         sessions.suspended = false;
         sessions.snapshot = Optional.empty();
@@ -138,17 +150,23 @@ public final class TrainingController {
             return new Dashboard(home, Bookmarks.read(store.getReadableDatabase()));
         }, data -> {
             practice.links = data.links();
+            idle.begin(true, () -> home(""));
             publish.accept(data.home());
         });
     }
 
     public void start(SavedState saved) {
         page(LOADING_SURVIVAL);
+        if (saved != null && saved.getString("objective") != null) {
+            playback.resume(GamePhase.valueOf(saved.getString("objective")), saved);
+            return;
+        }
         sourceId = saved == null ? 0 : saved.getLong("libraryId");
         sourceWhite = saved != null && saved.getBoolean("librarySide");
         long id = sourceId;
         boolean white = sourceWhite;
-        jobs.work(ticket -> id == 0 ? store.resume() : store.training.resumeItem(id, white), session -> {
+        jobs.work(ticket -> id == 0 ? store.resume() : store.training.firstPending("AND g.item=? AND (g.pgn IS NULL OR g.white=?)",
+                new String[]{Long.toString(id), white ? "1" : "0"}), session -> {
             if (session == null) { publish.accept(new Finished("")); return; }
             new Game(session, saved).activate();
         });
@@ -169,6 +187,7 @@ public final class TrainingController {
         }
 
         void pause() {
+            idle.pause();
             showingCards = true;
             study.setForeground(false);
             active.ifPresent(Game::stopAnalysis);
@@ -189,7 +208,8 @@ public final class TrainingController {
         void resumeGame() {
             Game game = active.orElseThrow();
             game.showBoard();
-            game.resumeTurn();
+            if (game.session.phase() == Survival.Phase.REVIEW) idle.begin(false, game::emit);
+            else game.resumeTurn();
         }
 
         void suspendStudy() {
@@ -206,6 +226,48 @@ public final class TrainingController {
     final Playback playback = new Playback();
 
     final class Playback {
+        void menu(GamePhase discard) {
+            page(LOADING_SURVIVAL);
+            jobs.work(ticket -> {
+                if (discard != null) store.phases.discard(discard);
+                return phases.menu();
+            }, publish::accept);
+        }
+
+        void collection(GamePhase phase, String action, String value) {
+            page(new Loading("Training collection"));
+            jobs.work(ticket -> phases.collection(phase, action, value, () -> jobs.current(ticket)), screen -> {
+                publish.accept(screen);
+                if (screen.generating())
+                    jobs.work(ticket -> phases.refill(phase, () -> jobs.current(ticket)), publish::accept);
+            });
+        }
+
+        void startPhase(GamePhase phase, Survival.Color preference) {
+            sourceId = 0;
+            page(new Loading(phase == GamePhase.OPENING ? "Opening" : "Finding a position · Maia self-play"));
+            jobs.work(ticket -> phases.start(phase, preference, () -> jobs.current(ticket)), next -> new Game(next, null).activate());
+        }
+
+        void resume(GamePhase phase, SavedState saved) {
+            sourceId = 0;
+            page(LOADING_SURVIVAL);
+            jobs.work(ticket -> store.phases.restore(phase), next -> {
+                if (next == null) menu(null);
+                else new Game(next, saved).activate();
+            });
+        }
+
+        void repeatPhase(boolean fresh) {
+            Survival current = active.orElseThrow().session;
+            var config = current.practice();
+            if (fresh) startPhase(config.objective(), config.preference());
+            else {
+                page(LOADING_SURVIVAL);
+                jobs.work(ticket -> store.phases.begin(current.start(), config), next -> new Game(next, null).activate());
+            }
+        }
+
         void queue(long remove) {
             page(LOADING_SURVIVAL);
             jobs.work(ticket -> {
@@ -229,6 +291,10 @@ public final class TrainingController {
         }
 
         void done() {
+            if (active.isPresent() && active.get().session.practice().objective() != null) {
+                menu(active.get().session.practice().objective());
+                return;
+            }
             page(LOADING_SURVIVAL);
             jobs.work(ticket -> store.queue.stop(),
                     ignored -> home(""));
@@ -267,7 +333,8 @@ public final class TrainingController {
                 if (game.session.phase() != Survival.Phase.REVIEW) return;
                 jobs.invalidate();
                 study.setForeground(foreground);
-                study.open(AnalysisSession.fromBlunder(game.session), game.session.start().isWhiteToMove());
+                idle.pause();
+                study.open(AnalysisSession.fromBlunder(game.session), game.session.practice().white());
             });
         }
 
@@ -287,7 +354,7 @@ public final class TrainingController {
         }
     }
 
-    void startItem(Library.Item item, boolean white) {
+    void startItem(Library.Item item, boolean white, ExerciseSetup setup) {
         page(LOADING_SURVIVAL);
         sourceId = item.id();
         sourceWhite = white;
@@ -299,7 +366,7 @@ public final class TrainingController {
                         (i, n) -> imports.progress(ticket, item.title(), i, n));
                 if (jobs.current(ticket)) store.training.train(item.id(), pgn, white, found);
             }
-            return store.queue.open(item.id(), white);
+            return store.queue.open(item.id(), white, setup);
         }, session -> {
             if (session == null) { publish.accept(new Finished("No pending positions match your Survival filter for this side.")); return; }
             new Game(session, null).activate();
@@ -415,6 +482,7 @@ public final class TrainingController {
                 Evaluation grade = turn.grade();
                 Platform.debug("Minnow", "Grade readyAtSubmit=" + ready + " latency="
                         + (Platform.millis() - start) + " ms");
+                store.mistakes.capture(before.board(), grade.grade());
                 return before.submit(move, grade, store.settings.window().frozen());
             });
             jobs.later(() -> {
@@ -435,9 +503,16 @@ public final class TrainingController {
         }
 
         private void update(Change change) {
+            idle.pause();
+            Survival previous = session;
             jobs.work(ticket -> {
                 Survival next = change.apply();
-                if (jobs.current(ticket) && next.id() > 0) store.save(next);
+                if (jobs.current(ticket)) {
+                    if (next.id() > 0) store.save(next);
+                    if (next.practice().objective() != null) store.phases.save(next);
+                    store.phases.capture(previous, next);
+                    store.mistakes.refresh(next.board());
+                }
                 return next;
             }, next -> {
                 stopAnalysis();
@@ -463,9 +538,11 @@ public final class TrainingController {
                 jobs.work(ticket -> store.queue.completed(s.id()), result -> {
                     remaining = result.remaining();
                     lastInGame = result.lastInGame();
+                    idle.begin(false, this::emit);
                     emit();
                 });
-            } else resumeTurn();
+            } else if (s.phase() == Survival.Phase.REVIEW) idle.begin(false, this::emit);
+            else resumeTurn();
         }
     }
 }

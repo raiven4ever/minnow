@@ -22,6 +22,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import io.github.raiven4ever.minnow.android.LuauRuntime
 import io.github.raiven4ever.minnow.android.Mobile
+import io.github.raiven4ever.minnow.android.MobileState
 import io.github.raiven4ever.minnow.android.PgnInput
 import io.github.raiven4ever.minnow.session.Bindings
 import io.github.raiven4ever.minnow.session.Document
@@ -64,7 +65,7 @@ class MainActivity : ComponentActivity() {
         services(sdk)
         workspace = Workspace(sdk, { it.open() }, { frame = it }, ::failed)
         runtime = LuauRuntime(this, workspace::load, ::failed)
-        controller.open(savedInstanceState?.let(Mobile::restore),
+        controller.open(savedInstanceState?.let(MobileState::restore),
             if (PgnInput.hasShare(intent)) { { PgnInput.payload(this, intent) } } else null)
         setContent {
             val back = frame?.data?.get("back") as? Number
@@ -132,7 +133,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         val saved = SavedState()
         controller.save(saved)
-        Mobile.save(saved, outState)
+        MobileState.save(saved, outState)
         super.onSaveInstanceState(outState)
     }
 

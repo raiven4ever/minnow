@@ -18,6 +18,8 @@ final class Store implements AutoCloseable {
 
     final GameSettings settings;
     final SurvivalQueue queue;
+    final Mistakes mistakes;
+    final PhaseSessions phases = new PhaseSessions(this);
     final LibraryTraining training = new LibraryTraining(this);
 
     Store(Platform context) { this(context, "minnow.db"); }
@@ -28,6 +30,11 @@ final class Store implements AutoCloseable {
         connection = context.database(database, StoreSchema.VERSION, new StoreSchema());
         this.settings = settings;
         queue = new SurvivalQueue(this, context.preferences("survival_queue"));
+        mistakes = new Mistakes(this, queue.options);
+    }
+
+    PhasePool pool(io.github.raiven4ever.minnow.chess.GamePhase phase) {
+        return new PhasePool(getWritableDatabase(), phase, PoolRules.read(queue.options, phase));
     }
 
     int pending() {
@@ -83,7 +90,7 @@ final class Store implements AutoCloseable {
     void save(Survival s) {
         transaction(db -> {
             // Keep the last adaptive target and effective window intact while frozen.
-            boolean frozen = settings.window().frozen();
+            boolean frozen = s.practice().independent() || settings.window().frozen();
             db.execSQL("UPDATE exercises SET target=CASE WHEN ? THEN target ELSE ? END,streak=?,line=?,attempted=?,grade=?,accuracy=?,recommendation=?,outcome=?"
                     + " WHERE id=? AND outcome IS NULL", frozen ? 1 : 0, s.target(), s.streak(), s.line(), s.attempted(),
                     s.grade() == null ? null : s.grade().name(), s.accuracy(),

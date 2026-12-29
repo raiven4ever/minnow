@@ -110,7 +110,7 @@ final class LibraryTraining {
     Survival firstPending(String selection, String[] args) {
         Database db = store.getWritableDatabase();
         String query = "SELECT e.id,g.pgn,e.ply,p.effective,e.target,e.streak,e.line,e.attempted,"
-                + "e.grade,e.accuracy,e.recommendation,e.fen FROM exercises e JOIN games g ON g.id=e.game "
+                + "e.grade,e.accuracy,e.recommendation,e.fen,g.white,g.customTarget,g.colorChoice FROM exercises e JOIN games g ON g.id=e.game "
                 + "JOIN library l ON l.id=g.item JOIN player p ON p.id=1 WHERE l.deleted=0 AND e.outcome IS NULL "
                 + filter() + selection + store.queue.order() + " LIMIT 1";
         try (Cursor c = db.rawQuery(query, args)) {
@@ -123,16 +123,15 @@ final class LibraryTraining {
             String line = c.getString(6);
             Chess current = Survival.replay(start, line);
             long target = c.isNull(4) || mode.frozen() ? mode.target(window) : c.getLong(4);
-            Survival active = new Survival(id, start, current, target, c.getLong(5), window,
-                    line, c.getString(7), c.isNull(8) ? null : Evaluation.Grade.valueOf(c.getString(8)),
-                    c.getDouble(9), c.isNull(10) ? null : current.resolve(c.getString(10)), null);
-            if (c.isNull(4) && !mode.frozen()) store.save(active);
+            Survival active = ExerciseSetup.restore(c, start, current, window, target);
+            if (!active.practice().independent() && c.isNull(4) && !mode.frozen()) store.save(active);
+            store.mistakes.refresh(current);
             store.queue.pin(id);
             return active;
         }
     }
 
-    private static void ensurePosition(Database db, long item, String fen) {
+    static void ensurePosition(Database db, long item, String fen) {
         String sql = "SELECT count(*) FROM exercises e JOIN games g ON g.id=e.game "
                 + "WHERE g.item=? AND e.outcome IS NULL";
         if (DatabaseUtils.longForQuery(db, sql, new String[]{Long.toString(item)}) != 0) return;

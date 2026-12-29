@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.LongSupplier;
 
 /** All calls are made on the serial database worker. IDs are independent of content keys. */
@@ -25,7 +26,8 @@ public final class Library {
             };
         }
     }
-    public record Data(List<Item> items, List<String> collections) {
+    public record Data(List<Item> items, List<String> collections, Map<Long,Map<String,String>> setups) {
+        public Data(List<Item> items, List<String> collections) { this(items, collections, Map.of()); }
         static final Data EMPTY = new Data(Collections.emptyList(), Collections.emptyList());
 
         private static final String NAME = "Name";
@@ -49,6 +51,7 @@ public final class Library {
         }
 
         public Data {
+            setups = Collections.unmodifiableMap(new java.util.concurrent.ConcurrentHashMap<>(setups));
             items = Collections.unmodifiableList(new ArrayList<>(items));
             collections = Collections.unmodifiableList(new ArrayList<>(collections));
         }
@@ -66,7 +69,7 @@ public final class Library {
 
     Data load() {
         Database db = store.getWritableDatabase();
-        return new Data(LibraryRows.list(db, clock.getAsLong()), LibraryRows.names(db));
+        return new Data(LibraryRows.list(db, clock.getAsLong()), LibraryRows.names(db), ExerciseSetup.load(db));
     }
 
     long match(boolean game, String raw) {

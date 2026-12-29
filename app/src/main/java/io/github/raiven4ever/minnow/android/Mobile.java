@@ -2,13 +2,17 @@ package io.github.raiven4ever.minnow.android;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import io.github.raiven4ever.minnow.session.*;
 import java.io.*;
 
 public final class Mobile implements Platform {
+    @Override public boolean charging() {
+        var battery = context.getSystemService(android.os.BatteryManager.class);
+        return battery != null && battery.isCharging();
+    }
+
     @Override public String version() { return io.github.raiven4ever.minnow.BuildConfig.VERSION_NAME; }
 
     private final Context context;
@@ -39,17 +43,4 @@ public final class Mobile implements Platform {
     }
 
     @Override public void postDelayed(Runnable action, long delay) { main.postDelayed(action, delay); }
-
-    public static void save(SavedState saved, Bundle bundle) {
-        Bundle data = new Bundle();
-        saved.save(data::putString);
-        bundle.putBundle("training", data);
-    }
-
-    public static SavedState restore(Bundle bundle) {
-        SavedState result = new SavedState();
-        Bundle data = bundle.getBundle("training");
-        if (data != null) data.keySet().forEach(key -> result.putString(key, data.getString(key)));
-        return result;
-    }
 }

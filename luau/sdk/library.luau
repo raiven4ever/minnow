@@ -69,7 +69,8 @@ local library = {
     trash = bind("library.trash") :: (Ids) -> (),
     restore = bind("library.restore") :: (Ids) -> (),
     analyze = bind("library.analyze") :: (string) -> (),
-    survive = bind("library.survive") :: (string, boolean) -> (),
+    setup = bind("library.setup") :: (string) -> {[string]: string},
+    survive = bind("library.survive") :: (string, string, string) -> (),
 }
 
 return library

@@ -1,21 +1,25 @@
 package io.github.raiven4ever.minnow.session;
 
 import static io.github.raiven4ever.minnow.session.Args.*;
+import io.github.raiven4ever.minnow.chess.GamePhase;
+import io.github.raiven4ever.minnow.training.Survival;
 import io.github.raiven4ever.minnow.session.TrainingController.*;
 import io.github.raiven4ever.minnow.training.AnalysisSession;
 
 final class SurvivalApi {
     SurvivalApi(Bindings sdk) {
         var host = sdk.practice.parent;
+        phases(sdk, host.playback);
         sdk.command("survival.restoreLaunch", a -> host.start(((Launch) sdk.state).saved()));
         sdk.command("survival.readShare", a -> host.imports.read(((Launch) sdk.state).document()));
         sdk.command("survival.queue", a -> host.playback.queue(0));
         sdk.command("survival.remove", a -> host.playback.queue(a.id(1)));
         sdk.command("survival.replay", a -> host.playback.replay(a.flag(1)));
         sdk.command("survival.done", a -> host.playback.done());
+        sdk.query("survival.savedPhases", a -> ((SurvivalQueue.Screen) sdk.state).phases());
         sdk.query("survival.entries", a -> map(((SurvivalQueue.Screen) sdk.state).entries(), entry ->
                 dict("id", Long.toString(entry.id()), "title", entry.title(), "white", entry.white(),
-                        "pending", entry.pending())));
+                        "pending", entry.pending(), "target", entry.target())));
         sdk.command("survival.start", a -> host.start(null));
         sdk.command("survival.import", a -> host.imports.read(sdk.document.apply(a.text(1))));
         sdk.query("survival.players", a -> players((Choose) sdk.state));
@@ -32,6 +36,25 @@ final class SurvivalApi {
         sdk.command("survival.retry", a -> host.game().retryTurn());
     }
 
+    private static void phases(Bindings sdk, TrainingController.Playback playback) {
+        sdk.command("training.open", a -> playback.menu(null));
+        sdk.command("training.discard", a -> playback.menu(GamePhase.valueOf(a.text(1))));
+        sdk.command("training.resume", a -> playback.resume(GamePhase.valueOf(a.text(1)), null));
+        sdk.command("training.start", a -> playback.startPhase(GamePhase.valueOf(a.text(1)), Survival.Color.valueOf(a.text(2))));
+        sdk.command("training.repeat", a -> playback.repeatPhase(a.flag(1)));
+        sdk.query("training.menu", a -> {
+            var menu = (PhasePractice.Menu) sdk.state;
+            return dict("saved", menu.saved(), "pending", menu.pending());
+        });
+        sdk.command("training.pool", a -> playback.collection(GamePhase.valueOf(a.text(1)), a.text(2), a.text(3)));
+        sdk.query("training.collection", a -> {
+            var pool = (PhasePractice.Collection) sdk.state;
+            return dict("name", pool.phase().name(), "locked", pool.locked(), "message", pool.message(), "generating", pool.generating(),
+                    "entries", map(pool.rows(), row -> dict("key", row.key(), "fen", row.fen(), "origin", lower(row.origin()),
+                            "wins", row.wins(), "failures", row.failures(), "score", row.score())));
+        });
+    }
+
     private static Object players(Choose s) {
         return dict("identified", s.game().identify(s.saved()), "saved", s.saved(), "white", s.game().white, "black", s.game().black);
     }
@@ -45,8 +68,11 @@ final class SurvivalApi {
         var game = s.session();
         return dict("position", BoardApi.snapshot(s.position()), "status", s.status(), "history", new AnalysisSession(game.board()).notation(),
                 "id", Long.toString(game.id()), "lastInGame", s.lastInGame(),
+                "objective", game.practice().objective() == null ? null : game.practice().objective().name(),
+                "recall", practice.store.mistakes.state(game.board()), "success", game.succeeded(),
                 "loop", practice.store.queue.options.getBoolean("loop", false),
-                "phase", lower(game.phase()), "streak", game.streak(), "target", game.target(),
+                "phase", lower(game.phase()), "streak", game.streak(), "target", game.required().toString(),
+                "left", game.required().subtract(java.math.BigInteger.valueOf(game.streak())).max(java.math.BigInteger.ZERO).toString(),
                 "limit", bots.selected(Bots.Use.EVALUATION).details(), "opponent", bots.opponent(game.board().isRandom()).name(), "grading", s.grading(), "promoting", s.promoting(),
                 "grade", game.grade() == null ? null : game.grade().name(), "attempted", game.attempted(),
                 "accuracy", game.accuracy(), "outcome", game.outcome(), "remaining", s.remaining(),

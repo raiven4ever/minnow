@@ -5,7 +5,7 @@ local frame = require("./frame")
 export type Page = "home" | "shortcuts" | "library" | "choose" | "importing" | "survival" | "study"
     | "modes" | "openings" | "favorites" | "custom" | "material" | "weakest" | "line" | "editor"
     | "bots" | "match" | "game" | "add" | "prepare" | "deck" | "review" | "history" | "stats"
-    | "loading" | "failure" | "settings" | "modeSettings" | "queue"
+    | "loading" | "failure" | "settings" | "modeSettings" | "queue" | "training" | "pool"
 
 export type Home = {
     paused: string?,

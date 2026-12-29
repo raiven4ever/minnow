@@ -59,8 +59,29 @@ final class SurvivalQueueCheck {
             finish(store, repeated);
             var replay = queue.replay(repeated.id(), false);
             check(replay != null && store.pending() == 2, "explicit replay");
+            customTargets(store, library, id);
             queue.options.edit().putBoolean("shuffle", false).putBoolean("loop", false).apply();
         }
+    }
+
+    private static void customTargets(Store store, Library library, long game) {
+        var queue = store.queue;
+        String large = "99999999999999999999999999999999";
+        check(queue.open(game, true, ExerciseSetup.parse("WHITE", large)).required().toString().equals(large), "positive integer");
+        var setup = ExerciseSetup.parse("WHITE", "2");
+        var saved = queue.open(game, true, setup);
+        check(saved.required().longValueExact() == 2 && store.training.pendingGame(game, true).required().longValueExact() == 2, "custom resume");
+        check(queue.open(game, false, ExerciseSetup.parse("BLACK", "13")).required().longValueExact() == 13, "other side");
+        check(queue.replay(saved.id(), false).required().longValueExact() == 2, "custom replay");
+        long position = library.add(false, new io.github.raiven4ever.minnow.chess.Chess().fen(), "Start", "", 0);
+        var black = queue.open(position, false, ExerciseSetup.parse("BLACK", "4"));
+        check(black.phase() == Survival.Phase.OPPONENT && black.required().longValueExact() == 4, "black from white FEN");
+        var after = black.reply(black.board().resolve("e4"));
+        store.save(after);
+        var resumed = store.training.resumeItem(position, false);
+        check(resumed.phase() == Survival.Phase.PLAYER && resumed.required().longValueExact() == 4, "restore color");
+        check(queue.open(game, true, ExerciseSetup.parse("WHITE", "")).required().longValueExact() == 1, "return to global");
+        check(store.training.pendingGame(game, false).required().longValueExact() == 13, "independent override");
     }
 
     private static void finish(Store store, Survival attempt) {

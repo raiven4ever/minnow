@@ -17,6 +17,7 @@ public final class Recall {
                         long time, long due, boolean first, boolean interday, boolean leech) {}
     public record Stats(long session, int attempts, long reviews, long correct, long millis) {}
     public record Source(long item, String title) {
+        static Source context(Cursor row) { return new Source(0, row.getString(1)); }
         static Source read(Cursor row) {
             return new Source(row.getLong(2), row.getString(1));
         }
@@ -177,6 +178,8 @@ public final class Recall {
         private Actions() {}
         private List<Library.Item> batch = Collections.emptyList();
         public boolean bottom;
+        Enrollment.Sides sides = Enrollment.Sides.BOTH;
+        private String history = "";
         public List<Library.Item> getSelection() { return Collections.unmodifiableList(batch); }
         private Progress status;
         public Progress getStatus() { return status; }
@@ -185,6 +188,7 @@ public final class Recall {
         public String getProgress() { return progress; }
 
         public void prepare(List<Library.Item> items, boolean white) {
+            history = "";
             batch = new ArrayList<>(items);
             bottom = white;
             host.parent.sessions.pause();
@@ -198,6 +202,7 @@ public final class Recall {
             Library.Item item = new Library.Item(0, "Current position", false, source.fen(),
                     source.fen(), 0, Collections.emptyList(), 0);
             prepare(Collections.singletonList(item), white);
+            history = new io.github.raiven4ever.minnow.training.AnalysisSession(source).notation();
         }
 
         void cancel() {
@@ -209,8 +214,9 @@ public final class Recall {
             if (host.jobs.busy()) return;
             host.signal(Practice.Change.ENROLLMENT_STARTED);
             List<Library.Item> work = batch;
-            boolean white = bottom;
-            host.jobs.work(ticket -> new Enrollment(host, store).add(work, white, ticket, next -> {
+            var selected = sides;
+            String context = history;
+            host.jobs.work(ticket -> new Enrollment(host, store).add(work, selected, context, ticket, next -> {
                 status = next;
                 host.emit();
             }),

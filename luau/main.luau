@@ -13,6 +13,9 @@ local function loading()
         UI.space()
     end
     UI.spinner()
+    if string.find(App.status().title, "Maia", 1, true) then
+        UI.command("Cancel", Survival.open)
+    end
     if not App.desktop then
         UI.space()
     end
@@ -41,6 +44,8 @@ local views: {[string]: () -> ()} = {
     library = require("./features/library/view"),
     choose = import.choose,
     importing = import.progress,
+    training = require("./features/survival/modes"),
+    pool = require("./features/survival/pool"),
     queue = require("./features/survival/queue"),
     survival = require("./features/survival/session"),
     study = require("./features/analysis/board"),

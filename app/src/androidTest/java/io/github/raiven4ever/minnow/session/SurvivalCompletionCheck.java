@@ -22,6 +22,7 @@ final class SurvivalCompletionCheck {
     private static final String NEXT_LABEL = "Next position";
     private static final String HOME = "Home";
     private static final String MATE = "Qg7#";
+    private static final ExerciseSetup GLOBAL = ExerciseSetup.parse("WHITE", "");
     private static final String FEN = "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1";
     private static final String GAME = "[White \"Dana\"]\n[Black \"Lee\"]\n1. e4 e5 2. Nf3 Nc6 *";
     private final BlockingQueue<Playing> states = new LinkedBlockingQueue<>();
@@ -61,7 +62,7 @@ final class SurvivalCompletionCheck {
                             Evaluation.Grade.Blunder, 0), (i, n) -> {}));
             store.getWritableDatabase().execSQL("UPDATE exercises SET target=1");
             Library.Item opening = item(library, game);
-            runner.runOnMainSync(() -> controller.startItem(opening, true));
+            runner.runOnMainSync(() -> controller.startItem(opening, true, GLOBAL));
             finish("e4", NEXT_LABEL);
             next();
             finish("Nf3", NEXT_LABEL);
@@ -70,7 +71,7 @@ final class SurvivalCompletionCheck {
             if (finish(MATE, HOME) != queued || store.pending() != 0)
                 throw new IllegalStateException("Next skipped or duplicated an exercise");
             standalone(library, item(library, position));
-            runner.runOnMainSync(() -> controller.startItem(opening, true));
+            runner.runOnMainSync(() -> controller.startItem(opening, true, GLOBAL));
             var replay = await().session();
             if (!replay.start().fen().equals(pgn.getPositions().get(0).fen()) || replay.streak() != 0)
                 throw new IllegalStateException("Completed game did not restart from Library");
@@ -85,12 +86,12 @@ final class SurvivalCompletionCheck {
     private void standalone(Library library, Library.Item mate) {
         long other = library.add(false, FEN, "Another mate", "", 0);
         long queued = store.training.resumeItem(other, true).id();
-        runner.runOnMainSync(() -> controller.startItem(mate, true));
+        runner.runOnMainSync(() -> controller.startItem(mate, true, GLOBAL));
         finish(MATE, NEXT_LABEL);
         next();
         if (finish(MATE, HOME) != queued || store.pending() != 0)
             throw new IllegalStateException("Next restarted the completed position");
-        runner.runOnMainSync(() -> controller.startItem(mate, true));
+        runner.runOnMainSync(() -> controller.startItem(mate, true, GLOBAL));
         finish(MATE, "Return to library");
     }
 
