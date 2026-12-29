@@ -1,6 +1,6 @@
 # Semantic ownership review
 
-Reviewed production SHA-256 e9af74e63f4228839f7ca01adbd7b9de8887f33a729b11802617601dbe85fc6e
+Reviewed production SHA-256 d9a866bab634b7a227b1a296bce36e082babaf57df3ee3ac29736e33c00545cc
 
 The digest covers production sources in the verification roots. Review changed responsibilities before replacing it. A passing source scan alone cannot tell whether a new SDK method hides a workflow. Trace from user input through the binding to the resulting state, including cancellation and asynchronous completion.
 
@@ -45,3 +45,7 @@ The Java Workspace now transports an opaque frame. It no longer chooses a positi
 Home and Play modes open the same Luau Settings page. Its draft owns pending role assignments, filters and the window selection. Back returns to the originating page. The shared picker also runs inside Analysis and game setup. Its editor saves a configuration separately from assigning a role. Duplicating clears the identity and keeps the parameters. Only the SDK issues a fresh identity on creation.
 
 Traced Settings through SettingsApi to GameSettings, Survival attempts through LibraryTraining and Store, and selectors through BotApi and Bots to the engine workers. Luau collects the Frozen streak directly. GameSettings resolves it for both standalone and Library attempts and converts legacy window values to equivalent streaks. Adaptive retains its saved target and calculation. The SDK validates numbers, role compatibility and references, restores legacy rows, protects calibrated games and calculates streak targets. Analysis resolves shared identities before refreshing the search. Existing Recall answers remain immutable. Both hosts provide version metadata and storage. Windows resolves its profile separately from installed files. Its installer moves the existing database and preferences before removing old packages. No platform-specific Settings view, engine editor or sample route is included.
+
+## Survival queue review
+
+Shared Luau defines the Home and board links, queue rows, playback settings, replay prompt, timed advance and Done action. The Java SDK handles eligibility, side selection, random ordering, resume, transactional replay and local storage. The host tests exercise those operations with SQLite. Both platforms render the same workspace without platform-specific playback screens.

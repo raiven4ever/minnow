@@ -94,6 +94,7 @@ public final class Bindings implements Interpreter.Endpoint {
             Loading.class, "loading");
 
     private String stateTag() {
+        if (state instanceof SurvivalQueue.Screen) return "queue";
         return state instanceof Practice.Screen p ? p.change() : TAGS.get(state.getClass());
     }
 

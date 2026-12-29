@@ -33,7 +33,7 @@ public final class TrainingController {
     public record Position(String pieces, boolean white, int selected, long targets,
                     Chess.Move last, Chess.Move arrow) {}
     public record Playing(Survival session, Position position, String status, boolean grading,
-                          boolean promoting, boolean checking, boolean retry, int remaining) implements State {}
+                          boolean promoting, boolean checking, boolean retry, int remaining, boolean lastInGame) implements State {}
 
     private static final Loading LOADING_SURVIVAL = new Loading("Survival");
     public static final int SLIDE_MS = 310;
@@ -203,6 +203,38 @@ public final class TrainingController {
         }
     }
 
+    final Playback playback = new Playback();
+
+    final class Playback {
+        void queue(long remove) {
+            page(LOADING_SURVIVAL);
+            jobs.work(ticket -> {
+                if (remove > 0) store.queue.remove(remove);
+                return store.queue.screen();
+            }, publish::accept);
+        }
+
+        void replay(boolean wholePass) {
+            if (active.isPresent() && active.get().session.id() < 0) {
+                attempts.standalone(active.get().session.start());
+                return;
+            }
+            long exercise = active.map(game -> game.session.id()).orElse(0L);
+            if (wholePass) sourceId = 0;
+            page(LOADING_SURVIVAL);
+            jobs.work(ticket -> store.queue.replay(exercise, wholePass), next -> {
+                if (next == null) home("No positions match your Survival filter.");
+                else new Game(next, null).activate();
+            });
+        }
+
+        void done() {
+            page(LOADING_SURVIVAL);
+            jobs.work(ticket -> store.queue.stop(),
+                    ignored -> home(""));
+        }
+    }
+
     final Attempts attempts = new Attempts();
 
     final class Attempts {
@@ -267,7 +299,7 @@ public final class TrainingController {
                         (i, n) -> imports.progress(ticket, item.title(), i, n));
                 if (jobs.current(ticket)) store.training.train(item.id(), pgn, white, found);
             }
-            return store.training.resumeItem(item.id(), white);
+            return store.queue.open(item.id(), white);
         }, session -> {
             if (session == null) { publish.accept(new Finished("No pending positions match your Survival filter for this side.")); return; }
             new Game(session, null).activate();
@@ -428,8 +460,9 @@ public final class TrainingController {
                 jobs.later(this::showBoard, slideDelay);
             } else showBoard();
             if (s.phase() == Survival.Phase.COMPLETE) {
-                jobs.work(ticket -> store.pending(), n -> {
-                    remaining = n;
+                jobs.work(ticket -> store.queue.completed(s.id()), result -> {
+                    remaining = result.remaining();
+                    lastInGame = result.lastInGame();
                     emit();
                 });
             } else resumeTurn();

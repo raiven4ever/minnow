@@ -41,6 +41,7 @@ local views: {[string]: () -> ()} = {
     library = require("./features/library/view"),
     choose = import.choose,
     importing = import.progress,
+    queue = require("./features/survival/queue"),
     survival = require("./features/survival/session"),
     study = require("./features/analysis/board"),
     modes = require("./features/play/modes"),

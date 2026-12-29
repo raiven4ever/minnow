@@ -65,10 +65,15 @@ final class SurvivalCompletionCheck {
             finish("e4", NEXT_LABEL);
             next();
             finish("Nf3", NEXT_LABEL);
+            if (button("Play again") <= 0) throw new IllegalStateException("Missing game replay");
             next();
             if (finish(MATE, HOME) != queued || store.pending() != 0)
                 throw new IllegalStateException("Next skipped or duplicated an exercise");
             standalone(library, item(library, position));
+            runner.runOnMainSync(() -> controller.startItem(opening, true));
+            var replay = await().session();
+            if (!replay.start().fen().equals(pgn.getPositions().get(0).fen()) || replay.streak() != 0)
+                throw new IllegalStateException("Completed game did not restart from Library");
         } finally {
             runner.runOnMainSync(() -> {
                 workspace.close();

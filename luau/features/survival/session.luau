@@ -60,6 +60,34 @@ local function details(game: Survival.Session)
     end, 0, 20, { fill = true })
 end
 
+local function completed(game: Survival.Session)
+    local function again()
+        Survival.replay(false)
+    end
+    local function advance()
+        if game.remaining > 0 and game.id ~= "-1" then
+            Survival.next()
+        else
+            Survival.replay(true)
+        end
+    end
+    if game.loop then
+        UI.copy(if game.remaining > 0 and game.id ~= "-1" then "Next position coming up" else "Repeating Survival", 15)
+        UI.command("Done", Survival.done, { primary = true })
+        App.after("survival-" .. game.id, 2500, advance)
+        return
+    end
+    if game.lastInGame then
+        UI.copy("Play again?", 18, "ink")
+        UI.command("Play again", again, { primary = true })
+    end
+    if game.remaining > 0 then
+        UI.command("Next position", Survival.next, { primary = not game.lastInGame })
+    else
+        UI.command(if game.source then "Return to library" else "Home", App.back)
+    end
+end
+
 local function controls(game: Survival.Session)
     if not game.grading and game.phase ~= "opponent" then
         UI.link("Add shown position to Recall", function()
@@ -68,16 +96,20 @@ local function controls(game: Survival.Session)
     end
     if not game.grading and game.phase == "player" then
         UI.link("From library", Navigation.browse)
+        if game.id ~= "-1" then
+            UI.link("Survival queue", Survival.queue)
+        end
     end
     if game.retry then
         UI.command(if game.grading then "Retry analysis" else "Retry reply", Survival.retry, { primary = true })
     elseif game.phase == "review" then
         UI.command("Analyze blunder", Study.inspect)
         UI.command("Restart", Survival.restart, { primary = true })
-    elseif game.remaining > 0 then
-        UI.command("Next position", Survival.next, { primary = true })
-    elseif game.remaining == 0 then
-        UI.command(if game.source then "Return to library" else "Home", App.back, { primary = true })
+    elseif game.remaining >= 0 then
+        completed(game)
+    end
+    if game.loop and game.phase ~= "complete" and not game.grading then
+        UI.command("Done", Survival.done)
     end
     if game.promoting then
         UI.promote(Survival.promote)

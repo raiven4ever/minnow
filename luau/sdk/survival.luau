@@ -4,7 +4,11 @@ local bind = require("./bridge").bind
 
 type Players = { identified: boolean?, saved: string?, white: string, black: string }
 type Progress = { player: string, done: number, total: number }
+export type Entry = { id: string, title: string, white: boolean, pending: number }
 export type Session = {
+    id: string,
+    lastInGame: boolean,
+    loop: boolean,
     position: Surface.Position,
     status: string,
     history: string,
@@ -31,6 +35,11 @@ export type Session = {
 return {
     restoreLaunch = bind("survival.restoreLaunch") :: () -> (),
     readShare = bind("survival.readShare") :: () -> (),
+    queue = bind("survival.queue") :: () -> (),
+    remove = bind("survival.remove") :: (string) -> (),
+    entries = bind("survival.entries") :: () -> {Entry},
+    replay = bind("survival.replay") :: (boolean) -> (),
+    done = bind("survival.done") :: () -> (),
     start = bind("survival.start") :: () -> (),
     import = bind("survival.import") :: (string) -> (),
     players = bind("survival.players") :: () -> Players,

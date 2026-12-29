@@ -14,6 +14,14 @@ The working tree also includes a Library for PGNs and FENs, standalone Analysis,
 
 [Download the Windows x64 installer](https://github.com/raiven4ever/minnow/releases/latest) for Windows 10 or 11. The MSI includes Java and the chess engines. It is unsigned, so Windows may show a SmartScreen warning. Compare the result of `Get-FileHash .\Minnow-0.7.0-windows-x64.msi` with the matching SHA-256 file before installation.
 
+## Survival playback
+
+Open a game in Library and choose Survive. An unfinished game resumes. A finished game starts a fresh attempt for the selected side and move grades. At the end of a game, choose **Play again** to repeat it or continue to the next queued position if one is available.
+
+Open **Survival queue** on Home or during your turn. **Remove from queue** keeps the game and its progress in Library. Choose Survive in Library to add it back.
+
+Under **Settings → Survival → Queue playback**, turn on **Shuffle positions** for random order without repeats within a pass. **Loop queue** automatically advances after 2.5 seconds and repeats the positions played in that pass until you select **Done**. Both settings default to off and persist on this device. Done ends the current run and keeps your loop preference.
+
 ## Sync a phone and PC
 
 1. Put both devices on the same private network. Open **Home > Sync > Pair phone** on Windows.

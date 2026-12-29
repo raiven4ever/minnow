@@ -1,6 +1,7 @@
 package io.github.raiven4ever.minnow.session;
 
 final class StoreSchema implements Database.Schema {
+    static final int VERSION = 8;
     private static final int ORIGINAL_SCHEMA = 1;
     static final int FILTER_SCHEMA = 6;
     private static final int RECALL_SCHEMA = 5;
@@ -11,6 +12,7 @@ final class StoreSchema implements Database.Schema {
         PlayStore.install(db);
         LibraryTraining.Schema.installFilter(db, 0, FILTER_SCHEMA);
         SyncSchema.install(db);
+        SurvivalQueue.install(db);
     }
 
     @Override public void onUpgrade(Database db, int oldVersion, int newVersion) {
@@ -20,10 +22,11 @@ final class StoreSchema implements Database.Schema {
         if (oldVersion >= PRACTICE_SCHEMA && oldVersion < RECALL_SCHEMA && newVersion >= RECALL_SCHEMA)
             RecallStorage.upgrade(db);
         LibraryTraining.Schema.installFilter(db, oldVersion, newVersion);
-        upgradeSync(db, oldVersion, newVersion);
+        upgradePlaybackAndSync(db, oldVersion, newVersion);
     }
 
-    private static void upgradeSync(Database db, int oldVersion, int newVersion) {
+    private static void upgradePlaybackAndSync(Database db, int oldVersion, int newVersion) {
+        if (oldVersion < VERSION && newVersion >= VERSION) SurvivalQueue.install(db);
         if (oldVersion < SyncSchema.VERSION && newVersion >= SyncSchema.VERSION) SyncSchema.install(db);
     }
 

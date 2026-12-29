@@ -10,6 +10,8 @@ export type Settings = {
     automatic: boolean,
     version: string,
     roles: {[string]: string},
+    shuffle: boolean,
+    loop: boolean,
     frozen: boolean,
     target: string,
     grades: {[string]: boolean},

@@ -8,11 +8,14 @@ import io.github.raiven4ever.minnow.training.Survival;
 import java.util.*;
 
 final class SettingsApi {
+    private static final String SHUFFLE = "shuffle", LOOP = "loop";
     private static final List<Use> ROLES = List.of(Use.EVALUATION, Use.OPPONENT, Use.RECALL);
     private final GameSettings settings;
     private final Bots bots;
+    private final Preferences playback;
 
     SettingsApi(Bindings sdk) {
+        playback = sdk.practice.store.queue.options;
         settings = sdk.practice.settings;
         bots = sdk.practice.bots;
         sdk.query("grades", a -> map(Arrays.asList(Grade.values()), Grade::name));
@@ -31,6 +34,7 @@ final class SettingsApi {
         var window = settings.window();
         return dict("automatic", settings.isAutoSave(), "version", version, "roles", roles,
                 "grades", grades(settings.getSurvivalGrades()),
+                SHUFFLE, playback.getBoolean(SHUFFLE, false), LOOP, playback.getBoolean(LOOP, false),
                 "frozen", window.frozen(), "target", Integer.toString(window.frozenTarget()));
     }
 
@@ -48,5 +52,6 @@ final class SettingsApi {
         String target = a.text("target");
         if (!a.flag("frozen") && Survival.parseTarget(target) == 0) target = Integer.toString(settings.window().frozenTarget());
         settings.saveWindow(a.flag("automatic"), selected, a.flag("frozen"), target, roles);
+        playback.edit().putBoolean(SHUFFLE, a.flag(SHUFFLE)).putBoolean(LOOP, a.flag(LOOP)).apply();
     }
 }

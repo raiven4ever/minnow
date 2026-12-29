@@ -11,7 +11,7 @@ public abstract class GameBoard {
     private final Consumer<State> publish;
     private final StudyBoard input = new StudyBoard();
     Optional<Chess.Move> pending = Optional.empty();
-    boolean checking, retry;
+    boolean checking, retry, lastInGame;
     int remaining = -1;
     Survival session;
     Position position;
@@ -61,6 +61,6 @@ public abstract class GameBoard {
     }
 
     final void emit() {
-        publish.accept(new Playing(session, position, status, pending.isPresent(), input.promoting(), checking, retry, remaining));
+        publish.accept(new Playing(session, position, status, pending.isPresent(), input.promoting(), checking, retry, remaining, lastInGame));
     }
 }

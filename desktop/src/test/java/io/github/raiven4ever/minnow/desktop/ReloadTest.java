@@ -118,6 +118,31 @@ public class ReloadTest {
         }
     }
 
+    @Test public void removeFromSurvivalQueue() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        var platform = new Windows(temp.newFolder("queue").toPath(), Path.of("."));
+        SettingsCheck.seedQueue(platform);
+        var active = new java.util.concurrent.atomic.AtomicReference<Workspace>();
+        var controller = new TrainingController(platform, state -> active.get().update(state));
+        try (var launcher = new Lute.Launcher();
+             var runtime = new Workspace(new Bindings(controller, true), launcher, frames::add, errors::add)) {
+            active.set(runtime);
+            var bundle = FeatureBundle.load(DesktopFeatures.packaged());
+            EventQueue.invokeAndWait(() -> {
+                runtime.update(new TrainingController.Home("", 1, controller.practice.recall.getDeck(), null, null));
+                runtime.load(bundle);
+            });
+            click(runtime, await("Play Standard"), "Survival queue");
+            click(runtime, await("Queued board"), "Remove from queue");
+            click(runtime, await("No positions queued"), "Survival queue");
+            await("0 positions to train");
+            assertTrue(errors.toString(), errors.isEmpty());
+        } finally {
+            controller.close();
+            platform.shutdown();
+        }
+    }
+
     @Test public void drawingOnAnalysisDoesNotMovePieces() throws Exception {
         Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
         var platform = new Windows(temp.newFolder("store").toPath(), Path.of("."));

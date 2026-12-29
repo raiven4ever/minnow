@@ -39,7 +39,7 @@ final class LibraryTraining {
         String names = store.settings.getSurvivalGrades().stream()
                 .map(grade -> DatabaseUtils.sqlEscapeString(grade.name()))
                 .collect(java.util.stream.Collectors.joining(","));
-        return "AND (e.sourceGrade IS NULL OR e.sourceGrade IN (" + names + ")) ";
+        return "AND g.id NOT IN (SELECT game FROM survival_removed) AND (e.sourceGrade IS NULL OR e.sourceGrade IN (" + names + ")) ";
     }
 
     String pausedTitle() {
@@ -112,7 +112,7 @@ final class LibraryTraining {
         String query = "SELECT e.id,g.pgn,e.ply,p.effective,e.target,e.streak,e.line,e.attempted,"
                 + "e.grade,e.accuracy,e.recommendation,e.fen FROM exercises e JOIN games g ON g.id=e.game "
                 + "JOIN library l ON l.id=g.item JOIN player p ON p.id=1 WHERE l.deleted=0 AND e.outcome IS NULL "
-                + filter() + selection + " ORDER BY e.id LIMIT 1";
+                + filter() + selection + store.queue.order() + " LIMIT 1";
         try (Cursor c = db.rawQuery(query, args)) {
             if (!c.moveToFirst()) return null;
             long id = c.getLong(0);
@@ -127,6 +127,7 @@ final class LibraryTraining {
                     line, c.getString(7), c.isNull(8) ? null : Evaluation.Grade.valueOf(c.getString(8)),
                     c.getDouble(9), c.isNull(10) ? null : current.resolve(c.getString(10)), null);
             if (c.isNull(4) && !mode.frozen()) store.save(active);
+            store.queue.pin(id);
             return active;
         }
     }

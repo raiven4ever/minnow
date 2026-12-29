@@ -17,6 +17,14 @@ public final class SettingsCheck {
         if (!ok) throw new AssertionError(message);
     }
 
+    public static void seedQueue(Platform host) {
+        try (var store = new Store(host)) {
+            var library = new Library(store);
+            long id = library.add(false, new Chess().fen(), "Queued board", "", 0);
+            store.queue.open(id, true);
+        }
+    }
+
     public static void run(Platform host) {
         host.preferences("bot_games").edit().putBoolean("auto_save", false)
                 .putStringSet("survival_grades", Set.of("Blunder"))
@@ -42,6 +50,7 @@ public final class SettingsCheck {
         reopened.delete("maia3:Legacy");
         check(new Bots(host).find("maia3:Legacy") == null, "deleted legacy row");
         windows(host);
+        SurvivalQueueCheck.run(host);
     }
 
     private static void windows(Platform host) {

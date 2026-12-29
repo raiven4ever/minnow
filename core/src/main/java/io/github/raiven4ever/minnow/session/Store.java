@@ -17,6 +17,7 @@ final class Store implements AutoCloseable {
     @Override public void close() { connection.close(); }
 
     final GameSettings settings;
+    final SurvivalQueue queue;
     final LibraryTraining training = new LibraryTraining(this);
 
     Store(Platform context) { this(context, "minnow.db"); }
@@ -24,13 +25,15 @@ final class Store implements AutoCloseable {
     Store(Platform context, String database) { this(context, database, new GameSettings(context)); }
 
     Store(Platform context, String database, GameSettings settings) {
-        connection = context.database(database, SyncSchema.VERSION, new StoreSchema());
+        connection = context.database(database, StoreSchema.VERSION, new StoreSchema());
         this.settings = settings;
+        queue = new SurvivalQueue(this, context.preferences("survival_queue"));
     }
 
     int pending() {
         Database db = getWritableDatabase();
         LibraryRows.purge(db, System.currentTimeMillis());
+        if (!queue.options.getBoolean("loop", false)) queue.stop();
         return (int) DatabaseUtils.longForQuery(db, "SELECT count(*) FROM exercises e "
                 + "JOIN games g ON e.game=g.id JOIN library l ON g.item=l.id "
                 + "WHERE l.deleted=0 AND e.outcome IS NULL " + training.filter(), null);
@@ -87,6 +90,8 @@ final class Store implements AutoCloseable {
                     s.recommendation() == null ? null : s.recommendation().uci(), s.outcome(), s.id());
             if (DatabaseUtils.longForQuery(db, "SELECT changes()", null) != SINGLE_EXERCISE)
                 throw new IllegalStateException("Exercise has already ended");
+            if (s.outcome() != null && queue.options.getBoolean("loop", false))
+                db.execSQL("INSERT OR IGNORE INTO survival_pass VALUES(?)", s.id());
             if (!frozen) db.execSQL("UPDATE player SET effective=? WHERE id=1", new Object[]{s.window()});
         });
     }

@@ -4,6 +4,7 @@ local Navigation = require("../navigation")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Library = require("@minnow/library")
+local Survival = require("@minnow/survival")
 local Study = require("@minnow/study")
 local Recall = require("@minnow/recall")
 local actions = require("./actions")
@@ -27,7 +28,9 @@ end
 
 local function training(count: number)
     local due = Recall.due()
-    UI.section("Your training")
+    UI.section("Your training", function()
+        UI.link("Survival queue", Survival.queue)
+    end)
     UI.column(function()
         UI.menu("Survive", actions.train, {
             detail = if count == 1 then "1 position to train" else `{count} positions to train`,

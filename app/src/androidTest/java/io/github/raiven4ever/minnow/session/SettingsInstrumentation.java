@@ -16,7 +16,8 @@ public final class SettingsInstrumentation extends Instrumentation {
         try {
             SettingsCheck.run(host);
             SettingsCheck.engines(host);
-            result.putString("verified", "Settings, SQLite, Stockfish, Maia, Patricia on " + host.version());
+            new SurvivalCompletionCheck(this, new GameSettings(host)).run();
+            result.putString("verified", "Settings, Survival replay, SQLite, Stockfish, Maia, Patricia on " + host.version());
             finish(Activity.RESULT_OK, result);
         } catch (AssertionError | IllegalArgumentException | IllegalStateException | IOException failure) {
             result.putString("failure", android.util.Log.getStackTraceString(failure));

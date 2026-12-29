@@ -32,7 +32,7 @@ class RenderTest {
             val board = start.play(start.resolve("e4"))
             val game = Survival.begin(1, board, 100.0, 7)
             val position = TrainingController.Position(board.board, false, -1, 0, board.lastMove, null)
-            val play = TrainingController.Playing(game, position, "Black · Your move", false, false, false, false, 0)
+            val play = TrainingController.Playing(game, position, "Black · Your move", false, false, false, false, 0, true)
             for ((width, height) in listOf(1024 to 640, 1440 to 900)) {
                 render(width, height, home, controller, peer)
                 render(width, height, play, controller, peer)
