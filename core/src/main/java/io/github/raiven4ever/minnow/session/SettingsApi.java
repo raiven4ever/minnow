@@ -56,5 +56,6 @@ final class SettingsApi {
         var changes = training.changes(a.object("training"));
         settings.saveWindow(a.flag("automatic"), selected, a.flag("frozen"), target, roles);
         changes.putBoolean(SHUFFLE, a.flag(SHUFFLE)).putBoolean(LOOP, a.flag(LOOP)).apply();
+        training.reconcile();
     }
 }

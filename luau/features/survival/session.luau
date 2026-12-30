@@ -127,7 +127,7 @@ local function controls(game: Survival.Session)
     elseif game.phase == "review" then
         UI.command("Analyze blunder", Study.inspect)
         UI.command("Restart", Survival.restart, { primary = true })
-    elseif game.remaining >= 0 then
+    elseif game.phase == "complete" and game.remaining >= 0 then
         completed(game)
     end
     if (game.loop or game.objective) and game.phase ~= "complete" and not game.grading then

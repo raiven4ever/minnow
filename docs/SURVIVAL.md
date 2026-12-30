@@ -34,11 +34,11 @@ Open **Settings** and type part of a setting name, category, help text or keywor
 | Maximum starting evaluation | 1.50 pawns | Bound the magnitude of the starting score |
 | Starting advantage | Balanced | Filter relative to your assigned side |
 
-Balanced means within half a pawn. Winning means more than half a pawn ahead, Losing more than half a pawn behind, and Any accepts either sign within the cap. If no match is available, try changing the filter, adding suitable material, or generating another game. Selection favors unseen, failed and less recently played positions. Retired and removed rows retain their history.
+Balanced means within half a pawn. Winning means more than half a pawn ahead, Losing more than half a pawn behind, and Any accepts either sign within the cap. If no match is available, try changing the filter, adding suitable material, or generating another game. Selection favors unseen, failed and less recently played positions. Lowering a maximum parks surplus automatic rows. Raising the limit makes them eligible again. Manual positions stay in the collection. Retired and removed rows retain their history.
 
 ## Material and resource use
 
-Two equally rated Maia players at 1800 use stochastic replies with temperature 1. The first entry into each phase is eligible once per simulated game. A single game can supply both pools. Successful phase crossings during your own Survival games also become candidates. Stockfish checks candidates with a 12,000-node search before admission. Terminal boards, unsuitable scores, missing evaluations and duplicate positions are skipped.
+Two equally rated Maia players at 1800 use stochastic replies with temperature 1. The first entry into each phase is eligible once per simulated game. A single game can supply both pools. Successful phase crossings during your own Survival games also become candidates. On demand, Minnow checks waiting positions from your play before simulating a game. Stockfish checks candidates with a 12,000-node search before admission. Terminal boards, unsuitable scores, missing evaluations and duplicate positions are skipped.
 
 Background generation and **Only while charging** start enabled. The idle worker runs on Home while Minnow is visible, yielding between moves, and pauses for active play and analysis. It waits 350 ms between steps and rests for a minute after 480 steps. A simulated game stops after 240 plies at most. Opening an empty collection or requesting practice without an eligible position can run on demand even on battery. A request tries at most 12 games. Leave the screen to cancel. No service runs after you close Minnow.
 

@@ -1,6 +1,6 @@
 # Semantic ownership review
 
-Reviewed production SHA-256 d9a866bab634b7a227b1a296bce36e082babaf57df3ee3ac29736e33c00545cc
+Reviewed production SHA-256 36e569cfc28e80e1cc213542d9d617b6acf1b5fcbb6cb87777151d458469289a
 
 The digest covers production sources in the verification roots. Review changed responsibilities before replacing it. A passing source scan alone cannot tell whether a new SDK method hides a workflow. Trace from user input through the binding to the resulting state, including cancellation and asynchronous completion.
 
@@ -49,3 +49,11 @@ Traced Settings through SettingsApi to GameSettings, Survival attempts through L
 ## Survival queue review
 
 Shared Luau defines the Home and board links, queue rows, playback settings, replay prompt, timed advance and Done action. The Java SDK handles eligibility, side selection, random ordering, resume, transactional replay and local storage. The host tests exercise those operations with SQLite. Both platforms render the same workspace without platform-specific playback screens.
+
+## Phase practice and Recall review
+
+The shared Survival slice defines the five mode choices, Library setup, managed collection actions, session objectives, review actions, and replay timing. Replay requires both the SDK completion phase and a resolved queue count. An empty queue alone cannot end a live turn. The shared Settings catalog associates each control with its category, search terms, description and renderer. Luau owns draft edits and destination selection. The Compose destination node performs scrolling and temporary highlighting.
+
+Traced setup and restoration through ExerciseSetup, SurvivalQueue, PhaseSessions and Survival. Java owns validation, side assignment, chess rules and persistent state. GamePhase computes boundaries. PhaseSelection and PoolRules implement admission and selection policy. SelfPlay and TrainingIdle coordinate engines and limit resource use. Mistakes records pre-move positions independently from the Survival grade filter. Enrollment and DeckStore preserve existing cards and schedules. Schema 9 adds local data alongside the existing sync fields.
+
+The host power adapters use Android BatteryManager and Windows GetSystemPowerStatus. Both hosts use shared SDK and workspace modules. Reviewed the shipping routes and module names for demos. The controller, SQLite, engine and reload fixtures live under host or test sources.

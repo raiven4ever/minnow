@@ -5,7 +5,6 @@ import io.github.raiven4ever.minnow.chess.GamePhase;
 import java.util.ArrayList;
 import java.util.List;
 
-
 /** Local managed Library membership. Inactive rows retain selection and retirement history. */
 final class PhasePool {
     enum Origin { GENERATED, PLAYER, MANUAL }

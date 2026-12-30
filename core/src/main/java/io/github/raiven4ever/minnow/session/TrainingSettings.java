@@ -8,9 +8,11 @@ final class TrainingSettings {
     private static final String GENERATE = "generate", CHARGING = "charging", ENROLL = "enroll",
             MIDDLE = "middle", END = "ending";
     private final Preferences options;
+    private final Store store;
 
     TrainingSettings(Bindings sdk, Preferences options) {
         this.options = options;
+        store = sdk.practice.store;
         sdk.query("training.validTarget", a -> ExerciseSetup.valid(a.text(1)));
         sdk.query("training.defaults", a -> PoolRules.DEFAULT.fields());
         sdk.query("training.validate", a -> validate(a.object(1)));
@@ -37,6 +39,13 @@ final class TrainingSettings {
                 ENROLL, grades, Mistakes.ENABLED, options.getBoolean(Mistakes.ENABLED, true),
                 MIDDLE, PoolRules.read(options, GamePhase.MIDDLEGAME).fields(),
                 END, PoolRules.read(options, GamePhase.ENDGAME).fields());
+    }
+
+    void reconcile() {
+        TrainingJobs.WORKER.execute(() -> store.transaction(db -> {
+            PoolSchema.reconcile(db, GamePhase.MIDDLEGAME, PoolRules.read(options, GamePhase.MIDDLEGAME));
+            PoolSchema.reconcile(db, GamePhase.ENDGAME, PoolRules.read(options, GamePhase.ENDGAME));
+        }));
     }
 
     Preferences.Editor changes(Args a) {

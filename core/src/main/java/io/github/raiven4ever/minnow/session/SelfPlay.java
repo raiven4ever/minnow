@@ -71,10 +71,12 @@ final class SelfPlay {
         if (!available.getAsBoolean()) throw new CancellationException();
     }
 
-    boolean contributed(BooleanSupplier available) throws IOException {
+    boolean contributed(GamePhase requested, BooleanSupplier available) throws IOException {
         var db = store.getWritableDatabase();
         String key, fen, phase;
-        try (Cursor c = db.rawQuery("SELECT identity,phase,fen FROM phase_candidates ORDER BY rowid LIMIT 1", null)) {
+        String sql = "SELECT identity,phase,fen FROM phase_candidates "
+                + (requested == null ? "" : "WHERE phase=? ") + "ORDER BY rowid LIMIT 1";
+        try (Cursor c = db.rawQuery(sql, requested == null ? null : new String[]{requested.name()})) {
             if (!c.moveToNext()) return false;
             key = c.getString(0);
             phase = c.getString(1);

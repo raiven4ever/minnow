@@ -88,7 +88,7 @@ public final class SettingsCheck {
     }
 
     public static void engines(Platform host) throws IOException {
-        PhaseCheck.background(host);
+        PhaseEngineCheck.background(host);
         new PhaseEngineCheck(host).run();
         var bots = new Bots(host);
         var board = new Chess();

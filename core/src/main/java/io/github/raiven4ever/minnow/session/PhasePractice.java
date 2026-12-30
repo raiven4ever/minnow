@@ -59,6 +59,7 @@ final class PhasePractice {
 
     private void generate(GamePhase phase, BooleanSupplier available) throws IOException {
         SelfPlay match = new SelfPlay(store, source);
+        if (match.contributed(phase, available)) return;
         while (match.step(available, phase)) SelfPlay.require(available);
     }
 

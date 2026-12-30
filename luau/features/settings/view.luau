@@ -6,52 +6,43 @@ local Bots = require("@minnow/bots")
 local Catalog = require("./catalog")
 local selector = require("../bots/selector")
 
-local function filter(draft: Play.Settings)
-    UI.column(function()
-        UI.text("Survival moves", { style = "titleMedium" })
-        UI.text("Train from positions before these moves. Hiding a position keeps your progress.")
-        for _, grade in Play.grades do
-            UI.checkbox(grade, draft.grades[grade] == true, function(checked)
-                draft.grades[grade] = if checked then true else nil
-            end)
-        end
-        if not next(draft.grades) then
-            UI.text("Choose at least one classification.", { color = "error" })
-        end
-        UI.link("Reset move filter", function()
-            draft.grades = Play.defaultGrades()
-        end)
-    end)
-end
-
-local function saving(draft: Play.Settings)
-    UI.text("Save completed games to Library")
+local function saving(draft: Play.Settings, title: string)
+    UI.text(title)
     UI.choices({ "Automatic", "Manual" }, if draft.automatic then 1 else 2, function(index)
         draft.automatic = index == 1
     end)
-    UI.text(if draft.automatic then "Every finished game appears in Games."
-        else "Tap Save to Library on the result screen to keep a game.")
-    UI.text("You can always share a PGN.")
 end
 
-local function window(draft: Play.Settings)
-    UI.text("Training window", { style = "titleMedium" })
-    UI.choices({ "Adaptive", "Frozen" }, if draft.frozen then 2 else 1, function(index)
-        draft.frozen = index == 2
+local function training(add: Catalog.Register, draft: Play.Settings)
+    local description = if draft.frozen then "Choose how many correct moves in a row complete an attempt. Adaptive progress stays paused."
+        else "The window grows with accepted moves and shrinks after mistakes."
+    add("Survival", "Training window", description, "adaptive frozen streak target correct moves", function(title)
+        UI.text(title, { style = "titleMedium" })
+        UI.choices({ "Adaptive", "Frozen" }, if draft.frozen then 2 else 1, function(index)
+            draft.frozen = index == 2
+        end)
     end)
-    if not draft.frozen then
-        UI.copy("The window grows with accepted moves and shrinks after mistakes.", 15)
-        return
+    if draft.frozen then
+        add("Survival", "Streak target", "", "fixed frozen moves", function(title)
+            local target = Play.target(draft.target)
+            UI.field(title, draft.target, function(text)
+                draft.target = text
+            end, { inset = 20, fill = true, error = not target })
+            if not target then UI.copy("Enter a whole number of at least 1.", 15, "error") end
+        end)
     end
-    local target = Play.target(draft.target)
-    UI.field("Streak target", draft.target, function(text)
-        draft.target = text
-    end, { inset = 20, fill = true, error = not target })
-    if target then
-        UI.copy("Choose how many correct moves in a row complete an attempt. Adaptive progress stays paused.", 15)
-    else
-        UI.copy("Enter a whole number of at least 1.", 15, "error")
+    local path = "Survival / Survival moves"
+    for _, grade in Play.grades do
+        add(path, grade, "", "import classification filter", function(title)
+            UI.checkbox(title, draft.grades[grade] == true, function(checked)
+                draft.grades[grade] = if checked then true else nil
+            end)
+        end)
     end
+    add(path, "Reset move filter", "Train from positions before these moves. Hiding a position keeps your progress.", "default", function(title)
+        if not next(draft.grades) then UI.copy("Choose at least one classification.", 15, "error") end
+        UI.link(title, function() draft.grades = Play.defaultGrades() end)
+    end)
 end
 
 return function()
@@ -105,8 +96,7 @@ return function()
     end)
     add("Survival", "Evaluation engine", "", "analysis grade", function(title) choose("EVALUATION", title) end)
     add("Survival", "Opponent engine", "", "reply bot", function(title) choose("OPPONENT", title) end)
-    add("Survival", "Training window", "", "adaptive frozen streak target correct moves", function() window(draft) end)
-    add("Survival", "Survival moves", "", "import classification filter " .. table.concat(Play.grades, " "), function() filter(draft) end)
+    training(add, draft)
     local queue = "Survival / Queue playback"
     add(queue, "Shuffle positions", "Play in random order without repeating a position during a pass.", "", function(title)
         UI.checkbox(title, draft.shuffle, function(value) draft.shuffle = value end)
@@ -118,7 +108,11 @@ return function()
     add("Recall", "Solution engine", "Applies only to new answers. Saved solutions stay unchanged.", "Patricia", function(title)
         choose("RECALL", title)
     end)
-    add("Bot games", "Save completed games to Library", "", "automatic manual PGN", function() saving(draft) end)
+    local savingHint = if draft.automatic then "Every finished game appears in Games."
+        else "Tap Save to Library on the result screen to keep a game."
+    add("Bot games", "Save completed games to Library", savingHint, "automatic manual PGN", function(title)
+        saving(draft, title)
+    end)
     add("About", "Minnow", "", "version", function(title) UI.menu(title, nil, { value = "Version " .. draft.version }) end)
     Catalog.search(state.search, fields)
     if errorText ~= "" then UI.copy(errorText, 15, "error") end

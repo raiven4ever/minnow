@@ -93,7 +93,7 @@ final class TrainingIdle {
 
     private int replenish(int ticket) throws IOException {
         if (match.isEmpty()) match = Optional.of(new SelfPlay(store, SelfPlay.engines(practice.engines)));
-        if (match.get().contributed(() -> ticket == epoch.get())) return INTERVAL;
+        if (match.get().contributed(null, () -> ticket == epoch.get())) return INTERVAL;
         if (!store.pool(GamePhase.MIDDLEGAME).needsMaterial() && !store.pool(GamePhase.ENDGAME).needsMaterial())
             return RETRY;
         budget++;
