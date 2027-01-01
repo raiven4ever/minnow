@@ -161,3 +161,29 @@ editorClear|Play modes|Custom Positions|Set up|Clear|Use position
 setupOptions|Library|~Alex|Survive|Custom
 folderPaste|Library|Select|~Alex|Actions|Copy to collection
 resumed|Play modes|Standard|Start rated game|Pause|~Resume game
+promotion|Library|Positions|Promotion practice|Analyze|:8|:0
+fullTrash|Library|Collections|Trash
+replace|Library|Positions|Queued board|Edit|Set up position|Set up|Use position|Replace original
+complete|Library|Positions|Queued board|Survive|White|Custom|Correct moves in a row=1|Start Survival|:52|:36|@3800
+invalidTarget|Library|Positions|Queued board|Survive|Custom|Correct moves in a row=0
+trashItem|Library|Select|~Alex|Actions|Move to Trash|Submit|Collections|Trash|~Alex
+fullTrashRestored|Library|Collections|Trash|Restore all (20)
+syncInvite|Sync
+syncVerify|Sync
+syncPaired|Sync
+syncExpired|Sync
+linkedPageTwo|Library|Collections|Club archives|Next games|@400
+linkedPageThree|Library|Collections|Club archives|Next games|Next games|@400
+linkedPageBack|Library|Collections|Club archives|Next games|Previous games|@400
+duplicatePosition|Library|Import|Position · FEN|FEN=rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1|Save position|@600
+duplicateGame|Library|Import|PGN=[White "Alex Chen"] [Black "Sam Roy"] 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0|Save game|@600
+importFolder|Library|Import|Save in
+dailyLimit|Recall|Settings|Daily limits|New puzzles per day=0|Done|Save|@600
+invalidLimits|Recall|Settings|Daily limits|New puzzles per day=-1
+emptyDeckHome|Recall|Endgame
+reviewRetry|Recall|Review all|@1800|Give up|@1000
+invalidEngine|Settings|Engines|~Maia|Name=
+phaseResult|Library|Positions|Queued board|Survive|White|Custom|Correct moves in a row=1|Start Survival|:52|:36|@4300|Play again
+linkedClear|Library|Collections|Club archives|Manage|Clear cache|Submit|@750
+unlinked|Library|Collections|Club archives|Manage|Unlink|Submit|@750
+settingsUnlinked|Settings|Linked collections|Club archives|Unlink|Submit|@750

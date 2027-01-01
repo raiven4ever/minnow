@@ -73,7 +73,7 @@ private fun RowScope.Inline(node: Node) {
 
 @Composable
 private fun Node.Grid() {
-    val state = rememberLazyGridState()
+    val state = key(text("page")) { rememberLazyGridState() }
     val entries = children()
     val identities = text("keys")
     val keys = remember(identities) { if (identities.isEmpty()) emptyList() else identities.split(',') }

@@ -1,6 +1,6 @@
 # Semantic ownership review
 
-Reviewed production SHA-256 c78f8e8ef69666e76b1eba723542410d4647dc2c676cbea753db45126b71f16a
+Reviewed production SHA-256 68f63d6663fc0debd06acb578241c143eb6c5185d52302bdbb03c2cea5447341
 
 The digest covers production sources in the verification roots. Review changed responsibilities before replacing it. A passing source scan alone cannot tell whether a new SDK method hides a workflow. Trace from user input through the binding to the resulting state, including cancellation and asynchronous completion.
 
@@ -68,6 +68,6 @@ Traced Library actions through identities, imports, linked browsing and scoped t
 
 ## Shared library cards and controls
 
-The Library slice owns filtering, selection, preview and navigation. Both browsers use catalog.luau. Tapping a linked card opens its source detail, while ordinary cards open Library detail or toggle selection. LinkedLibrary returns the position, PGN and move count with the existing page. No per-card request or new workflow binding is required. Hide and restore use the existing SDK operations. Closing management returns to the browser without changing the source file.
+Trash places Restore all above the scrolling grid and passes the existing entry IDs to Library.restore. The Library slice owns filtering, selection, preview and navigation. Both browsers use catalog.luau. The linked browser supplies the first row ID as the grid page key. The SDK resets the visible range and Compose scroll state together when that key changes. Page selection stays in the linked browser. The successful remove callback closes the linked detail. Error responses leave it in place. Tapping a linked card opens its source detail, while ordinary cards open Library detail or toggle selection. LinkedLibrary returns the position, PGN and move count with the existing page. No per-card request or new workflow binding is required. Hide and restore use the existing SDK operations. Closing management returns to the browser without changing the source file.
 
 Luau supplies disclosure labels, form options and confirmation actions. Shared Compose controls render them and forward events. Dismissing a confirmation bypasses its destructive action. Platform hosts contain no new feature routes. VisualSeed and VisualAudit are desktop test sources only.

@@ -20,7 +20,8 @@ class VisualAudit {
 
     @Test fun capture() {
         val plan = File(out, "routes.txt")
-        if (System.getenv("MINNOW_VISUAL_AUDIT") != "1" || !plan.isFile || !System.getProperty("os.name").startsWith("Windows")) return
+        if (System.getenv("MINNOW_VISUAL_AUDIT") != "1" || !System.getProperty("os.name").startsWith("Windows")) return
+        require(plan.isFile && plan.length() > 0) { "Missing visual audit plan: $plan" }
         val bundle = FeatureBundle.load(DesktopFeatures.packaged())
         val errors = mutableListOf<String>()
         for (line in plan.readLines().filter { it.isNotBlank() && !it.startsWith("#") }) {
@@ -29,13 +30,32 @@ class VisualAudit {
             target.parentFile.mkdirs()
             val profile = folder.newFolder()
             val host = Windows(profile.toPath(), Path.of(System.getenv("LOCALAPPDATA"), "Minnow/app/engines"))
-            if (!target.name.startsWith("empty")) VisualSeed.populate(host)
-            if (target.name == "positions") File(profile, "minnow.db").copyTo(File(out, "sample.db"), overwrite = true)
+            if (!target.name.startsWith("empty")) VisualSeed.populate(host, target.name)
+            if (target.name in setOf("positions", "fullTrash", "promotion")) {
+                val sample = if (target.name == "positions") "sample" else target.name
+                File(profile, "minnow.db").copyTo(File(out, "$sample.db"), overwrite = true)
+            }
             lateinit var runtime: Workspace
             val controller = TrainingController(host) { runtime.update(it) }
             val peer = PeerSync(host, controller.sync, null) {}
             val sdk = Bindings(controller, true)
-            sdk.connect(peer)
+            if (target.name in setOf("syncInvite", "syncVerify", "syncPaired", "syncExpired")) {
+                // Nonfunctional example data keeps pairing secrets and live devices out of captures.
+                val paired = target.name == "syncPaired"
+                val verify = target.name == "syncVerify"
+                sdk.query("sync.status") {
+                    mapOf("paired" to paired, "pairing" to (verify || target.name == "syncInvite"),
+                        "message" to when (target.name) {
+                            "syncInvite" -> "Scan with Minnow or find this PC"
+                            "syncVerify" -> "Compare codes"
+                            "syncPaired" -> "Up to date"
+                            else -> "Pairing expired"
+                        },
+                        "qr" to if (target.name == "syncInvite") "Minnow visual review example" else "",
+                        "code" to if (verify) "123456" else "",
+                        "last" to if (paired) "December 31, 2026, 10:24:05 PM" else "")
+                }
+            } else sdk.connect(peer)
             frame = null
             runtime = Workspace(sdk, ::Lute, { frame = it }, { error(it) })
             try {
@@ -82,7 +102,7 @@ class VisualAudit {
                 Thread.sleep(280)
                 val current = checkNotNull(frame)
                 File("$target.txt").writeText(current.data.toString())
-                for ((width,height) in listOf(1024 to 640, 1440 to 900)) render(target, current, runtime, width, height)
+                for ((width,height) in listOf(820 to 580, 1024 to 640, 1440 to 900)) render(target, current, runtime, width, height)
             } catch (failure: Exception) {
                 errors.add(target.name)
                 File("$target.err").writeText(failure.stackTraceToString())

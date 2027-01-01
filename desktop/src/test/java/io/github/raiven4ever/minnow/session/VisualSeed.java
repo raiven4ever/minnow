@@ -4,14 +4,37 @@ public final class VisualSeed {
     private VisualSeed() {}
 
     public static void populate(Platform host) {
+        populate(host, "");
+    }
+
+    public static void populate(Platform host, String scenario) {
         SettingsCheck.seedCards(host);
         SettingsCheck.seedQueue(host);
         try (var store = new Store(host)) {
             var db = store.getWritableDatabase();
             var library = new Library(store);
+            if (scenario.startsWith("promotion")) {
+                library.add(false, "7k/P7/8/8/8/8/7p/4K3 w - - 0 1", "Promotion practice", "", 0);
+            }
+            if (scenario.startsWith("fullTrash")) {
+                var removed = new java.util.ArrayList<Long>();
+                for (int index = 1; index <= 20; index++) {
+                    removed.add(library.add(true, "[Event \"Round " + index + "\"]\n[White \"Robin " + index
+                        + "\"]\n[Black \"Alex\"]\n\n1. e4 e5 *", "", "", 0));
+                }
+                library.trash(removed);
+            }
             db.execSQL("INSERT INTO links(name,kind,address,branch,folder,recursive,hours,status) VALUES('Club archives','Directory','Weekly tournament games','','',1,0,'Up to date')");
             db.execSQL("INSERT INTO collections VALUES('Saturday rapid')");
             String[] moves = {"e4 e5 2. Nf3 Nc6 3. Bb5 a6", "d4 d5 2. c4 e6", "c4 e5 2. Nc3 Nf6", "e4 c5 2. Nf3 d6", "Nf3 d5 2. g3 g6"};
+            if (scenario.startsWith("linkedPage")) {
+                for (int i = 1; i <= 50; i++) {
+                    String game = "[Date \"2026.12.31\"]\n[White \"Alex Chen\"]\n[Black \"Robin " + i + "\"]\n\n1. e4 e5 *";
+                    var row = LinkCache.Row.parse("club.pgn", game);
+                    db.execSQL("INSERT INTO link_games(link,uid,path,raw,title,fen,moves,stamp) VALUES(1,?,?,?,?,?,?,?)",
+                        row.uid(), row.path(), game, row.title(), row.fen(), row.moves(), row.stamp());
+                }
+            }
             for (int i = 0; i < moves.length; i++) {
                 String game = "[Event \"Saturday rapid\"]\n[Site \"Montreal, QC CAN\"]\n[Date \"2026.11.2" + i
                     + "\"]\n[White \"Alex Chen\"]\n[Black \"" + (i == 4 ? "Alexandra Fernández-Wojciechowska" : "Sam Roy")

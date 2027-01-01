@@ -30,6 +30,10 @@ local function read(state: State, action: string)
         if result.error then return end
         state.entries, state.busy, state.rows, request.id = result.links, result.busy, result.rows, result.id
         if action == "create" then state.create = false end
+        if action == "remove" then
+            state.managing = false
+            Browser.get().linked = false
+        end
     end)
 end
 
@@ -74,7 +78,7 @@ local function create(state: State)
 end
 
 local function info(item: Links.Link): string
-    return item.kind .. " · " .. tostring(item.count) .. " games · " .. (if item.busy then "Refreshing…" else item.status)
+    return item.kind .. " · " .. tostring(item.count) .. (if item.count == 1 then " game · " else " games · ") .. (if item.busy then "Refreshing…" else item.status)
 end
 
 local function controls(state: State, link: Links.Link)
@@ -141,17 +145,17 @@ local function browse(state: State, browser: Browser.Browser)
                         UI.copy(if r.hidden then "No hidden games" else "No games available. Check the source in Manage.", 15)
                     end
                 end
-                if r.offset > 0 then UI.link("Previous games", function()
+                if not state.pending and r.offset > 0 then UI.link("Previous games", function()
                     r.offset -= 24
                     read(state, "read")
                 end) end
-                if #state.rows > 24 then UI.command("Next games", function()
+                if not state.pending and #state.rows > 24 then UI.command("Next games", function()
                     r.offset += 24
                     read(state, "read")
                 end) end
             end, 8, 0, { fill = true, center = true })
         end)
-    end)
+    end, ids[1])
 end
 
 local function actions(item: string, close: () -> ())

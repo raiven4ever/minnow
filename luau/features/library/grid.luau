@@ -102,6 +102,11 @@ return function(browser: Browser.Browser, entries: {string})
             end)
         end)
     end
+    if browser.trash and #entries > 0 then
+        UI.command(`Restore all ({#entries})`, function()
+            Library.restore(entries)
+        end, { primary = true })
+    end
     local layout = if browser.trash or browser.selecting then "Details" else view.layout
     local columns = Catalog.columns(layout)
     UI.grid(columns, if browser.selecting then 10 else 20, entries, function(visible)
@@ -117,9 +122,4 @@ return function(browser: Browser.Browser, entries: {string})
             collections(browser)
         end
     end)
-    if browser.trash and #entries > 0 then
-        UI.command(`Restore all ({#entries})`, function()
-            Library.restore(entries)
-        end, { primary = true })
-    end
 end
