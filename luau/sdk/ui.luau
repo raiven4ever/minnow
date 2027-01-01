@@ -107,6 +107,12 @@ function ui.list(key: string, body: Action, maxHeight: number?)
     emit("list", { key = key, maxHeight = maxHeight }, body)
 end
 
+export type Point = { text: string, value: number?, color: Color?, mark: boolean? }
+
+function ui.timeline(points: {Point}, active: number, select: Index, chart: boolean, strip: boolean, label: string)
+    emit("timeline", { points = points, active = active, event = event(select), chart = chart, strip = strip, text = label })
+end
+
 function ui.range(key: string, count: number)
     emit("range", { key = key, count = count })
 end
@@ -270,9 +276,10 @@ function ui.radioField(label: string, checked: boolean, select: Action, value: s
 end
 
 -- A primary board occupies the desktop pane. Additional boards are inline on both hosts.
-function ui.board(board: Board.Spec)
+function ui.board(board: Board.Spec, reserve: number?, section: string?)
     frame.set("board", Board.withDrawing(board))
-    emit("board", { primary = true })
+    if section then frame.set("scrollSection", section) end
+    emit("board", { primary = true, reserve = reserve })
     local opening = board.position.opening
     if opening and opening ~= "" then ui.copy(opening, 14, "muted") end
 end

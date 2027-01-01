@@ -62,6 +62,7 @@ class VisualAudit {
                 EventQueue.invokeAndWait {
                     runtime.update(TrainingController.Home("", 0, controller.practice.recall.deck, null, null))
                     runtime.load(bundle)
+                    if (target.name.startsWith("coach")) controller.setForeground(true)
                 }
                 for (step in steps.drop(1)) {
                     if (step.startsWith("!")) {

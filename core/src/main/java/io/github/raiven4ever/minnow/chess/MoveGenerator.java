@@ -24,7 +24,8 @@ final class MoveGenerator {
     }
 
     // Attack geometry also counts pinned pieces and empty pawn targets.
-    private boolean attacks(int a, int b) {
+    boolean attacks(int a, int b) {
+        if (a == b) return false;
         int x = Math.abs(b % 8 - a % 8), dy = b / 8 - a / 8, y = Math.abs(dy);
         char piece = board.charAt(a);
         boolean straight = x == 0 || y == 0;

@@ -68,6 +68,8 @@ private class DesktopSession(val platform: Windows, launcher: Lute.Launcher) : A
         event.type != KeyEventType.KeyDown -> false
         event.key == Key.Escape -> dispatch("back")
         event.isCtrlPressed && event.key == Key.O -> dispatch("open")
+        event.key == Key.DirectionUp -> dispatch("up")
+        event.key == Key.DirectionDown -> dispatch("down")
         event.key == Key.DirectionLeft -> dispatch("left")
         event.key == Key.DirectionRight -> dispatch("right")
         else -> false

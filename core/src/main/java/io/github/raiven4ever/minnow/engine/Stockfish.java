@@ -34,7 +34,7 @@ public final class Stockfish implements AutoCloseable {
         this.process = process;
         input = new PrintWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8), true);
         output = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
-        ScheduledFuture<?> timer = timeout();
+        ScheduledFuture<?> timer = getTimeout();
         try {
             input.println("uci");
             until("uciok");
@@ -50,7 +50,7 @@ public final class Stockfish implements AutoCloseable {
         }
     }
 
-    private ScheduledFuture<?> timeout() {
+    private ScheduledFuture<?> getTimeout() {
         return WATCHDOG.schedule(process::destroy, 45, TimeUnit.SECONDS);
     }
 
@@ -191,8 +191,31 @@ public final class Stockfish implements AutoCloseable {
         }
     }
 
+    public PrincipalLines variations(Chess root, int requested, Control token) throws IOException {
+        int count = Math.min(root.legal().size(), Math.max(1, Math.min(5, requested)));
+        if (count == 0) throw new IllegalArgumentException("No moves");
+        token.check();
+        ScheduledFuture<?> timer = getTimeout();
+        try {
+            configure(token.limit);
+            if (root.isRandom()) input.println("setoption name UCI_Chess960 value true");
+            input.println("setoption name MultiPV value " + count);
+            input.println("ucinewgame");
+            input.println("isready");
+            until("readyok");
+            input.println(position(root));
+            token.begin(this, "go " + token.limit.command());
+            return PrincipalLines.read(output, count, token);
+        } finally {
+            token.finish();
+            input.println("setoption name MultiPV value 1");
+            if (root.isRandom()) input.println("setoption name UCI_Chess960 value false");
+            timer.cancel(false);
+        }
+    }
+
     public Search search(String root, Chess.Move only, Control control) throws IOException {
-        ScheduledFuture<?> timer = timeout();
+        ScheduledFuture<?> timer = getTimeout();
         try {
             if (control != null) control.check();
             configure(control == null ? new SearchLimit(SearchLimit.Kind.NODES, 40000) : control.limit);

@@ -43,6 +43,7 @@ export type RatingChange = {
     games: number,
 }
 export type Result = {
+    hasMoves: boolean,
     outcome: string,
     move: string,
     archive: Library.Item,

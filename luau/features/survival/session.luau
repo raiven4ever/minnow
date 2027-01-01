@@ -41,6 +41,9 @@ local function feedback(game: Survival.Session)
         local prefix = if App.desktop then "Best move  ·  " else "Best move · "
         UI.copy(prefix .. game.recommendation, nil, "ink")
     end
+    if game.coaching and game.phase ~= "opponent" then
+        UI.copy("Coach · " .. game.coaching.label .. "  " .. game.coaching.text, 15, "ink")
+    end
     local outcome = game.outcome
     if outcome then
         UI.row(function()

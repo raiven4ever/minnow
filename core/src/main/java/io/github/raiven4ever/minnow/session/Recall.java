@@ -81,7 +81,7 @@ public final class Recall {
     private Attempt attempt = new Attempt();
 
     private static final class Attempt {
-        Chess.Move best, waiting;
+        Chess.Move best, waiting, answer;
         boolean submitted, unavailable;
     }
 
@@ -90,6 +90,21 @@ public final class Recall {
         private Set<Long> scope;
 
         Evaluation(Practice practice) { search = ReviewSearch.create(practice); }
+
+        Chess getAnswerPosition() {
+            if (response.isEmpty() || attempt.best == null) throw new IllegalStateException("No answer");
+            return board.play(attempt.answer == null ? attempt.best : attempt.answer);
+        }
+
+        String getQuality() {
+            if (!correct || attempt.best == null) return "";
+            return TrainingCoach.quality(board, attempt.best, host.bots.selected(Bots.Use.RECALL).evaluator());
+        }
+
+        String getExplanation() {
+            if (response.isEmpty() || attempt.best == null) return "";
+            return TrainingCoach.recall(board, attempt.best, attempt.answer);
+        }
 
         void restrict(Set<Long> ids) {
             search.stop();
@@ -148,7 +163,7 @@ public final class Recall {
         feedbackStart = start && !response.isEmpty() ? now : 0;
     }
 
-    public long timerSeconds() {
+    public long getTimerSeconds() {
         long now = Platform.millis();
         long total = elapsed + (started == 0 ? 0 : now - started);
         if (!deck.options.enabled(RecallOptions.Key.STOP))
@@ -201,6 +216,7 @@ public final class Recall {
         attempt.submitted = false;
         clock(false);
         input.clear();
+        attempt.answer = move;
         correct = attempt.best.equals(move);
         response = move == null ? "Gave up" : board.san(move);
         clock(host.visible);

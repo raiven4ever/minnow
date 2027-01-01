@@ -99,7 +99,7 @@ public final class TrainingController {
         practice.foreground(visible);
         if (sessions.showingCards) return;
         study.setForeground(visible && !sessions.suspended);
-        if (study.active()) return;
+        if (study.isActive()) return;
         if (visible) active.ifPresent(Game::resumeTurn);
         else active.ifPresent(Game::stopAnalysis);
     }
@@ -184,7 +184,7 @@ public final class TrainingController {
         private Optional<SavedState> snapshot = Optional.empty();
 
         Object facts() {
-            return Args.dict("study", study.active(), "suspended", suspended,
+            return Args.dict("study", study.isActive(), "suspended", suspended,
                     "item", studyItem == 0 ? null : Long.toString(studyItem),
                     "playing", active.isPresent(), "saved", snapshot.isPresent(), "library", library.active());
         }
@@ -346,11 +346,12 @@ public final class TrainingController {
             new Game(Survival.begin(-1, board, window, mode.target(window)), null).activate();
         }
 
-        void openStudy(AnalysisSession line, long id, boolean white) {
+        void openStudy(AnalysisSession line, long id, boolean white, String origin) {
             sessions.suspended = false;
             sessions.snapshot = Optional.empty();
             sessions.studyItem = id;
             study.close();
+            study.origin = origin;
             study.setForeground(foreground);
             study.open(line, white);
         }
@@ -448,7 +449,9 @@ public final class TrainingController {
 
     public final class Game extends GameBoard {
         private Optional<Analysis> analysis = Optional.empty();
-        private long slideEnd;
+        private final java.util.concurrent.atomic.AtomicLong slideEnd = new java.util.concurrent.atomic.AtomicLong();
+        final java.util.concurrent.atomic.AtomicReference<io.github.raiven4ever.minnow.review.Coach.Report> coaching =
+                new java.util.concurrent.atomic.AtomicReference<>();
 
         Game(Survival session, SavedState saved) {
             super(session, TrainingController.this.publish);
@@ -496,7 +499,7 @@ public final class TrainingController {
             } else if (session.phase() == Survival.Phase.OPPONENT) {
                 jobs.later(() -> {
                     if (foreground && !busy()) opponent();
-                }, Math.max(0, slideEnd - Platform.millis()));
+                }, Math.max(0, slideEnd.get() - Platform.millis()));
             }
         }
 
@@ -504,7 +507,7 @@ public final class TrainingController {
             Survival before = session;
             long start = Platform.millis();
             boolean resubmitting = pending.isPresent() && analysis.isPresent();
-            if (!pending.isPresent()) slideEnd = start + SLIDE_MS;
+            if (!pending.isPresent()) slideEnd.set(start + SLIDE_MS);
             if (!analysis.isPresent())
                 analysis = Optional.of(new Analysis(before.board(), engines, practice.bots.selected(Bots.Use.EVALUATION).limit()));
             Analysis turn = analysis.get();
@@ -519,7 +522,9 @@ public final class TrainingController {
                 Platform.debug("Minnow", "Grade readyAtSubmit=" + ready + " latency="
                         + (Platform.millis() - start) + " ms");
                 store.mistakes.capture(before.board(), grade.grade(), before.practice().objective());
-                return before.submit(move, grade, store.settings.window().frozen());
+                Survival result = before.submit(move, grade, store.settings.window().frozen());
+                coaching.set(TrainingCoach.afterDecision(before.board(), turn, grade, move));
+                return result;
             });
             jobs.later(() -> {
                 if (busy() && analysis.isPresent() && pending.isPresent()) {
@@ -565,7 +570,7 @@ public final class TrainingController {
             checking = false;
             retry = false;
             remaining = -1;
-            long slideDelay = slideEnd - Platform.millis();
+            long slideDelay = slideEnd.get() - Platform.millis();
             if (s.phase() == Survival.Phase.REVIEW && slideDelay > 0 && position != null) {
                 emit();
                 jobs.later(this::showBoard, slideDelay);

@@ -86,7 +86,7 @@ internal fun Node.Panel(modifier: Modifier) {
         return
     }
     val heading = children().firstOrNull { it.kind == "bar" }?.text()
-    val scroll = key(heading) { rememberScrollState() }
+    val scroll = key(heading, text("scrollSection")) { rememberScrollState() }
     val fixed = text("layout") == "fixed"
     Box(modifier) {
         val body = if (fixed) Modifier.fillMaxSize() else Modifier.verticalScroll(scroll)

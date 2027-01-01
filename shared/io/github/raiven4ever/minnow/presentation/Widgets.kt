@@ -30,6 +30,7 @@ internal fun Node.Widget(modifier: Modifier) {
     val options = list("options").map { it.toString() }
     val enabled = flag("enabled", true)
     when (kind) {
+        "timeline" -> Timeline()
         "heading" -> Heading(label)
         "title" -> Title(label)
         "text" -> Label(modifier)

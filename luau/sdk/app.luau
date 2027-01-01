@@ -64,7 +64,7 @@ function app.after(key: string, delay: number, callback: Action)
     frame.set("after", { key = key, delay = delay, event = frame.register(callback) })
 end
 
-function app.shortcut(key: "open" | "left" | "right", action: Action)
+function app.shortcut(key: "open" | "left" | "right" | "up" | "down", action: Action)
     frame.set(key, frame.register(action))
 end
 

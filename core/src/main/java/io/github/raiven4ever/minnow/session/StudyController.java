@@ -13,27 +13,30 @@ public final class StudyController extends StudyNavigation {
             StudyOptions options) implements TrainingController.State {}
 
     private final Consumer<TrainingController.State> publish;
-    private final StudySearch search;
+    final StudySearch search;
+    String origin = "";
     private final Bots bots;
-    private final StudyBoard board = new StudyBoard();
-
     StudyController(Engines engines, Bots bots, Consumer<TrainingController.State> publish) {
         this.bots = bots;
-        search = new StudySearch(engines, this::emit, this::submit);
+        search = new StudySearch(engines, bots, this::emit, this::submit);
         this.publish = publish;
     }
 
     void open(AnalysisSession initial, boolean whiteAtBottom) {
+        search.cancel();
         session = Optional.of(initial);
         board.orient(whiteAtBottom);
         var analyst = bots.selected(Bots.Use.ANALYST);
         if (getPosition().isRandom() && analyst.maia()) analyst = bots.selected(Bots.Use.EVALUATION);
         options = StudyOptions.initial(analyst);
+        search.reset(initial, analyst);
         stopReplies();
     }
 
     void close() {
+        origin = "";
         search.cancel();
+        if (search.data != null) search.data.clear();
         session = Optional.empty();
     }
 
@@ -42,50 +45,54 @@ public final class StudyController extends StudyNavigation {
 
     void setForeground(boolean visible) {
         search.setForeground(visible, () -> {
-            if (active()) search.analyze(getPosition(), options, search.error);
+            if (isActive()) search.analyze(session.get(), options, search.error);
         });
     }
 
     public void tap(int square) {
-        if (active() && getResponder().manual()) submit(board.tap(getPosition(), square));
+        if (isActive() && getResponder().manual()) submit(board.tap(getPosition(), square));
     }
 
     public void promote(int index) {
-        if (active() && board.promoting()) submit(board.promote(getPosition(), index));
+        if (isActive() && board.promoting()) submit(board.promote(getPosition(), index));
     }
 
     private void submit(Chess.Move move) {
         if (move == null) emit();
         else {
             session.get().play(move);
-            retry();
+            refresh("");
         }
     }
 
     public void configure(StudyOptions settings) {
         bots.select(Bots.Use.ANALYST, settings.analyst().bot().id());
         options = settings;
-        retry();
+        refresh("");
     }
 
     void refreshProfiles() {
-        if (!active()) return;
+        if (!isActive()) return;
         StudyOptions next = options.resolve(bots, getPosition().isRandom());
         if (!next.equals(options)) {
             options = next;
-            retry();
+            refresh("");
         }
     }
 
-    public void retry() { refresh(""); }
-
     @Override void refresh(String error) {
-        if (!active()) return;
+        if (!isActive()) return;
         board.clear();
-        search.analyze(getPosition(), options, error);
+        search.analyze(session.get(), options, error);
     }
 
-    private void emit() {
+    void review() {
+        options = options.stop();
+        board.clear();
+        search.review(session.orElseThrow(), options);
+    }
+
+    void emit() {
         AnalysisSession line = session.get();
         Navigation nav = new Navigation(line.getIndex() > 0, line.getIndex() < line.getLastIndex(),
                 line.getReturnLabel());

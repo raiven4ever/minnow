@@ -4,7 +4,7 @@ import static io.github.raiven4ever.minnow.session.Args.*;
 import io.github.raiven4ever.minnow.chess.GamePhase;
 import io.github.raiven4ever.minnow.training.Survival;
 import io.github.raiven4ever.minnow.session.TrainingController.*;
-import io.github.raiven4ever.minnow.training.AnalysisSession;
+import io.github.raiven4ever.minnow.training.RecentMoves;
 
 final class SurvivalApi {
     SurvivalApi(Bindings sdk) {
@@ -71,7 +71,10 @@ final class SurvivalApi {
     private static Object session(Playing s, Practice practice, long source) {
         var bots = practice.bots;
         var game = s.session();
-        return dict("position", BoardApi.snapshot(s.position(), game.board()), "status", s.status(), "history", new AnalysisSession(game.board()).notation(),
+        var active = practice.parent.game();
+        var coach = active == null || game.grade() == null || s.grading() ? null : active.coaching.get();
+        return dict("coaching", coach == null ? null : dict("label", coach.label().name(), "text", coach.text()),
+                "position", BoardApi.snapshot(s.position(), game.board()), "status", s.status(), "history", RecentMoves.describe(game.board()),
                 "id", Long.toString(game.id()), "lastInGame", s.lastInGame(),
                 "objective", game.practice().objective() == null ? null : game.practice().objective().name(),
                 "recall", practice.store.mistakes.state(game.board()), "success", game.succeeded(),

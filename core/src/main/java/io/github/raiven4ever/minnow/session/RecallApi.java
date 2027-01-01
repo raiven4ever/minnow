@@ -97,7 +97,7 @@ final class RecallApi {
         sdk.command("recall.grade", a -> actions.grade(Schedule.Grade.valueOf(a.text(1).toUpperCase(Locale.ROOT))));
         sdk.command("recall.tap", a -> actions.tap(a.n(1)));
         sdk.command("recall.promote", a -> actions.promote(a.n(1)));
-        sdk.query("recall.elapsed", a -> recall.timerSeconds());
+        sdk.query("recall.elapsed", a -> recall.getTimerSeconds());
         sdk.query("recall.review", a -> {
             var v = recall.view();
             var options = recall.getDeck().options();
@@ -105,7 +105,7 @@ final class RecallApi {
             return dict("position", BoardApi.snapshot(v.position(), v.shown(), context == null ? "" : context.opening()), "card", Long.toString(v.card().id()), "white", v.white(), BOTTOM, v.card().bottom(),
                     "undo", !recall.getDeck().events().isEmpty(), "graded", v.graded(), "correct", v.correct(),
                     "unavailable", v.unavailable(), "pending", v.pending(), "submitted", v.submitted(),
-                    "response", v.response(), "best", v.best(), "promoting", v.promoting(),
+                    "quality", recall.evaluation.getQuality(), "explanation", recall.evaluation.getExplanation(), "response", v.response(), "best", v.best(), "promoting", v.promoting(),
                     "timer", options.enabled(Key.TIMER), "advance", options.number(Key.AUTO));
         });
     }

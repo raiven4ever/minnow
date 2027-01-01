@@ -23,7 +23,11 @@ public final class Analysis {
     private final Source source;
     private final SearchLimit limit;
     private final Map<Chess.Move, Evaluation.Score> scores = new ConcurrentHashMap<>();
+    private final Map<Chess.Move, Stockfish.Search> evidence = new ConcurrentHashMap<>();
     private Chess.Move best;
+
+    public Stockfish.Search getEvidence(Chess.Move move) { return evidence.get(move); }
+
     private final Guard guard = new Guard();
     private Optional<Stockfish.Control> active = Optional.empty();
     private Chess.Move candidate;
@@ -119,6 +123,7 @@ public final class Analysis {
                 if (cancelled.get()) throw new CancellationException();
                 if (move == null) best = resolved;
                 scores.put(resolved, result.score());
+                evidence.put(resolved, result);
             });
         } finally {
             guard.run(() -> active = Optional.empty());

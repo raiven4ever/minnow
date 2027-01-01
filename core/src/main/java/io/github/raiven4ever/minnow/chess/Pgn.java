@@ -9,7 +9,7 @@ public final class Pgn {
     private static final char OPEN = '(', CLOSE = ')';
     private static final int MAX_TOKEN = 20, MAX_PLIES = 2048, MAX_NAME = 128;
     private static final int MIN_POSITIONS = 2;
-    private final SortedMap<String,String> tags = new TreeMap<>();
+    final SortedMap<String,String> tags = new TreeMap<>();
     private final List<Chess> positions = new ArrayList<>();
     final int movesOffset;
     public final String raw, white, black, result, opening;

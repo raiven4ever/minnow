@@ -8,6 +8,7 @@ type Players = { raw: string, identified: boolean?, saved: string?, white: strin
 type Progress = { player: string, done: number, total: number }
 export type Entry = { id: string, title: string, white: boolean, pending: number, target: string }
 export type Session = {
+    coaching: { label: string, text: string }?,
     id: string,
     lastInGame: boolean,
     objective: string?,

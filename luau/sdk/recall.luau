@@ -40,6 +40,7 @@ export type Queue = {
     nextDue: number,
 }
 export type Review = {
+    quality: string, explanation: string,
     unavailable: boolean, pending: boolean, submitted: boolean,
     position: Surface.Position,
     card: string,

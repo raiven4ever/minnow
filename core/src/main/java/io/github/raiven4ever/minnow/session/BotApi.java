@@ -74,7 +74,7 @@ final class BotApi {
         String message = bots.conflict(id, replacement);
         if (message != null) return message;
         var study = practice.parent.study;
-        if (study.active() && referenced(study.options, id) &&
+        if (study.isActive() && referenced(study.options, id) &&
                 (replacement == null || study.getPosition().isRandom() && replacement.maia()))
             return "Change this engine in Analysis first.";
         if (practice.paused.filter(m -> m.bot().id().equals(id)

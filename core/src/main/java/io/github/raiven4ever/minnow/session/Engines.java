@@ -18,28 +18,36 @@ final class Engines implements AutoCloseable, Analysis.Source {
     private static final String TAG = "Minnow";
     private final ReentrantLock modelLock = new ReentrantLock();
     private Optional<Maia> maia = Optional.empty();
-    private Optional<Stockfish> stockfish = Optional.empty();
+    private final Evaluator evaluator = new Evaluator();
+
+    private final class Evaluator {
+        private Optional<Stockfish> stockfish = Optional.empty();
+
+        private Stockfish getEngine() throws IOException {
+            if (!stockfish.isPresent())
+                stockfish = Optional.of(new Stockfish(context.executable("stockfish")));
+            return stockfish.get();
+        }
+
+        private IOException failed(Exception cause) {
+            Platform.error(TAG, "Stockfish search failed", cause);
+            close();
+            return new IOException("Stockfish could not analyze this move. Please retry.", cause);
+        }
+
+        void close() {
+            stockfish.ifPresent(Stockfish::close);
+            stockfish = Optional.empty();
+        }
+    }
 
     Engines(Platform context) { this.context = context; }
 
-    private Stockfish engine() throws IOException {
-        if (!stockfish.isPresent())
-            stockfish = Optional.of(new Stockfish(context.executable("stockfish")));
-        return stockfish.get();
-    }
-
-    private IOException failed(Exception cause) {
-        Platform.error(TAG, "Stockfish search failed", cause);
-        stockfish.ifPresent(Stockfish::close);
-        stockfish = Optional.empty();
-        return new IOException("Stockfish could not analyze this move. Please retry.", cause);
-    }
-
     Evaluation evaluate(Chess board, Chess.Move move, Stockfish.Mode mode) throws IOException {
         try {
-            return engine().evaluate(board, move, mode);
+            return evaluator.getEngine().evaluate(board, move, mode);
         } catch (IOException | IllegalArgumentException | IllegalStateException | SecurityException ex) {
-            throw failed(ex);
+            throw evaluator.failed(ex);
         }
     }
 
@@ -47,7 +55,7 @@ final class Engines implements AutoCloseable, Analysis.Source {
             throws IOException {
         long start = Platform.millis();
         try {
-            Stockfish.Search result = engine().search(root, move, control);
+            Stockfish.Search result = evaluator.getEngine().search(root, move, control);
             Platform.debug(TAG, control.limit.command() + (move == null ? " best " : " candidate ")
                     + (Platform.millis() - start) + " ms");
             return result;
@@ -55,11 +63,22 @@ final class Engines implements AutoCloseable, Analysis.Source {
             Platform.debug(TAG, "Search cancelled");
             throw cancelled;
         } catch (IOException | IllegalArgumentException | IllegalStateException | SecurityException ex) {
-            throw failed(ex);
+            throw evaluator.failed(ex);
         }
     }
 
-    private Maia model() throws IOException, OrtException {
+    io.github.raiven4ever.minnow.engine.PrincipalLines variations(Chess root, int count, Stockfish.Control control)
+            throws IOException {
+        try {
+            return evaluator.getEngine().variations(root, count, control);
+        } catch (CancellationException cancelled) {
+            throw cancelled;
+        } catch (IOException | IllegalArgumentException | IllegalStateException | SecurityException ex) {
+            throw evaluator.failed(ex);
+        }
+    }
+
+    private Maia getModel() throws IOException, OrtException {
         if (!maia.isPresent()) {
             maia = Optional.of(new Maia(context.model()));
         }
@@ -70,7 +89,7 @@ final class Engines implements AutoCloseable, Analysis.Source {
         modelLock.lock();
         try {
             long start = Platform.millis();
-            List<Chess.Move> ranked = model().predict(board);
+            List<Chess.Move> ranked = getModel().predict(board);
             Platform.debug(TAG, "Maia prediction " + (Platform.millis() - start) + " ms");
             return ranked;
         } catch (IOException | OrtException | IllegalArgumentException | IllegalStateException | NoSuchElementException | LinkageError ex) {
@@ -95,7 +114,7 @@ final class Engines implements AutoCloseable, Analysis.Source {
         try {
             long start = Platform.millis();
             boolean cold = !maia.isPresent();
-            Chess.Move reply = model().reply(board, rating, temperature);
+            Chess.Move reply = getModel().reply(board, rating, temperature);
             Platform.debug(TAG, "Maia " + (cold ? "cold" : "warm") + " reply in "
                     + (Platform.millis() - start) + " ms");
             return reply;
@@ -122,8 +141,7 @@ final class Engines implements AutoCloseable, Analysis.Source {
     }
 
     @Override public void close() {
-        stockfish.ifPresent(Stockfish::close);
-        stockfish = Optional.empty();
+        evaluator.close();
         closeMaia();
     }
 }

@@ -4,6 +4,8 @@ import static io.github.raiven4ever.minnow.session.Args.*;
 import io.github.raiven4ever.minnow.session.StudyOptions.Role;
 import io.github.raiven4ever.minnow.training.Bot;
 import io.github.raiven4ever.minnow.chess.Chess;
+import io.github.raiven4ever.minnow.chess.Pgn;
+import io.github.raiven4ever.minnow.training.AnalysisSession;
 
 final class StudyApi {
     private final Practice practice;
@@ -11,10 +13,36 @@ final class StudyApi {
     StudyApi(Bindings sdk) {
         practice = sdk.practice;
         var study = sdk.practice.parent.study;
+        new ReviewApi(sdk, study);
         sdk.query("study.fen", a -> study.getPosition().fen());
         sdk.query("study.state", a -> state((StudyController.Study) sdk.state, sdk.practice.parent));
         sdk.command("study.start", a -> sdk.practice.parent.attempts.analyze(new Chess(), true));
+        sdk.command("study.paste", a -> study.search.tasks.importGame(a.text(1), study));
+        sdk.query("study.book", a -> VariationList.book(study.getPosition()));
+        sdk.command("study.bookMove", a -> study.navigate(line -> line.play(line.getPosition().resolve(a.text(1)))));
         sdk.command("study.inspect", a -> sdk.practice.parent.attempts.inspect());
+        sdk.command("study.match", a -> {
+            var view = practice.game.getView();
+            if (view.archive() == null) return;
+            practice.work(() -> new AnalysisSession(new Pgn(view.archive().raw())), line -> {
+                practice.parent.attempts.openStudy(line, 0, view.match().white(), "match");
+                study.review();
+            });
+        });
+        sdk.command("study.answer", a -> {
+            var recall = practice.recall;
+            if (!recall.view().graded()) return;
+            recall.evaluation.search.stop();
+            recall.clock(false);
+            practice.parent.attempts.openStudy(new AnalysisSession(recall.evaluation.getAnswerPosition()), 0, recall.view().card().bottom(), "recall");
+        });
+        sdk.query("study.origin", a -> study.origin);
+        sdk.command("study.returnMatch", a -> practice.signal(Practice.Change.MATCH_STARTED));
+        sdk.command("study.returnRecall", a -> {
+            practice.recall.clock(practice.visible);
+            practice.recall.evaluation.predict();
+            practice.signal(Practice.Change.CARD_DRAWN);
+        });
         sdk.command("study.close", a -> study.close());
         sdk.command("study.suspend", a -> sdk.practice.parent.sessions.suspendStudy());
         sdk.command("study.resume", a -> sdk.practice.parent.sessions.resumeStudy());
@@ -23,7 +51,7 @@ final class StudyApi {
         sdk.command("study.first", a -> study.first());
         sdk.command("study.last", a -> study.last());
         sdk.command("study.restore", a -> study.restore());
-        sdk.command("study.retry", a -> study.retry());
+        sdk.command("study.retry", a -> study.refresh(""));
         sdk.command("study.switchTurn", a -> study.switchTurn());
         sdk.command("study.stopReplies", a -> study.stopReplies());
         sdk.command("study.tap", a -> study.tap(a.n(1)));
@@ -51,7 +79,7 @@ final class StudyApi {
     private static Object role(Role role) {
         Bot bot = role.bot();
         return role.manual() ? dict("manual", true, "name", "Human", "id", "")
-                : dict("manual", false, "name", bot.name(), "id", bot.id(), "details", bot.details());
+                : dict("manual", false, "evaluator", bot.evaluator(), "name", bot.name(), "id", bot.id(), "details", bot.details());
     }
 
     private Role readRole(Args a) {

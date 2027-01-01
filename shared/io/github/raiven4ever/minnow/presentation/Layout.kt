@@ -150,7 +150,8 @@ internal fun Node.Draw(modifier: Modifier = Modifier) {
         "board" -> if (!flag("primary")) {
             field("board").Board(if ("size" in data) Modifier.size(number("size").dp) else modifier.fillMaxWidth())
         } else if (!DESKTOP) {
-            Node(frame, runtime).field("board").Board(Modifier.sizeIn(maxWidth = minOf(520.dp, LocalHeight.current)).fillMaxWidth())
+            val room = (LocalHeight.current - number("reserve").dp).coerceIn(248.dp, 520.dp)
+            Node(frame, runtime).field("board").Board(Modifier.sizeIn(maxWidth = room).fillMaxWidth())
         }
         else -> Widget(modifier)
     }

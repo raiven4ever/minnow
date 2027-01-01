@@ -153,7 +153,7 @@ public final class LibraryController {
         render(new Screen(state.data, "", "", 0, item.id(), true));
         jobs.work(ticket -> item.game() ? new AnalysisSession(new Pgn(item.raw()))
                 : new AnalysisSession(Chess.parse(item.fen())),
-                session -> host.attempts.openStudy(session, item.id(), !"BLACK".equals(item.side())));
+                session -> host.attempts.openStudy(session, item.id(), !"BLACK".equals(item.side()), ""));
     }
 
     void update(Consumer<Library> action, long opened) {

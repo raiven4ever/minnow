@@ -14,7 +14,9 @@ public abstract class StudyNavigation {
 
     abstract void refresh(String error);
 
-    boolean active() { return session.isPresent(); }
+    final StudyBoard board = new StudyBoard();
+
+    boolean isActive() { return session.isPresent(); }
 
     public Chess getPosition() { return session.get().getPosition(); }
     StudyOptions.Role getResponder() { return getPosition().isWhiteToMove() ? options.white() : options.black(); }
@@ -27,8 +29,8 @@ public abstract class StudyNavigation {
     public void switchTurn() { navigate(AnalysisSession::switchTurn); }
     public void stopReplies() { navigate(line -> {}); }
 
-    private void navigate(Consumer<AnalysisSession> action) {
-        if (!active()) return;
+    void navigate(Consumer<AnalysisSession> action) {
+        if (!isActive()) return;
         options = options.stop();
         String error = "";
         try {

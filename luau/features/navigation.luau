@@ -35,8 +35,13 @@ end
 
 local function leaveStudy()
     local state = App.sessions()
+    local origin = Study.origin()
     Study.close()
-    if state.item then
+    if origin == "match" then
+        Study.returnMatch()
+    elseif origin == "recall" then
+        Study.returnRecall()
+    elseif state.item then
         Library.open(state.item)
     elseif state.playing then
         Survival.resume()
@@ -145,6 +150,8 @@ local function shortcuts()
     elseif App.page() == "study" then
         App.shortcut("left", Study.previous)
         App.shortcut("right", Study.next)
+        App.shortcut("up", Study.first)
+        App.shortcut("down", Study.last)
     end
 end
 

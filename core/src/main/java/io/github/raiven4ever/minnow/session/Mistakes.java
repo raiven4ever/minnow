@@ -4,7 +4,7 @@ import io.github.raiven4ever.minnow.chess.Chess;
 import io.github.raiven4ever.minnow.chess.GamePhase;
 import io.github.raiven4ever.minnow.chess.LibraryEntry;
 import io.github.raiven4ever.minnow.engine.Evaluation.Grade;
-import io.github.raiven4ever.minnow.training.AnalysisSession;
+import io.github.raiven4ever.minnow.training.RecentMoves;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -51,7 +51,7 @@ final class Mistakes {
         if (!accepts(grade) || before.outcome() != null) return;
         String origin = (mode == null ? GamePhase.classify(before) : mode).name();
         var deck = new DeckStore(store);
-        store.transaction(db -> deck.insert(db, before, 0, origin, new AnalysisSession(before).notation(),
+        store.transaction(db -> deck.insert(db, before, 0, origin, RecentMoves.describe(before),
                 io.github.raiven4ever.minnow.chess.Openings.identify(before)));
         status.put(key(before), "added");
     }

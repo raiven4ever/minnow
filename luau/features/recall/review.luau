@@ -3,16 +3,19 @@ local Board = require("@minnow/board")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Recall = require("@minnow/recall")
+local Study = require("@minnow/study")
 
 local function feedback(view: Recall.Review)
     local result = if view.correct then "Correct" else "Again"
-    UI.title(`{result}  ·  {view.response}`)
+    local label = if view.quality == "" then result else result .. "  ·  " .. view.quality
+    UI.title(`{label}  ·  {view.response}`)
     UI.copy(`Best move  ·  {view.best}`, 16, "ink")
-    UI.space()
+    UI.copy(view.explanation, 15, "ink")
     if view.graded then
         UI.copy("Review recorded. Undo to restore the schedule.", 15)
         UI.space()
         UI.command("Next puzzle", Recall.next, { primary = true })
+        UI.link("Analyze answer", Study.answer)
         if view.advance > 0 then
             App.after(view.card, view.advance * 1000, Recall.next)
         end

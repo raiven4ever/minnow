@@ -14,7 +14,7 @@ public record Match(String skill, String title, String start, String moves, Bot 
                 before, board.play(move));
     }
 
-    public String notation() { return new AnalysisSession(board).notation(); }
+    public String notation() { return RecentMoves.describe(board); }
 
     public java.util.List<Integer> castles(int selected) {
         java.util.List<Integer> targets = new java.util.ArrayList<>();

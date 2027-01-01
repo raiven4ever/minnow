@@ -3,6 +3,7 @@ local Board = require("@minnow/board")
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Play = require("@minnow/play")
+local Study = require("@minnow/study")
 local Library = require("@minnow/library")
 
 local function rating(title: string, update: Play.RatingChange)
@@ -38,6 +39,9 @@ return function(game: Play.Game, result: Play.Result)
     else
         UI.copy("Unrated game")
     end
+    if result.hasMoves then
+        UI.command("Game Review", Study.match, { primary = true, enabled = not App.status().busy })
+    end
     UI.space()
     local saved = item.id ~= "0"
     UI.copy(if saved then "Saved to Library · Games" else "Leaving without saving discards this game.", 15)
@@ -50,5 +54,5 @@ return function(game: Play.Game, result: Play.Result)
     end, if App.desktop then "Copy PGN" else "Share PGN", function()
         App.share({ item.raw })
     end)
-    UI.command("Done", App.back, { primary = true })
+    UI.command("Done", App.back)
 end

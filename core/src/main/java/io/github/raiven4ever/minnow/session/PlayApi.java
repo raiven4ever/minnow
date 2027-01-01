@@ -49,7 +49,7 @@ final class PlayApi {
                 "promoting", v.promoting(), "castles", map(m.castles(v.position().selected()), square ->
                         dict("square", square, "name", Chess.square(square), "hint", m.castleHint(square))),
                 "result", v.result().isEmpty() ? null : dict("outcome", v.result(), "move", v.move(),
-                        "archive", LibraryApi.item(v.archive()), "rating", m.rated() ? rating(v) : null));
+                        "hasMoves", !m.moves().isEmpty(), "archive", LibraryApi.item(v.archive()), "rating", m.rated() ? rating(v) : null));
     }
 
     private static Object rating(PlayGame.View v) {
