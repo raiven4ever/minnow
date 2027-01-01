@@ -1,0 +1,163 @@
+emptyHome
+home
+emptyLibrary|Library
+games|Library
+collections|Library|Collections
+linked|Library|Collections|Club archives
+recall|Recall
+modes|Play modes
+settings|Settings
+analysis|Analysis
+survive|Survive
+emptyPositions|Library|Positions
+positions|Library|Positions
+folder|Library|Collections|Saturday rapid
+linkedItem|Library|Collections|Club archives|~Alex
+linkForm|Library|Collections|Link collection
+trash|Library|Collections|Trash
+newFolder|Library|Collections|New
+import|Library|Import
+sort|Library|Sort & view
+select|Library|Select
+item|Library|~Alex
+search|Library|Search games=missing
+queue|Survival queue
+emptyQueue|Survival queue
+opening|Survive|Opening
+middle|Survive|Middlegame
+endgames|Survive|Endgame|From games
+pool|Library|Collections|Middlegames
+shortcuts|Edit shortcuts
+sync|Sync
+engine|Settings|Engines
+identities|Settings|My identities
+modeSettings|Play modes|Settings
+bots|Play modes|Bots
+match|Play modes|Standard
+random|Play modes|Fischer Random
+custom|Play modes|Custom Positions
+editor|Play modes|Custom Positions|Set up
+material|Play modes|Reduced Material
+weak|Play modes|Reduced Material|Play weakest combination
+lines|Play modes|Openings
+tools|Analysis|Tools
+analyst|Analysis|Settings
+emptyRecall|Recall
+deck|Recall|Opening
+createDeck|Recall|Create deck
+history|Recall|Browse puzzles
+stats|Recall|Statistics
+review|Recall|Review all
+recallSettings|Recall|Settings
+limits|Recall|Settings|Daily limits
+edit|Library|~Alex|Edit
+rename|Library|~Alex|Edit|Rename
+add|Library|~Alex|Add game to Recall
+setup|Library|~Alex|Survive
+playLine|Library|~Alex|Play from a move
+addPosition|Library|Positions|Queued board|Add position to Recall
+importFen|Library|Import|Position · FEN
+selectOne|Library|Select|~Alex
+small|Library|Sort & view|Small|Apply view
+large|Library|Sort & view|Large|Apply view
+list|Library|Sort & view|List|Apply view
+identity|Settings|My identities|Add identity
+searchSettings|Settings|Search settings=Recall
+engineEdit|Settings|Engines|~Maia
+engineNew|Settings|Engines|Add
+prefs|Settings|Configuration
+opponent|Settings|Opponent engine
+options|Play modes|Custom Positions|Set up|Options
+game|Play modes|Standard|Start rated game
+manual|Play modes|Standard|Automatic opponent
+favorites|Play modes|Openings|Favorites
+learning|Recall|Settings|Learning
+schedule|Recall|Settings|Scheduling
+order|Recall|Settings|Puzzle order
+study|Recall|Settings|Study preferences
+fsrs|Recall|Settings|Advanced FSRS
+card|Recall|Browse puzzles|Puzzle 1
+browse|Recall|Opening|Browse cards
+deleteDeck|Recall|Opening|Delete deck
+moveDeck|Recall|Opening|Move deck
+reviewAnswer|Recall|Review all|@1800|Give up
+playQueue|Survival queue|~Play queue
+start|Survive|Middlegame|Starting position
+engineChoose|Survive|Middlegame|White engine
+variation|Survive|Opening|~Alekhine Defense
+searchOpening|Survive|Opening|Search openings, ECO or moves=Sicilian
+analysisNew|Analysis|Tools|Add position to Recall
+role|Analysis|Settings|White
+linkedManage|Library|Collections|Club archives|Manage
+linkedSort|Library|Collections|Club archives|Sort & view
+linkedSmall|Library|Collections|Club archives|Sort & view|Small|Apply view
+linkedHide|Library|Collections|Club archives|~Alex|Hide game|Hidden
+linkedCopy|Library|Collections|Club archives|~Alex|Copy to Library
+restore|Library|Collections|Club archives|~Alex|Hide game|Hidden|~Alex|Restore game
+linkedList|Library|Collections|Club archives|Sort & view|List|Apply view
+linkedLarge|Library|Collections|Club archives|Sort & view|Large|Apply view
+linkNoMatch|Library|Collections|Club archives|Search games=zzzz
+engineRecall|Settings|Solution engine
+recallNew|Settings|Solution engine|Add
+recallEdit|Settings|Solution engine|~Edit Stockfish
+enginePreset|Settings|Opponent engine|Show presets
+analysisSelected|Analysis|:52
+analysisMove|Analysis|:52|:36
+analysisArrow|Analysis|:52-36
+reviewGrade|Recall|Review all|:52|:36|@2400
+resign|Play modes|Standard|Start rated game|Resign
+result|Play modes|Standard|Start rated game|Resign|Submit
+pause|Play modes|Standard|Start rated game|Pause
+chooseDeck|Library|~Alex|Add game to Recall|Destination deck
+saved|Library|~Alex|Add game to Recall|Add selected items
+newSubdeck|Recall|Opening|Create subdeck|Deck name=Sicilian|Save deck
+collapsed|Recall|Opening|Create subdeck|Deck name=Sicilian|Save deck|Collapse Opening
+moveCard|Recall|Opening|Browse cards|Puzzle 1|Move selected cards
+deleteCard|Recall|Browse puzzles|Puzzle 1|Delete
+suspend|Recall|Browse puzzles|Puzzle 1|Suspend
+selection|Library|Select|~Alex|Actions
+trashDialog|Library|Select|~Alex|Actions|Move to Trash
+linkRename|Library|Collections|Club archives|Manage|Rename
+unlink|Library|Collections|Club archives|Manage|Unlink
+clear|Library|Collections|Club archives|Manage|Clear cache
+linkGithub|Library|Collections|Link collection|GitHub
+linkChess|Library|Collections|Link collection|Chess.com
+linkLichess|Library|Collections|Link collection|Lichess
+poolAdd|Library|Collections|Middlegames|Unlock|Add position from FEN
+saveBoard|Play modes|Custom Positions|Set up|Use position|Save new position
+loadFen|Play modes|Custom Positions|Set up|Options|Load FEN
+loadPgn|Play modes|Custom Positions|Set up|Options|Choose a move from PGN
+fen|Survive|Middlegame|Starting position|Enter FEN
+badFen|Survive|Middlegame|Starting position|Enter FEN|FEN=bad
+pgn|Survive|Middlegame|Starting position|Import PGN
+weighted|Survive|Middlegame|From games|Weighted|Move classification
+emptyFailure|Survive|Endgame|From games|Start practice|@900
+invalidSearch|Settings|Search settings=zzz
+frozen|Settings|Frozen
+linkSettings|Settings|Linked collections
+emptyDeck|Recall|Endgame|Browse cards
+linksEmpty|Library|Collections|Club archives|Hidden
+openingPin|Survive|Opening|~Alekhine Defense|Pin opening
+analysisReplies|Analysis|Replies off
+filter|Library|Wins
+engineDelete|Settings|Engines|~Maia|Delete configuration
+choose|!choose
+importing|!progress
+loading|!loading
+failure|!failure
+openLine|Play modes|Openings|~Alex
+switch|Analysis|Black to move
+startOpening|Survive|Opening|~Alekhine Defense|White|Practice this opening|@2200
+startPGN|Survive|Middlegame|Starting position|Import PGN|PGN=1. d4 d5 2. c4 e6 *|Read PGN
+classify|Survive|Middlegame|From games|Move classification
+sampleFen|Survive|Middlegame|Starting position|Enter FEN|FEN=rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1
+analysisCheck|Analysis|:53|:45|:12|:28|:54|:38|:3|:39
+duplicate|Library|Import|PGN=1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0|Save game
+personal|Library|Import|PGN=1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0
+fenImport|Library|Import|Position · FEN|FEN=rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1
+reviewStats|Recall|Review all|@1600|Give up|<|Statistics
+failedAttempt|Survival queue|~Play queue|:54|:38|@3400
+editorClear|Play modes|Custom Positions|Set up|Clear|Use position
+setupOptions|Library|~Alex|Survive|Custom
+folderPaste|Library|Select|~Alex|Actions|Copy to collection
+resumed|Play modes|Standard|Start rated game|Pause|~Resume game

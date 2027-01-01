@@ -164,6 +164,50 @@ public class ReloadTest {
         }
     }
 
+    @Test public void linkedAndLocalGamesUseTheSameCards() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        var platform = new Windows(temp.newFolder("config").toPath(), Path.of("."));
+        VisualSeed.populate(platform);
+        var active = new java.util.concurrent.atomic.AtomicReference<Workspace>();
+        var controller = new TrainingController(platform, state -> active.get().update(state));
+        try (var launcher = new Lute.Launcher();
+             var runtime = new Workspace(new Bindings(controller, true), launcher, frames::add, errors::add)) {
+            active.set(runtime);
+            var bundle = FeatureBundle.load(DesktopFeatures.packaged());
+            EventQueue.invokeAndWait(() -> {
+                runtime.update(new TrainingController.Home("", 0, controller.practice.recall.getDeck(), null, null));
+                runtime.load(bundle);
+            });
+            click(runtime, await("Play Standard"), "Library");
+            var local = await("Alex Chen vs Sam Roy");
+            assertTrue(local.data().toString().contains("kind=card"));
+            assertTrue(local.data().toString().contains("replay="));
+            EventQueue.invokeAndWait(() -> runtime.send(event(local.data(), "Collections"), 3));
+            click(runtime, await("Club archives"), "Club archives");
+            var linked = await("Latest games");
+            if (!linked.data().toString().contains("kind=card")) linked = await("kind=card");
+            assertTrue(linked.data().toString().contains("replay="));
+            assertTrue(event(linked.data(), "Sort & view") > 0);
+            assertTrue(event(linked.data(), "Manage") > 0);
+            assertFalse(linked.data().toString().contains("Unlink"));
+            click(runtime, linked, "Alex Chen vs Sam Roy");
+            var item = await("Hide game");
+            assertTrue(event(item.data(), "Copy to Library") > 0);
+            assertEquals(0, event(item.data(), "Edit"));
+            click(runtime, item, "Hide game");
+            click(runtime, await("Latest games"), "Hidden");
+            var hidden = await("Hidden games");
+            if (!hidden.data().toString().contains("kind=card")) hidden = await("kind=card");
+            click(runtime, hidden, "Alex Chen vs Sam Roy");
+            click(runtime, await("Restore game"), "Restore game");
+            await("No hidden games");
+            assertTrue(errors.toString(), errors.isEmpty());
+        } finally {
+            controller.close();
+            platform.shutdown();
+        }
+    }
+
     @Test public void practiceSourceAndUnavailableGames() throws Exception {
         Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
         var platform = new Windows(temp.newFolder("config").toPath(), Path.of("."));
@@ -443,7 +487,7 @@ public class ReloadTest {
 
     private static int event(Map<?,?> node, String label) {
         if (label.equals(node.get("second"))) return ((Number) node.get("other")).intValue();
-        if (("Frozen".equals(label) || "From games".equals(label)) && node.get("options") instanceof List<?> options && options.contains(label)) return ((Number) node.get("event")).intValue();
+        if (("Frozen".equals(label) || "From games".equals(label) || "Collections".equals(label)) && node.get("options") instanceof List<?> options && options.contains(label)) return ((Number) node.get("event")).intValue();
         if (label.equals(node.get("text")) && node.get("event") instanceof Number) return ((Number) node.get("event")).intValue();
         if (node.get("children") instanceof List<?> children) for (Object child : children) {
             int event = event((Map<?,?>) child, label);

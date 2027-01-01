@@ -3,6 +3,7 @@ local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Library = require("@minnow/library")
 local Browser = require("./browser")
+local Catalog = require("./catalog")
 local grid = require("./grid")
 local selection = require("./selection")
 local itemPage = require("./item")
@@ -15,13 +16,25 @@ local function browse(browser: Browser.Browser)
         Browser.leave(browser)
     end
     App.onBack(back)
-    local title = if browser.trash then "Trash" elseif browser.folder ~= "" then browser.folder else "Library"
+    local entries = Browser.entries(browser)
+    if browser.selecting and browser.actions then
+        local function returnToList() browser.actions = false end
+        App.onBack(returnToList)
+        UI.scroll(function()
+            UI.bar("Selection", returnToList)
+            selection.actions(browser, entries)
+        end)
+        return
+    end
+    local title = if browser.selecting then tostring(#browser.selected) .. " selected" elseif browser.trash then "Trash" elseif browser.folder ~= "" then browser.folder else "Library"
     UI.bar(title, back, function()
         if browser.selecting then
+            UI.link("Actions", function() browser.actions = true end, #browser.selected > 0)
             UI.link("Done", function()
                 Browser.clear(browser)
             end)
-        elseif not browser.trash then
+        elseif not browser.trash and (#entries > 0 or browser.tab == "Collections"
+            or browser.query ~= "" or browser.filter ~= "") then
             UI.link("Import", function()
                 browser.importing = true
             end)
@@ -34,21 +47,16 @@ local function browse(browser: Browser.Browser)
         end)
     end
     if not browser.trash and not browser.selecting and (browser.tab == "Games" or browser.folder ~= "") then
-        local filters = { "", "Win", "Loss", "Draw", "WHITE", "BLACK" }
-        UI.field("Search games", browser.query, function(value) browser.query = value end, { inset = 20, fill = true })
-        UI.choices({ "All", "Wins", "Losses", "Draws" }, table.find({ "", "Win", "Loss", "Draw" }, browser.filter) or 1, function(i)
-            browser.filter = filters[i]
-        end)
-        UI.pair(if browser.filter == "WHITE" then "✓ White" else "As White", function()
-            browser.filter = if browser.filter == "WHITE" then "" else "WHITE"
-        end, if browser.filter == "BLACK" then "✓ Black" else "As Black", function()
-            browser.filter = if browser.filter == "BLACK" then "" else "BLACK"
-        end)
+        if browser.query ~= "" or browser.filter ~= "" or #entries > 0 then
+            Catalog.search(browser.query, browser.filter, function(query, filter)
+                browser.query, browser.filter = query, filter
+            end)
+        end
     end
     if #browser.clip > 0 then
         selection.paste(browser)
     end
-    grid(browser)
+    grid(browser, entries)
 end
 
 return function()
@@ -72,14 +80,14 @@ return function()
             itemPage(browser, item)
         end)
     elseif browser.linked then
-        UI.scroll(function() Links.view(function() browser.linked = false end, false) end)
+        Links.view(function() browser.linked = false end, false)
     elseif browser.importing then
         UI.scroll(function()
             import(browser)
         end)
     elseif browser.sorting then
         UI.scroll(function()
-            sort(browser)
+            sort(browser, nil)
         end)
     else
         browse(browser)

@@ -61,7 +61,7 @@ local function favorites()
                 end, { detail = link.label, board = Board.still(link.fen), size = 62 })
             end
         end
-        if empty and App.desktop then
+        if empty then
             UI.copy(if manual then "Pin a position for quick access." else "Star games in your Library to see them here.", 14)
         end
     end)

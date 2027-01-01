@@ -36,7 +36,7 @@ end
 
 local function resign()
     if not App.status().busy then
-        UI.confirm("Resign this game?", "This counts as a loss.", Play.resign)
+        UI.confirm("Resign this game?", "This counts as a loss.", Play.resign, "Resign", true)
     end
 end
 

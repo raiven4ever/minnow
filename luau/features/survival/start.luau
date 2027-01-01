@@ -53,7 +53,7 @@ return function(phase: string, close: () -> (), accept: (string) -> ())
     else
         UI.field(state.panel, state.text, function(value)
             state.text, state.error, state.games = value, "", {}
-        end, { fill = true, inset = 20, minLines = 3, maxLines = 6 })
+        end, { fill = true, inset = 20, multiline = true, minLines = 3, maxLines = 6 })
         if state.panel == "PGN" then
             local function read(text: string, file: boolean)
                 Lines.read(text, file, function(result)

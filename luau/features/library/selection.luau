@@ -73,7 +73,7 @@ local function actions(browser: Browser.Browser, items: {string})
     UI.menu("Move to Trash", function()
         trash(browser)
     end, { detail = "Remove from every collection", error = true })
-    UI.space(42)
+    UI.space(12)
     UI.copy("Deleted items can be restored for 30 days.", 14)
 end
 

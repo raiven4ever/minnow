@@ -29,9 +29,7 @@ return function()
         end)
         return
     end
-    UI.bar("Add to Recall", App.back, function()
-        UI.link("Cancel", App.back)
-    end)
+    UI.bar("Add to Recall", App.back)
     local games = false
     UI.section("Selected items")
     UI.column(function()
@@ -50,7 +48,7 @@ return function()
             orientation.side = index
         end)
     end
-    UI.space()
+    UI.space(12)
     local target = tree.nodes[orientation.destination]
     local name = if target then target.name else "Unfiled"
     if games and target and not orientation.custom then name ..= " / " .. selection.items[1].title end

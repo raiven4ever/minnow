@@ -1,5 +1,4 @@
 --!strict
-local Board = require("@minnow/board")
 local Navigation = require("../navigation")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
@@ -20,7 +19,7 @@ local function summary(queue: Recall.Queue)
         metric("New", queue.fresh)
         metric("Learning", queue.learning)
         metric("Due", queue.due)
-    end, { vertical = 20, evenly = true })
+    end, { vertical = 8, evenly = true })
     if queue.hidden > 0 then
         UI.copy(`{queue.hidden} held by daily limits`, 14)
     end
@@ -28,12 +27,7 @@ local function summary(queue: Recall.Queue)
 end
 
 local function status(queue: Recall.Queue)
-    local first = queue.first
-    if first then
-        UI.preview(Board.still(first.fen, first.bottom), 160)
-        UI.title("Find one move")
-        UI.copy("Practise both colors from your side.", 15)
-    elseif queue.learning > 0 then
+    if queue.learning > 0 then
         UI.title("Learning")
         UI.countdown("Next puzzle in ", queue.nextDue)
     elseif queue.hidden > 0 then
@@ -65,9 +59,7 @@ return function()
     end
     manage.resume()
     manage.list(queue)
-    UI.space()
-    status(queue)
-    UI.space()
+    if not queue.first then status(queue) end
     UI.menu("Browse puzzles", function()
         App.go("history")
     end, { detail = "History, suspension and deletion" })

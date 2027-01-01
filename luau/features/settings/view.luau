@@ -12,7 +12,7 @@ local Catalog = require("./catalog")
 local selector = require("../bots/selector")
 
 local function saving(draft: Play.Settings, title: string)
-    UI.text(title)
+    UI.text(title, { inset = 20 })
     UI.choices({ "Automatic", "Manual" }, if draft.automatic then 1 else 2, function(index)
         draft.automatic = index == 1
     end)
@@ -22,7 +22,7 @@ local function training(add: Catalog.Register, draft: Play.Settings)
     local description = if draft.frozen then "Choose how many correct moves in a row complete an attempt. Adaptive progress stays paused."
         else "The window grows with accepted moves and shrinks after mistakes."
     add("Survival", "Training window", description, "adaptive frozen streak target correct moves", function(title)
-        UI.text(title, { style = "titleMedium" })
+        UI.text(title, { style = "titleMedium", inset = 20 })
         UI.choices({ "Adaptive", "Frozen" }, if draft.frozen then 2 else 1, function(index)
             draft.frozen = index == 2
         end)
@@ -140,7 +140,7 @@ return function()
     end)
     add("Survival / Opening", "Default color", "Choose your side for standard and named openings.", "play as white random black pinned variation", function(title)
         local colors = { "WHITE", "RANDOM", "BLACK" }
-        UI.text(title)
+        UI.text(title, { inset = 20 })
         UI.choices({ "White", "Random", "Black" }, table.find(colors, state.opening) or 2, function(index)
             state.opening = colors[index]
         end)

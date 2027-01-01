@@ -12,7 +12,7 @@ local function pool(add: Register, name: string, values: Play.Pool)
     local path = "Survival / " .. name
     local function count(key: string, label: string, help: string, keywords: string)
         add(path, label, help, keywords, function(title)
-            UI.field(title, values[key], function(text) values[key] = text end, { fill = true })
+            UI.field(title, values[key], function(text) values[key] = text end, { fill = true, inset = 20 })
         end)
     end
     count("minimum", "Minimum population", "Refill below this number of positions.", "minimum size")
@@ -84,8 +84,21 @@ local function search(state: Search, fields: {Field})
         if matches == 0 then UI.copy("No settings found. Try a shorter search.", 16) end
         return
     end
-    local previous = ""
+    local grouped: {[string]: {Field}} = {}
+    local paths: {string} = {}
     for _, field in fields do
+        if not grouped[field.path] then
+            grouped[field.path] = {}
+            table.insert(paths, field.path)
+        end
+        table.insert(grouped[field.path], field)
+    end
+    local ordered: {Field} = {}
+    for _, path in paths do
+        for _, field in grouped[path] do table.insert(ordered, field) end
+    end
+    local previous = ""
+    for _, field in ordered do
         local path = field.path
         if previous ~= path then
             previous = path
@@ -99,7 +112,7 @@ local function search(state: Search, fields: {Field})
             local key = path .. "/" .. field.label
             UI.destination(key, state.focus == key, function()
                 field.render(field.label)
-                if field.description ~= "" then UI.text(field.description, { color = "muted", size = 14 }) end
+                if field.description ~= "" then UI.text(field.description, { color = "muted", size = 14, inset = 20 }) end
             end)
         end
     end

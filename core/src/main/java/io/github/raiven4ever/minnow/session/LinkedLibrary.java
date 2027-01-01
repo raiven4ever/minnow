@@ -110,7 +110,7 @@ final class LinkedLibrary {
         String order = "Name".equals(a.text("order")) ? "title COLLATE NOCASE,id" : "stamp DESC,id DESC";
         String filter = a.text("filter");
         int offset = a.n("offset");
-        String query = "SELECT id,title,raw,stamp FROM link_games WHERE link=? AND present=1 AND hidden=? "
+        String query = "SELECT id,title,raw,stamp,fen,moves FROM link_games WHERE link=? AND present=1 AND hidden=? "
                 + "AND instr(lower(title),lower(?))>0 ORDER BY " + order
                 + (filter.isEmpty() ? " LIMIT " + (SIZE + 1) + " OFFSET " + Math.max(0, offset) : "");
         String[] args = {Long.toString(id), a.flag("hidden") ? "1" : "0", a.text("query")};
@@ -131,7 +131,9 @@ final class LinkedLibrary {
                 continue;
             }
             rows.add(dict("id", Long.toString(c.getLong(0)), "title", c.getString(1),
-                    "description", (c.getString(3) + " " + side + " " + outcome).trim()));
+                    "fen", c.getString(4), "raw", c.getString(2), "game", true,
+                    "description", c.getInt(5) + (c.getInt(5) == 1 ? " move" : " moves")
+                            + " · " + (c.getString(3) + " " + side + " " + outcome).trim()));
         }
         return rows;
     }

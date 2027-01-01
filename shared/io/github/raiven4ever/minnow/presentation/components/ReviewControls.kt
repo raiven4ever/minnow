@@ -33,7 +33,8 @@ import io.github.raiven4ever.minnow.presentation.theme.muted
 @Composable
 internal fun MenuLine(
     title: String, detail: String = "", value: String = "",
-    icon: (@Composable () -> Unit)? = null, action: (() -> Unit)? = null
+    icon: (@Composable () -> Unit)? = null, action: (() -> Unit)? = null,
+    accessory: (@Composable () -> Unit)? = null
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         val target = if (action == null) Modifier else Modifier.clickable(onClick = action)
@@ -50,7 +51,8 @@ internal fun MenuLine(
             if (value.isNotEmpty()) {
                 Text(value, Modifier.widthIn(max = 155.dp), color = green, fontWeight = FontWeight.Bold,
                     fontSize = 15.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            } else if (action != null) Text("›", color = muted, fontSize = 28.sp)
+            } else if (action != null && accessory == null) Text("›", color = muted, fontSize = 28.sp)
+            accessory?.invoke()
         }
         HorizontalDivider(color = ink.copy(alpha = .12f))
     }

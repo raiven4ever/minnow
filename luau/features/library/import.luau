@@ -45,7 +45,7 @@ local function collections(draft: Draft)
     end
     UI.field("Name (optional)", draft.title, function(title)
         draft.title = title
-    end)
+    end, { fill = true, inset = 20 })
     local function choose(name: string)
         draft.folder = name
         draft.expanded = false
@@ -78,7 +78,7 @@ local function file(draft: Draft, incomplete: boolean)
         if App.status().message ~= "" then
             Library.clearInput()
         end
-    end, { error = incomplete, inset = 20, minLines = 3, maxLines = 6 })
+    end, { error = incomplete, fill = true, multiline = true, inset = 20, minLines = 3, maxLines = 6 })
     local preview = Library.preview(draft.game, draft.raw)
     if preview then
         UI.preview(Board.still(preview.fen), 192)
@@ -107,10 +107,8 @@ return function(browser: Browser.Browser)
         draft.raw = incoming
         Library.clearInput()
     end
-    local incomplete = not draft.game and Library.incomplete(draft.raw)
-    UI.bar(if incomplete then "Import position" else "Import", cancel, function()
-        UI.link("Cancel", cancel, not App.status().busy)
-    end)
+    local incomplete = not draft.game and draft.raw:find("%S") ~= nil and Library.incomplete(draft.raw)
+    UI.bar(if incomplete then "Import position" else "Import", cancel)
     UI.choices({ "Game · PGN", "Position · FEN" }, if draft.game then 1 else 2, function(index)
         draft.game = index == 1
         if App.status().message ~= "" then

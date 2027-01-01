@@ -31,7 +31,7 @@ internal fun Node.Entry() {
             if ("selected" in data) Checkbox(flag("selected"), null)
             if ("board" in data) Thumbnail(Modifier.size(62.dp))
             Description(text(), text("detail"), Modifier.weight(1f))
-            Text("›", style = MaterialTheme.typography.headlineMedium)
+            if ("selected" !in data) Text("›", color = muted, style = MaterialTheme.typography.headlineMedium)
         }
     }
 }

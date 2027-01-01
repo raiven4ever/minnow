@@ -19,12 +19,12 @@ return function()
         UI.rate(`{label}  ·  {count}`, value, ratio)
         longest = math.max(longest, row.millis)
     end
-    UI.section("Average response time")
+    if #sessions > 0 then UI.section("Average response time") end
     for index, row in sessions do
         local label = if index == #sessions then "This session" else "Last session"
         UI.rate(label, string.format("%.1f s", row.millis / 1000), row.millis / longest)
     end
-    UI.space()
+    UI.space(16)
     UI.notice("Retention counts correct reviews, excluding learning. Time runs from seeing the position to playing "
         .. "a move, excluding pauses.", "About these numbers")
     UI.space()

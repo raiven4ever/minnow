@@ -1,6 +1,6 @@
 # Semantic ownership review
 
-Reviewed production SHA-256 58e2b58997903e3b5c605eba7eb28dd1297f5d04ba32288dfdc5172aa0b7db3b
+Reviewed production SHA-256 c78f8e8ef69666e76b1eba723542410d4647dc2c676cbea753db45126b71f16a
 
 The digest covers production sources in the verification roots. Review changed responsibilities before replacing it. A passing source scan alone cannot tell whether a new SDK method hides a workflow. Trace from user input through the binding to the resulting state, including cancellation and asynchronous completion.
 
@@ -65,3 +65,9 @@ Traced Recall from the shared landing screen through manage and decks. The tree,
 Traced the shared opening picker through catalog paging, name-based pins and selection. The build compiles the vendored opening data and the chess package indexes normalized positions. The same board snapshot binding provides identification on both hosts. Middlegame and Endgame use one configuration view. The workspace selects collection, source, profile IDs, filters and starting line and saves the successful session. The SDK validates complete positions, extracts playable plies, orders games and coordinates self-play.
 
 Traced Library actions through identities, imports, linked browsing and scoped training. Luau manages preferences, manual import choices and controls. The practice form loads the collection catalog asynchronously when selecting From games. Java matches headers and provides paged reads, versioned provider retrieval, staged SQLite updates and cancellation. Directory access uses a read-only Android document tree or a Windows directory selected by the host. No provider login or write path was added. Android and Windows share the feature modules and SDK storage. The new engine, provider, migration and reload fixtures are in test sources.
+
+## Shared library cards and controls
+
+The Library slice owns filtering, selection, preview and navigation. Both browsers use catalog.luau. Tapping a linked card opens its source detail, while ordinary cards open Library detail or toggle selection. LinkedLibrary returns the position, PGN and move count with the existing page. No per-card request or new workflow binding is required. Hide and restore use the existing SDK operations. Closing management returns to the browser without changing the source file.
+
+Luau supplies disclosure labels, form options and confirmation actions. Shared Compose controls render them and forward events. Dismissing a confirmation bypasses its destructive action. Platform hosts contain no new feature routes. VisualSeed and VisualAudit are desktop test sources only.

@@ -1,4 +1,7 @@
 --!strict
+local Browser = require("./browser")
+local Catalog = require("./catalog")
+local sort = require("./sort")
 local App = require("@minnow/app")
 local Links = require("@minnow/links")
 local UI = require("@minnow/ui")
@@ -11,16 +14,18 @@ end
 
 type State = {
     request: Links.Request, entries: {Links.Link}, create: boolean, error: string, busy: boolean,
-    rows: {Links.Row}, serial: number, loaded: boolean,
+    rows: {Links.Row}, serial: number, loaded: boolean, managing: boolean, pending: boolean,
 }
 
 local function read(state: State, action: string)
     local request = state.request
     request.action = action
+    state.pending = true
     state.serial += 1
     local ticket = state.serial
     Links.read(request, function(result)
         if state.serial ~= ticket then return end
+        state.pending = false
         state.error = result.error or ""
         if result.error then return end
         state.entries, state.busy, state.rows, request.id = result.links, result.busy, result.rows, result.id
@@ -31,7 +36,7 @@ end
 local function current(): State
     local state = App.persist("linked", function(): State
         return { request = initial(), entries = {}, create = false, error = "", busy = false,
-            rows = {}, serial = 0, loaded = false }
+            rows = {}, serial = 0, loaded = false, managing = false, pending = false }
     end)
     if not state.loaded then
         state.loaded = true
@@ -86,60 +91,84 @@ local function controls(state: State, link: Links.Link)
     end)
     local frequencies = { "Manual", "Hourly", "Daily", "Weekly" }
     local hours = { 0, 1, 24, 168 }
-    UI.dropdown("Refresh", frequencies[table.find(hours, link.hours) or 3], frequencies, function(value)
+    UI.dropdown("Refresh schedule", frequencies[table.find(hours, link.hours) or 3], frequencies, function(value)
         r.hours = hours[table.find(frequencies, value) or 3]
         read(state, "frequency")
     end)
     UI.pair("Clear cache", function()
         UI.confirm("Clear cached games?", "Refresh to download them again. Training and hidden choices are retained.",
-            function() read(state, "clear") end)
+            function() read(state, "clear") end, "Clear cache", true)
     end, "Unlink", function()
         UI.confirm("Unlink " .. link.name .. "?", "Remove the local link and cache. The source, copies and training stay intact.",
-            function() read(state, "remove") end)
+            function() read(state, "remove") end, "Unlink", true)
     end)
 end
 
-local function browse(state: State)
+local function browse(state: State, browser: Browser.Browser)
     local r = state.request
-    local function reload()
-        r.offset = 0
+    local function search(query: string, filter: string)
+        r.query, r.filter, r.offset = query, filter, 0
         read(state, "read")
     end
-    UI.field("Search games", r.query, function(text)
-        r.query = text
-        reload()
-    end, { fill = true, inset = 20 })
-    UI.dropdown("Sort", r.order, { "Latest", "Name" }, function(value)
-        r.order = value
-        reload()
+    Catalog.search(r.query, r.filter, search)
+    UI.section(if r.hidden then "Hidden games" elseif r.order == "Name" then "By name" else "Latest games", function()
+        UI.link(if r.hidden then "Show all" else "Hidden", function()
+            state.rows = {}
+            r.hidden = not r.hidden
+            search("", "")
+        end)
+        UI.link("Sort & view", function() browser.sorting = true end)
     end)
-    UI.dropdown("My games", if r.filter == "" then "All" else r.filter, { "All", "Win", "Loss", "Draw", "WHITE", "BLACK" }, function(value)
-        r.filter = if value == "All" then "" else value
-        reload()
-    end)
-    UI.checkbox("Show hidden games only", r.hidden, function(value)
-        r.hidden = value
-        reload()
-    end)
-    if r.offset > 0 then UI.link("Previous", function()
-        r.offset -= 24
-        read(state, "read")
-    end) end
+    local ids: {string} = {}
+    local rows: {[string]: Links.Row} = {}
     for index, row in state.rows do
         if index > 24 then break end
-        UI.menu(row.title, function() Links.open(row.id, false) end, { detail = row.description })
-        UI.pair(if r.hidden then "Restore" else "Hide", function()
-            r.game = row.id
-            read(state, "hide")
-        end, "Copy to Library", function() Links.open(row.id, true) end)
+        table.insert(ids, row.id)
+        rows[row.id] = row
     end
-    if #state.rows > 24 then UI.command("Next games", function()
-        r.offset += 24
-        read(state, "read")
-    end) end
+    local layout = Browser.view(browser).layout
+    UI.grid(Catalog.columns(layout), 20, ids, function(visible)
+        for _, id in visible do
+            Catalog.card(browser, rows[id], layout, function() Links.open(id, false) end)
+        end
+        UI.span(function()
+            UI.column(function()
+                if #ids == 0 then
+                    if state.pending or state.busy then UI.progress()
+                    elseif r.query ~= "" or r.filter ~= "" then
+                        Catalog.noMatches(function() search("", "") end)
+                    else
+                        UI.copy(if r.hidden then "No hidden games" else "No games available. Check the source in Manage.", 15)
+                    end
+                end
+                if r.offset > 0 then UI.link("Previous games", function()
+                    r.offset -= 24
+                    read(state, "read")
+                end) end
+                if #state.rows > 24 then UI.command("Next games", function()
+                    r.offset += 24
+                    read(state, "read")
+                end) end
+            end, 8, 0, { fill = true, center = true })
+        end)
+    end)
+end
+
+local function actions(item: string, close: () -> ())
+    local state = current()
+    local r = state.request
+    local id = string.sub(item, 2)
+    UI.menu("Copy to Library", function() Links.open(id, true) end, { detail = "Save an independent, editable copy" })
+    UI.menu(if r.hidden then "Restore game" else "Hide game", function()
+        r.game = id
+        if #state.rows == 1 then r.offset = math.max(0, r.offset - 24) end
+        read(state, "hide")
+        close()
+    end)
 end
 
 local function open(state: State, id: string)
+    state.managing = false
     state.request, state.rows, state.error = initial(), {}, ""
     state.request.id = id
     state.create = id == "0"
@@ -165,30 +194,45 @@ end
 local function view(close: () -> (), settings: boolean)
     local state = current()
     local function back()
-        if settings and state.request.id ~= "0" then
-            state.request = initial()
-            read(state, "read")
-        else
-            state.create = false
-            state.request = initial()
-            close()
+        if state.managing then
+            state.managing = false
+            return
         end
+        local nested = state.create or state.request.id ~= "0"
+        state.create = false
+        state.request = initial()
+        if settings and nested then read(state, "read") else close() end
     end
     local selected: Links.Link? = nil
     for _, link in state.entries do if link.id == state.request.id then selected = link end end
-    App.onBack(back)
-    UI.bar(if selected then selected.name else "Linked collections", back)
-    if state.error ~= "" then UI.copy(state.error, 15, "error") end
-    if state.create then
-        create(state)
-    elseif selected then
-        controls(state, selected)
-        if not settings then browse(state) end
-    elseif settings then
-        list(function() end)
-    else
-        UI.command("Back to collections", close)
+    local browser = Browser.get()
+    if not settings and browser.sorting then
+        UI.scroll(function()
+            sort(browser, { rows = state.rows, order = state.request.order, apply = function(order)
+                state.request.order, state.request.offset = order, 0
+                read(state, "read")
+            end })
+        end)
+        return
     end
+    App.onBack(back)
+    if selected and not settings and not state.managing then
+        UI.bar(selected.name, back, function()
+            UI.link("Manage", function() state.managing = true end)
+        end)
+        if state.error ~= "" then UI.copy(state.error, 15, "error") end
+        browse(state, browser)
+        return
+    end
+    local function form()
+        UI.bar(if state.create then "Link collection" elseif selected then selected.name else "Linked collections", back)
+        if state.error ~= "" then UI.copy(state.error, 15, "error") end
+        if state.create then create(state)
+        elseif selected then controls(state, selected)
+        elseif settings then list(function() end)
+        else UI.command("Back to collections", back) end
+    end
+    if settings then form() else UI.scroll(form) end
 end
 
-return { list = list, view = view }
+return { actions = actions, list = list, view = view }

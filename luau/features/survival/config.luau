@@ -49,20 +49,18 @@ function config.repeatSession(phase: string)
 end
 
 local function games(values: Config, names: {string}, keys: {[string]: string})
-    UI.section("Collection")
+    UI.section("Game selection")
     UI.dropdown("Collection", if values.collection == "" then "All games" else values.collection, names,
         function(value)
             values.collection = if value == "All games" then "" else value
             values.link = keys[value] or ""
         end)
-    UI.section("Game selection")
     UI.dropdown("Selection", values.method, { "Latest", "Weighted", "Random" }, function(value) values.method = value end)
     if values.method == "Weighted" then
         UI.field("Recency half-life in games", values.half, function(text) values.half = text end, { fill = true, inset = 20 })
     end
     UI.field("Exclude recent games", values.exclude, function(text) values.exclude = text end, { fill = true, inset = 20 })
-    UI.section("Starting position")
-    UI.dropdown("Strategy", values.strategy, { "Phase transition", "Move classification" }, function(value)
+    UI.dropdown("Starting position", values.strategy, { "Phase transition", "Move classification" }, function(value)
         values.strategy = value
     end)
     if values.strategy == "Move classification" then
@@ -170,8 +168,7 @@ function config.view(phase: string, close: () -> (), global: Config?, apply: ((C
         UI.menu(if global then "Specific default" else "Starting position", function() open("start") end,
             { detail = if saved == "" or saved == App.initialFen then "Standard starting position"
                 elseif preview.name and preview.name ~= "" then preview.name else preview.fen or "Standard fallback" })
-        UI.section("Starting advantage")
-        UI.dropdown("Advantage", string.sub(draft.advantage, 1, 1) .. string.lower(string.sub(draft.advantage, 2)),
+        UI.dropdown("Starting advantage", string.sub(draft.advantage, 1, 1) .. string.lower(string.sub(draft.advantage, 2)),
             { "Balanced", "Winning", "Losing", "Any" }, function(value) draft.advantage = string.upper(value) end)
     end
     if global then

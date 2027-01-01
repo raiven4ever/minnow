@@ -81,11 +81,12 @@ private fun Timers(root: Node) {
 @Composable
 internal fun Node.Panel(modifier: Modifier) {
     if (text("layout") == "full") {
-        Column(modifier.widthIn(max = if (DESKTOP) 1180.dp else 560.dp).fillMaxSize().imePadding().padding(vertical = 12.dp),
+        Column(modifier.widthIn(max = if (DESKTOP) 880.dp else 560.dp).fillMaxSize().imePadding().padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) { Stack(this@Panel) }
         return
     }
-    val scroll = rememberScrollState()
+    val heading = children().firstOrNull { it.kind == "bar" }?.text()
+    val scroll = key(heading) { rememberScrollState() }
     val fixed = text("layout") == "fixed"
     Box(modifier) {
         val body = if (fixed) Modifier.fillMaxSize() else Modifier.verticalScroll(scroll)

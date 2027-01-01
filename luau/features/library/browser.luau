@@ -14,7 +14,7 @@ export type Browser = {
     tab: string,
     folder: string,
     trash: boolean,
-    selecting: boolean,
+    selecting: boolean, actions: boolean,
     selected: {string},
     clip: {string},
     source: string,
@@ -31,7 +31,7 @@ local function initial(): Browser
         tab = "Games",
         folder = "",
         trash = false,
-        selecting = false,
+        selecting = false, actions = false,
         selected = {},
         clip = {},
         source = "",
@@ -56,6 +56,7 @@ local function root(browser: Browser): boolean
 end
 
 local function clear(browser: Browser)
+    browser.actions = false
     browser.selected = {}
     browser.selecting = false
 end

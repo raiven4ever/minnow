@@ -6,6 +6,7 @@ local Library = require("@minnow/library")
 local Play = require("@minnow/play")
 local Recall = require("@minnow/recall")
 local Browser = require("./browser")
+local Links = require("./links")
 local Setup = require("../survival/setup")
 
 local function edit(browser: Browser.Browser, item: Library.Item)
@@ -34,21 +35,23 @@ local function actions(item: Library.Item, setup: () -> ())
         Library.analyze(item.id)
     end, "Survive", setup)
     if item.id:sub(1, 1) ~= "-" then
-    UI.command(if item.game then "Play from a move" else "Play from here", function()
-        App.prepare(function()
-            Play.source(item.id, false, -1, "")
+        UI.command(if item.game then "Play from a move" else "Play from here", function()
+            App.prepare(function()
+                Play.source(item.id, false, -1, "")
+            end)
         end)
-    end)
     end
     UI.command(if item.game then "Add game to Recall" else "Add position to Recall", function()
         Recall.prepare({ item.id }, true)
     end)
+    if item.id:sub(1, 1) == "-" then Links.actions(item.id, Library.closeItem) end
     UI.space()
     local verb = if App.desktop then "Copy" else "Share"
     local format = if item.game then "PGN" else "FEN"
     UI.menu(`{verb} {format}`, function()
         App.share({ item.raw })
     end)
+    if item.game then UI.export(item.raw) end
 end
 
 return function(browser: Browser.Browser, item: Library.Item)
@@ -61,9 +64,6 @@ return function(browser: Browser.Browser, item: Library.Item)
     end
     App.onBack(Library.closeItem)
     UI.bar(item.title, Library.closeItem, function()
-        if item.game then
-            UI.export(item.raw)
-        end
         if not item.deleted and item.id:sub(1, 1) ~= "-" then
             UI.link(if state.editing then "Done" else "Edit", function()
                 state.editing = not state.editing
@@ -73,6 +73,7 @@ return function(browser: Browser.Browser, item: Library.Item)
     if state.editing then
         edit(browser, item)
     end
+    if state.editing then return end
     UI.preview(Board.still(item.fen), if item.game then 220 else 266)
     if item.id:sub(1, 1) == "-" then UI.copy("Linked game · Read only. Survival retains a personal training copy.", 14) end
     local detail = item.description

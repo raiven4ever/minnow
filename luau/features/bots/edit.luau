@@ -6,11 +6,11 @@ local Bots = require("@minnow/bots")
 local function family(draft: Bots.Draft, use: Bots.Use)
     local engines: {Bots.Engine} = { "STOCKFISH", "PATRICIA" }
     local labels = { "Stockfish", "Patricia" }
-    if use == "EVALUATION" or use == "RECALL" then
-        UI.menu("Engine", nil, { value = if use == "RECALL" then "Patricia 5.1" else "Stockfish 19" })
+    if use == "EVALUATION" then
+        UI.menu("Engine", nil, { value = "Stockfish 19" })
         return
     end
-    if use ~= "RANDOM" then
+    if use ~= "RANDOM" and use ~= "RECALL" then
         engines[3] = "MAIA"
         table.insert(labels, "Maia 3")
     end
@@ -31,21 +31,21 @@ local function parameters(draft: Bots.Draft, use: Bots.Use)
         if draft.engine == "MAIA" then
             UI.field("Maia Elo (800 to 2400)", draft.level, function(value)
                 draft.level = value
-            end)
+            end, { fill = true, inset = 20 })
             UI.field("Temperature (above 0 to 2)", draft.budget, function(value)
                 draft.budget = value
-            end)
+            end, { fill = true, inset = 20 })
             return
         end
         local patricia = draft.engine == "PATRICIA"
-        if use == "RECALL" or use == "EVALUATION" then
+        if use == "EVALUATION" then
             UI.text("Full strength required for scoring")
         else
             UI.field(if patricia then "Skill (1 to 21)" else "Skill (0 to 20)", draft.level, function(value)
                 draft.level = value
-            end)
+            end, { fill = true, inset = 20 })
         end
-        if use ~= "RECALL" then
+        do
             local kinds = { "DEPTH", "TIME", "NODES" }
             UI.choices({ "Depth", "Time", "Nodes" }, table.find(kinds, draft.kind) or 1, function(index)
                 draft.limits[draft.kind] = draft.budget
@@ -56,13 +56,13 @@ local function parameters(draft: Bots.Draft, use: Bots.Use)
         local label = if draft.kind == "TIME" then "Time (ms)" elseif draft.kind == "NODES" then "Nodes" else "Depth"
         UI.field(label, draft.budget, function(value)
             draft.budget = value
-        end)
+        end, { fill = true, inset = 20 })
         UI.field("Threads (1 to 8)", draft.threads, function(value)
             draft.threads = value
-        end)
+        end, { fill = true, inset = 20 })
         UI.field("Hash (1 to 256 MB)", draft.hash, function(value)
             draft.hash = value
-        end)
+        end, { fill = true, inset = 20 })
     end, 10)
 end
 
@@ -72,15 +72,13 @@ return function(draft: Bots.Draft, use: Bots.Use, back: () -> (), saved: (string
     local function save()
         saved(Bots.save(draft, use, refs))
     end
-    UI.bar(if draft.id == "" then "New configuration" else "Edit configuration", back, function()
-        UI.link("Save", save, issue == nil)
-    end)
+    UI.bar(if draft.id == "" then "New configuration" else "Edit configuration", back)
     UI.field("Name", draft.name, function(value)
         draft.name = value
     end, { inset = 20, fill = true })
     family(draft, use)
     parameters(draft, use)
-    if issue then
+    if issue and draft.name ~= "" then
         UI.copy(issue, 15, "error")
     end
     UI.command("Save configuration", save, { primary = true, enabled = issue == nil })

@@ -18,7 +18,7 @@ local function field(key: Recall.Key, draft: Recall.Settings)
         draft[key] = nextValue
     end
     if #option.choices > 0 then
-        UI.dropdown(option.label, value, option.choices, change)
+        UI.dropdown(option.label, value, option.choices, change, 0)
     else
         local issue = Recall.error(key, value)
         UI.field(option.label, value, change, { fill = true, multiline = key == "PARAMS", error = issue ~= "" })

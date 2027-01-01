@@ -42,9 +42,9 @@ return function()
         local detail = if entry.pending == 0 then "Ready to repeat"
             elseif entry.pending == 1 then "1 position left" else `{entry.pending} positions left`
         local limit = if entry.target == "" then "Global" else `Target {entry.target}`
-        UI.menu(entry.title, nil, { detail = `{side} / {detail} / {limit}` })
-        UI.link("Remove from queue", function()
-            Survival.remove(entry.id)
-        end)
+        UI.menu(entry.title, nil, { detail = `{side} · {detail} · {limit}` },
+            { text = "Remove", description = "Remove from queue", action = function()
+                Survival.remove(entry.id)
+            end })
     end
 end

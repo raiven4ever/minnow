@@ -22,7 +22,7 @@ return function(source: Editor.Source, close: () -> ())
         UI.menu("Replace original", function()
             UI.confirm("Replace original?", "The original and its history move to Trash for 30 days.", function()
                 Editor.save(source.name, true, Library.open)
-            end)
+            end, "Replace original", true)
         end)
     end
 end

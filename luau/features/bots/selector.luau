@@ -45,7 +45,7 @@ return function(title: string, use: Bots.Use, current: string?, close: () -> (),
         return
     end
     local function add()
-        picker.draft = Bots.defaults(if use == "RECALL" then "PATRICIA" else "STOCKFISH")
+        picker.draft = Bots.defaults("STOCKFISH")
     end
     App.onBack(close)
     UI.bar(title, close, function()
@@ -85,16 +85,14 @@ return function(title: string, use: Bots.Use, current: string?, close: () -> (),
         end
         local prefix = if bot.preset > 0 then `Level {bot.preset} / ` else ""
         local rating = if bot.estimate then ` / Est. {math.round(bot.estimate)}` else ""
+        local verb = if bot.estimate then "Duplicate" else "Edit"
         UI.menu(prefix .. bot.name, function()
             if manage then open() else choose(bot.id) end
         end, {
             detail = bot.details .. rating,
             value = if manage then (if bot.estimate then "Copy" else "Edit")
                 elseif current == bot.id then "Selected" else "",
-        })
-        if not manage then
-            UI.link((if bot.estimate then "Duplicate " else "Edit ") .. bot.name, open)
-        end
+        }, if manage then nil else { text = verb, description = verb .. " " .. bot.name, action = open })
     end
     if #entries == 0 then
         UI.copy("No compatible configurations found.", 15)
@@ -104,5 +102,4 @@ return function(title: string, use: Bots.Use, current: string?, close: () -> (),
                 picker.page += index - 2
             end)
     end
-    UI.command("Add configuration", add)
 end

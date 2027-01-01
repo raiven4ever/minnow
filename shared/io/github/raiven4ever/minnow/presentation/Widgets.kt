@@ -1,6 +1,8 @@
 package io.github.raiven4ever.minnow.presentation
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -74,7 +76,16 @@ private fun Node.Menu() {
             .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(10.dp)).padding(6.dp)) })
         else -> null
     }
-    MenuLine(text(), s.text("detail"), s.text("value"), icon, click.takeIf { "event" in data })
+    val button = children().firstOrNull()
+    val accessory: (@Composable () -> Unit)? = if (button == null) null else ({
+        TextButton(button.click, Modifier.semantics { contentDescription = button.text() }) {
+            Text(button.text("short"), fontWeight = FontWeight.Bold)
+        }
+    })
+    val tint = if (s.flag("error")) MaterialTheme.colorScheme.error else LocalContentColor.current
+    CompositionLocalProvider(LocalContentColor provides tint) {
+        MenuLine(text(), s.text("detail"), s.text("value"), icon, click.takeIf { "event" in data }, accessory)
+    }
 }
 
 @Composable
@@ -92,26 +103,34 @@ private fun Node.Input(label: String, value: String, options: List<String>) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = "error" in data,
                 supportingText = if ("error" in data) ({ Text(text("error")) }) else null)
         }
-        "checkbox" -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked, { send(it) })
-            Text(label)
+        "checkbox", "switch" -> {
+            val box = kind == "checkbox"
+            val role = if (box) Role.Checkbox else Role.Switch
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .toggleable(checked, role = role) { send(it) }.padding(horizontal = 20.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (box) Checkbox(checked, null)
+                Text(label, Modifier.weight(1f))
+                if (!box) Switch(checked, null)
+            }
         }
-        "switch" -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f))
-            Switch(checked, { send(it) })
-        }
-        "dropdown" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f))
-            Box {
-                var expanded by remember { mutableStateOf(false) }
-                TextButton({ expanded = true }) { Text(value) }
-                DropdownMenu(expanded, { expanded = false }) {
-                    options.forEach { option ->
-                        DropdownMenuItem(text = { Text(option) }, onClick = {
-                            expanded = false
-                            send(option)
-                        })
-                    }
+        "dropdown" -> Box {
+            var expanded by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(role = Role.DropdownList) { expanded = true }
+                .padding(horizontal = s.number("inset", 20).dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f))
+                Text(value, Modifier.weight(if (value.length > 9) 1.1f else .6f, fill = false), color = green, fontWeight = FontWeight.Bold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text("▾", color = green)
+            }
+            DropdownMenu(expanded, { expanded = false }, containerColor = MaterialTheme.colorScheme.surface) {
+                options.forEach { option ->
+                    DropdownMenuItem(text = { Text(option) }, onClick = {
+                        expanded = false
+                        send(option)
+                    })
                 }
             }
         }

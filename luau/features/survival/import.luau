@@ -6,14 +6,14 @@ local Survival = require("@minnow/survival")
 
 local function choose()
     local players = Survival.players()
-    UI.heading("Import PGN")
+    App.onBack(App.refresh)
+    UI.bar("Import PGN", App.refresh)
     UI.title("Which player are you?")
     local side, remember, manual = Identities.choose(players.raw, players.identified)
     UI.command("Start Survival", function()
         remember()
         Survival.analyze(side == 1, manual)
     end, { primary = true, enabled = side == 1 or side == 2 })
-    UI.command("Cancel", App.refresh)
 end
 
 local function progress()

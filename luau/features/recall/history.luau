@@ -29,7 +29,7 @@ local function detail(card: Recall.Card, close: () -> ())
     end, "Delete", function()
         UI.confirm("Delete card?", "This also removes the review history.", function()
             Recall.delete(card.id)
-        end)
+        end, "Delete card", true)
     end)
 end
 

@@ -26,14 +26,16 @@ internal fun Node.Modal() {
     val cancel = if (kind == "dialog") text("cancel") else "Cancel"
     val submit = if (prompt) style.text("confirm").ifEmpty { "Save" } else text("confirm")
     val enabled = if (prompt) input.isNotBlank() else flag("enabled", true)
-    AlertDialog(onDismissRequest = { if (flag("dismissible", true)) dismiss() }, title = { Text(text()) },
+    AlertDialog(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
+        onDismissRequest = { if (flag("dismissible", true)) dismiss() }, title = { Text(text()) },
         text = {
             when (kind) {
                 "prompt" -> OutlinedTextField(input, { input = it }, singleLine = style.number("lines", 1) == 1,
                     minLines = style.number("lines", 1), label = { Text(style.text("label").ifEmpty { "Name" }) })
                 "confirm" -> Text(text("detail"))
                 else -> key(text()) {
-                    Column(if (flag("scroll", true)) Modifier.verticalScroll(rememberScrollState()) else Modifier,
+                    val body = Modifier.fillMaxWidth()
+                    Column(if (flag("scroll", true)) body.verticalScroll(rememberScrollState()) else body,
                         verticalArrangement = Arrangement.spacedBy(number("spacing", 12).dp)) { Stack(this@Modal) }
                 }
             }
@@ -60,7 +62,8 @@ internal fun GradeLabel(label: String, value: String) {
 
 @Composable
 internal fun PromotionDialog(promote: (Int) -> Unit) {
-        AlertDialog(onDismissRequest = { promote(-1) }, title = { Text("Promote pawn") },
+        AlertDialog(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
+            onDismissRequest = { promote(-1) }, title = { Text("Promote pawn") },
             text = {
                 Column {
                     listOf("Queen", "Rook", "Bishop", "Knight").forEachIndexed { index, piece ->

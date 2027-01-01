@@ -5,8 +5,8 @@ local UI = require("@minnow/ui")
 local Survival = require("@minnow/survival")
 local Library = require("@minnow/library")
 local Browser = require("./browser")
+local Catalog = require("./catalog")
 local Links = require("./links")
-local selection = require("./selection")
 
 local function empty(browser: Browser.Browser, centered: boolean)
     local format = if browser.tab == "Positions" then "FEN" else "PGN"
@@ -16,9 +16,7 @@ local function empty(browser: Browser.Browser, centered: boolean)
     local function button()
         UI.command(`Import {format}`, import, { primary = true })
     end
-    if centered then
-        UI.flex()
-    end
+
     UI.column(function()
         local label = if browser.trash then "Trash is empty"
             elseif browser.folder ~= "" then "Empty collection"
@@ -39,7 +37,6 @@ local function empty(browser: Browser.Browser, centered: boolean)
         end
     end, 0, 0, { fill = true, center = true, vertical = 28 })
     if centered then
-        UI.flex()
         button()
     end
 end
@@ -71,53 +68,26 @@ local function collections(browser: Browser.Browser)
     UI.span(function()
         Links.list(function() browser.linked = true end)
     end)
+    UI.span(function() UI.section("Recently deleted") end)
     folder("Trash", Library.trashCount(), function()
         browser.trash = true
     end)
 end
 
-local function entry(browser: Browser.Browser, item: Library.Item, layout: string)
-    local selected = table.find(browser.selected, item.id) ~= nil
-    local function toggle()
-        Browser.toggle(browser, item.id)
-    end
-    local function open()
-        if browser.selecting then
-            toggle()
-        else
-            Library.show(item.id)
-        end
-    end
-    local single = browser.replay == "Selected only"
-    local preview = item.game and not browser.trash
-    local detail = item.description
-    local tile = layout == "Small" or layout == "Large"
-    local kind = if item.game then "PGN" else "Position"
-    local function play()
-        browser.preview = item.id
-    end
-    UI.card(item.title, open, {
-        key = item.id,
-        detail = if tile then detail else kind .. "  ·  " .. (if selected then "Selected" else detail),
-        board = if layout == "List" then nil else Board.new(item.id, { fen = item.fen }, {
-            replay = if preview and not browser.selecting and (not single or browser.preview == item.id) then item.raw else nil,
-            interval = 900,
-        }),
-        preview = if preview and single and not browser.selecting then play else nil,
-        longPress = if browser.trash then nil else toggle,
-        selected = if browser.selecting then selected else nil,
-        tile = tile,
-    })
-end
-
-return function(browser: Browser.Browser)
+return function(browser: Browser.Browser, entries: {string})
     local root = Browser.root(browser)
-    local entries = Browser.entries(browser)
     local view = Browser.view(browser)
     local foldersOnly = root and browser.tab == "Collections"
     local blank = not foldersOnly and #entries == 0 and not App.status().busy
+    if blank and not browser.trash and (browser.tab == "Games" or not root)
+        and (browser.query ~= "" or browser.filter ~= "") then
+        UI.scroll(function()
+            Catalog.noMatches(function() browser.query, browser.filter = "", "" end)
+        end)
+        return
+    end
     if blank and root and not browser.selecting and #browser.clip == 0 then
-        empty(browser, true)
+        UI.scroll(function() empty(browser, true) end)
         return
     end
     if browser.trash then
@@ -133,21 +103,17 @@ return function(browser: Browser.Browser)
         end)
     end
     local layout = if browser.trash or browser.selecting then "Details" else view.layout
-    local columns = if layout == "Small" then 3 elseif layout == "Large" then 2 else 1
-    UI.grid(columns, if browser.selecting then 0 else 20, entries, function(visible)
+    local columns = Catalog.columns(layout)
+    UI.grid(columns, if browser.selecting then 10 else 20, entries, function(visible)
         if blank then
             UI.span(function()
                 empty(browser, false)
             end)
         end
         for _, item in Library.fetch(visible) do
-            entry(browser, item, layout)
+            Catalog.card(browser, item, layout, nil)
         end
-        if browser.selecting then
-            UI.span(function()
-                selection.actions(browser, entries)
-            end)
-        elseif root then
+        if foldersOnly and not browser.selecting then
             collections(browser)
         end
     end)

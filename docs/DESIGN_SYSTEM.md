@@ -1,15 +1,16 @@
-# Minnow Android design system
+# Minnow design system
 
-This baseline describes the current [Compose UI](../app/src/main/kotlin/io/github/raiven4ever/minnow/ui). Read the relevant story in `docs/user-stories.md` for intended changes. Update this guide when approved work introduces a reusable pattern.
+[Shared Compose renderers](../shared/io/github/raiven4ever/minnow/presentation) draw the same [Luau workspace](../luau/main.luau) on Android and Windows. Consult [user stories](user-stories.md) for the original workflows and [personal training](PERSONAL_TRAINING.md) for current Recall, Library and Survival behavior.
 
 ## Navigation and interaction
 
-- `MainActivity.kt` hosts a single edge-to-edge activity. `ui/MinnowScreen.kt` dispatches published Java states. Compose owns transient presentation state and forwards actions. Back dismisses nested choices before leaving the current flow.
-- `home/HomeScreen.kt` puts Library in the title row. Play Standard or Resume game is primary. Play modes and Analysis share the next row. Survive and Recall show live counts, followed by favorites or manual pins. Import game or position opens the library importer. Shared PGNs still use `importing/ImportScreens.kt` for player identification and training.
-- [Library](../app/src/main/kotlin/io/github/raiven4ever/minnow/ui/library) separates Games, Positions and Collections. Use a bounded lazy grid with one scroll owner. Sort & view previews a list, detailed rows or three- and two-column boards before applying changes. Retain order and layout per collection during navigation. Keep selection separate from opening an item. Distinguish removing a membership from moving an item and its history to Trash.
-- Library import accepts pasted text or a file, previews the starting board and offers a name and destination. A matching item prompts for reuse, keeping both or skipping. A saved item offers Analyze and Survive. Only a game needs a player side for Survival.
-- `survival/SurvivalScreen.kt` puts opponent, streak and live status above the board. Grade, accuracy, recommendation, outcome and the applicable next action appear below it. Use explicit retry actions for engine failures. Stack Add shown position to Recall, Analyze blunder and primary Restart below the recommendation. Back from this analysis returns to the original feedback.
-- [Analysis](../app/src/main/kotlin/io/github/raiven4ever/minnow/ui/analysis/StudyScreen.kt) places evaluation above the board and notation and history controls below. Keep viewing orientation fixed across turn changes. Restore returns to the prior line. Both colors start manual. Stage responder choices by color and apply them together.
+- Use [Home](../luau/features/home/view.luau) for action hierarchy. Reserve the filled green action for the next step. Use paired tonal buttons for equal alternatives. Keep Home’s common destinations visible and explain how to populate empty shortcuts.
+- Follow [Play modes](../luau/features/play/modes.luau) for lists. Use a short heading, a clear action per row, muted supporting text and a chevron for navigation. Put related actions such as editing a configuration or collapsing a branch at the end of the same row. Give the action an accessible name including its subject.
+- Keep Back at the start of the title row. It exits the innermost choice before leaving the workflow. Retain unsaved settings while visiting a nested form. Start a newly opened form at its heading. Use Done when it commits changes. Avoid a second button with the same effect as Back.
+- Limit each screen to one scrolling container per pane. Keep destructive actions in the relevant management view and explain what survives deletion. Keep the action for selected items within reach even in long lists.
+- Use [Library](../luau/features/library/catalog.luau) cards for local and linked games. Use the same board, text hierarchy, replay policy and view controls. Keep source management in Manage. Offer local copies, hiding and restoration on the linked game. Keep Trash separate from external sources. A search with no matches should offer to clear the filters. An empty collection should offer an appropriate next step.
+- Use [Analysis](../luau/features/analysis/board.luau) for board layouts. Keep the board and controls side by side on Windows and in reading order on phones. Keep the turn, evaluation and position name secondary to the board. Retain the current perspective as the turn changes.
+- Survival puts opponent, streak and status before the board. Grade, accuracy, recommendation, outcome and next actions follow. Preserve the original feedback when returning from Analysis.
 
 ## Components and measurements
 
@@ -18,10 +19,13 @@ Use the light Material 3 palette in `theme/Colors.kt` and the shared controls in
 | Element | Current treatment |
 | --- | --- |
 | Surface and text | Paper `#F8F8F4`, ink `#20291F`, muted `#586457` |
-| Screen | Safe drawing insets, centered scrollable column up to 560 wide, 12 vertical padding and spacing. Use `Space` for flexible gaps. |
+| Screen | Use safe drawing insets. Keep the phone column within 560 dp. Center desktop Library grids within 880 dp and forms within 640 dp. Leave a 20 dp gutter for content. Use flexible gaps only between groups. |
 | Heading, Title, Copy | Heading 32/38 Black, centered Title 24/30 Black, centered Copy 18 or 14 for supporting text. All have 20 horizontal padding. |
-| Command | Full width with 20 side margins, minimum height 58, radius 10, label 18/24. Optional 24 Symbol with 8 gap. Primary white on green `#395F3B`, tonal green on `#E8EDE4`. |
-| Feedback | Pair grade color with symbol and text. Preserve polite live announcements for status and accuracy. Use the grade mapping in `SurvivalScreen.kt`. |
+| Command | Full width with 20 side margins, minimum height 58 on phones, 46 on desktop, radius 10, label 18/24. Optional 24 Symbol with 8 gap. Primary white on green `#395F3B`, tonal green on `#E8EDE4`. |
+| Feedback | Pair grade color with symbol and text. Preserve polite live announcements for status and accuracy. Keep the recommendation near the attempted move. |
+| Fields | Use the same left edge as the heading’s content below the bar. Give pasted PGN and FEN text several lines. Keep blank fields neutral until the user begins entering data. |
+| Options | Use segmented choices for short, mutually exclusive options. Give dropdowns a visible indicator and right-aligned value. Make the entire checkbox, switch or dropdown row interactive with a minimum 48 dp target. |
+| Boards in grids | Adapt the number of columns to the space available. Small and Large use minimum cell widths of 108 and 164 dp with a 12 dp gap. List omits the board. Details places a thumbnail beside the title. |
 
 ## Chessboard and assets
 

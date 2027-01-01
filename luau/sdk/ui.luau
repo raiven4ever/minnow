@@ -200,8 +200,17 @@ function ui.disclosure(label: string, action: Action, detail: string?)
     emit("disclosure", { text = label, detail = detail, event = event(action) })
 end
 
-function ui.menu(label: string, action: Action?, style: Menu?)
-    emit("menu", { text = label, event = event(action), style = style })
+type Accessory = { text: string, description: string, action: Action }
+function ui.menu(label: string, action: Action?, style: Menu?, accessory: Accessory?)
+    local props = { text = label, event = event(action), style = style }
+    if accessory then
+        local button = accessory
+        emit("menu", props, function()
+            emit("link", { text = button.description, short = button.text, event = event(button.action) })
+        end)
+    else
+        emit("menu", props)
+    end
 end
 
 function ui.card(title: string, open: Action, options: Card)
@@ -226,8 +235,8 @@ function ui.steps<T>(options: {T}, enabled: {boolean}, select: Index)
     emit("steps", { options = options, enabled = enabled, event = event(select) })
 end
 
-function ui.dropdown(label: string, value: string, options: {string}, change: Change)
-    emit("dropdown", { text = label, value = value, options = options, event = event(change) })
+function ui.dropdown(label: string, value: string, options: {string}, change: Change, inset: number?)
+    emit("dropdown", { text = label, value = value, options = options, event = event(change), style = { inset = inset } })
 end
 
 function ui.slider(value: number, maximum: number, change: Index, minimum: number?, steps: number?)

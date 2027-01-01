@@ -21,7 +21,8 @@ return function()
         else "Manual positions stay until you remove them.", 15)
     if not pool.locked then
         UI.command("Add position from FEN", function()
-            UI.prompt("Paste a FEN", "", function(fen) change("add", fen) end)
+            UI.prompt("Add position", "", function(fen) change("add", fen) end,
+                { label = "FEN", lines = 3, confirm = "Add position" })
         end)
     end
     if pool.message ~= "" then UI.copy(pool.message, 15, "ink") end

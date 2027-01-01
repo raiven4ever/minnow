@@ -9,7 +9,7 @@ export type Request = {
     id: string, action: string, game: string, kind: string, name: string, address: string, branch: string, folder: string,
     recursive: boolean, hours: number, hidden: boolean, query: string, order: string, filter: string, offset: number,
 }
-export type Row = { id: string, title: string, description: string }
+export type Row = { id: string, title: string, description: string, game: boolean, fen: string, raw: string }
 type Result = { links: {Link}, id: string, rows: {Row}, busy: boolean, error: string? }
 return {
     open = bridge.bind("links.open") :: (string, boolean) -> (),

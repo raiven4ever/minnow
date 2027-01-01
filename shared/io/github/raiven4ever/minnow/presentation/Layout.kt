@@ -89,7 +89,12 @@ private fun Node.Grid() {
         }
     }
     LaunchedEffect(request) { request?.let { send(it) } }
-    LazyVerticalGrid(GridCells.Fixed(number("columns")), Modifier.padding(horizontal = number("inset").dp),
+    val cells = when (number("columns")) {
+        3 -> GridCells.Adaptive(108.dp)
+        2 -> GridCells.Adaptive(164.dp)
+        else -> GridCells.Fixed(1)
+    }
+    LazyVerticalGrid(cells, Modifier.padding(horizontal = number("inset").dp),
         state = state, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(keys.size, key = { checkNotNull(keys[it]) }) { index ->
             if (index in start until limit) {
@@ -132,7 +137,7 @@ internal fun Node.Draw(modifier: Modifier = Modifier) {
         "destination" -> Destination()
         "grid" -> Grid()
         "selectable" -> SelectionContainer { Content() }
-        "scroll" -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        "scroll" -> Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) { Stack(this@Draw) }
         "brand" -> Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text(), Modifier.weight(1f), fontSize = if (DESKTOP) 26.sp else 32.sp, fontWeight = FontWeight.Black)
