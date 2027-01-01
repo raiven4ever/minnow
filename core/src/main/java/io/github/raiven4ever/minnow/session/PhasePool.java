@@ -1,6 +1,7 @@
 package io.github.raiven4ever.minnow.session;
 
 import io.github.raiven4ever.minnow.chess.Chess;
+import io.github.raiven4ever.minnow.chess.GameLine;
 import io.github.raiven4ever.minnow.chess.GamePhase;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,8 +25,11 @@ final class PhasePool {
     final GamePhase phase;
     final PoolRules rules;
     private final String[] args;
+    private final String recipe;
 
-    PhasePool(Database db, GamePhase phase, PoolRules rules) {
+
+    PhasePool(Database db, GamePhase phase, PoolRules rules, String recipe) {
+        this.recipe = recipe;
         if (phase == GamePhase.OPENING) throw new IllegalArgumentException("Opening uses the starting board.");
         this.db = db;
         this.phase = phase;
@@ -55,7 +59,7 @@ final class PhasePool {
     }
 
     boolean needsMaterial() {
-        long count = DatabaseUtils.longForQuery(db, "SELECT count(*)" + ACTIVE, args);
+        long count = DatabaseUtils.longForQuery(db, "SELECT count(*)" + ACTIVE + "AND recipe=?", new String[]{phase.name(), recipe});
         long requested = DatabaseUtils.longForQuery(db, "SELECT requested FROM phase_pools WHERE phase=?", args);
         return (count < rules.minimum() || requested > 0) && automatic() < rules.maximum();
     }
@@ -65,22 +69,24 @@ final class PhasePool {
         if (GamePhase.classify(board) != phase || board.outcome() != null) return false;
         String identity = PoolSchema.key(board);
         if (origin == Origin.MANUAL) {
-            db.execSQL("UPDATE phase_positions SET active=1,origin='MANUAL',fen=?,cp=? WHERE identity=?",
+            db.execSQL("UPDATE phase_positions SET active=1,origin='MANUAL',recipe='',fen=?,cp=?,history=NULL WHERE identity=?",
                     board.fen(), cp, identity);
             if (DatabaseUtils.changed(db)) return true;
         } else if (automatic() >= rules.maximum() || Math.abs(cp) > rules.cap()) return false;
-        db.execSQL("INSERT OR IGNORE INTO phase_positions(identity,phase,fen,origin,cp) VALUES(?,?,?,?,?)",
-                identity, phase.name(), board.fen(), origin.name(), cp);
+        db.execSQL("INSERT OR IGNORE INTO phase_positions(identity,phase,fen,origin,cp,recipe,history) VALUES(?,?,?,?,?,?,?)",
+                identity, phase.name(), board.fen(), origin.name(), cp, recipe, GameLine.pack(board));
         if (!DatabaseUtils.changed(db)) return false;
         db.execSQL("UPDATE phase_pools SET requested=max(0,requested-1) WHERE phase=?", phase.name());
         return true;
     }
 
 
-    List<Entry> entries() {
+    List<Entry> entries(boolean matching) {
         var rows = new ArrayList<Entry>();
-        String sql = "SELECT identity,fen,origin,cp,played,wins,failures" + ACTIVE + "ORDER BY played DESC,identity";
-        try (Cursor c = db.rawQuery(sql, args)) {
+        String column = matching ? "coalesce(history,fen)" : "fen";
+        String sql = "SELECT identity," + column + ",origin,cp,played,wins,failures" + ACTIVE
+                + (matching ? "AND recipe=? " : "") + "ORDER BY played DESC,identity";
+        try (Cursor c = db.rawQuery(sql, matching ? new String[]{phase.name(), recipe} : args)) {
             while (c.moveToNext()) rows.add(Entry.read(c));
         }
         return rows;

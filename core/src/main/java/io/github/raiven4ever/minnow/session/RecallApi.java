@@ -19,8 +19,19 @@ final class RecallApi {
         sdk.command("recall.open", a -> recall.open());
         sdk.query("recall.due", a -> ((TrainingController.Home) sdk.state).due(System.currentTimeMillis()));
         sdk.command("recall.refresh", a -> recall.refresh());
-        sdk.query("recall.queue", a -> queue(recall.getDeck()));
-        sdk.query("recall.cards", a -> map(recall.getDeck().cards(), this::card));
+        sdk.query("recall.queue", a -> queue(recall.getDeck(), a));
+        sdk.query("recall.members", a -> {
+            long now = System.currentTimeMillis();
+            return map(recall.getDeck().cards(), card -> dict("id", Long.toString(card.id()), "origin", card.origin(),
+                    "state", category(card, now)));
+        });
+        sdk.query("recall.cards", a -> {
+            if (a.fields.get("1") == null) return map(recall.getDeck().cards(), this::card);
+            var ids = new HashSet<>(a.list(1));
+            var cards = recall.getDeck().cards().stream().filter(c -> ids.contains(Long.toString(c.id())))
+                    .collect(java.util.stream.Collectors.toList());
+            return map(cards, this::card);
+        });
         sdk.query("recall.events", a -> events(a.id(1)));
         sdk.query("recall.sessions", a -> sessions(a.n(1)));
         sdk.query("recall.caption", a -> caption(a.id(1), library.data().items()));
@@ -31,16 +42,27 @@ final class RecallApi {
         new RecallSettingsApi(sdk, recall);
     }
 
-    private static Object queue(Deck deck) {
-        var q = deck.queue(System.currentTimeMillis());
+    private static Optional<Set<Long>> scope(Args args) {
+        return args.fields.get("1") == null ? Optional.empty() : Optional.of(new HashSet<>(map(args.list(1), value -> Long.valueOf(value.toString()))));
+    }
+
+    private static Object queue(Deck deck, Args args) {
+        var q = RecallQueue.build(deck, System.currentTimeMillis(), scope(args).orElse(null));
         return dict("fresh", q.fresh(), "due", q.due(), "learning", q.learning(), "hidden", q.hidden(),
                 "undo", !deck.events().isEmpty(), "nextDue", q.nextDue(),
                 "first", q.first().map(c -> dict("fen", c.fen(), BOTTOM, c.bottom())).orElse(null));
     }
 
+    private static String category(Card card, long now) {
+        if (card.suspended()) return "";
+        if (card.version() == 0) return "fresh";
+        if (card.schedule().learning()) return "learning";
+        return card.schedule().due() <= now ? "due" : "";
+    }
+
     private Object card(Card c) {
         var source = recall.getDeck().sources().get(c.id());
-        return dict("id", Long.toString(c.id()), "white", c.fen().contains(" w "), BOTTOM, c.bottom(), "fen", c.fen(),
+        return dict("origin", c.origin(), "id", Long.toString(c.id()), "white", c.fen().contains(" w "), BOTTOM, c.bottom(), "fen", c.fen(),
                 "title", source == null ? "Puzzle " + c.id() : source.title(), "new", c.version() == 0,
                 "suspended", c.suspended(), "leech", recall.getDeck().leech(c.id()));
     }
@@ -67,6 +89,8 @@ final class RecallApi {
     }
 
     private void review(Actions actions) {
+        sdk.command("recall.retrySearch", a -> recall.evaluation.retry());
+        sdk.command("recall.scope", a -> recall.evaluation.restrict(scope(a).orElse(null)));
         sdk.command("recall.next", a -> recall.next());
         sdk.command("recall.undo", a -> actions.undo());
         sdk.command("recall.giveUp", a -> actions.giveUp());
@@ -77,8 +101,10 @@ final class RecallApi {
         sdk.query("recall.review", a -> {
             var v = recall.view();
             var options = recall.getDeck().options();
-            return dict("position", BoardApi.snapshot(v.position()), "card", Long.toString(v.card().id()), "white", v.white(), BOTTOM, v.card().bottom(),
+            var context = recall.getDeck().sources().get(v.card().id());
+            return dict("position", BoardApi.snapshot(v.position(), v.shown(), context == null ? "" : context.opening()), "card", Long.toString(v.card().id()), "white", v.white(), BOTTOM, v.card().bottom(),
                     "undo", !recall.getDeck().events().isEmpty(), "graded", v.graded(), "correct", v.correct(),
+                    "unavailable", v.unavailable(), "pending", v.pending(), "submitted", v.submitted(),
                     "response", v.response(), "best", v.best(), "promoting", v.promoting(),
                     "timer", options.enabled(Key.TIMER), "advance", options.number(Key.AUTO));
         });
@@ -92,6 +118,7 @@ final class RecallApi {
         });
         sdk.command("recall.prepare", a -> actions.prepare(map(LibraryApi.ids(a), library.data()::find), a.flag(2)));
         sdk.command("recall.create", a -> {
+            actions.destinations = map(a.list(2), Object::toString);
             actions.sides = Enrollment.Sides.valueOf(a.text(1));
             actions.retry();
         });
@@ -102,7 +129,7 @@ final class RecallApi {
         });
         sdk.query("recall.status", a -> {
             var p = actions.getStatus();
-            return dict("done", p.done(), "total", p.total(), "title", p.title(), "fen", p.fen(),
+            return dict("title", p.title(), "fen", p.fen(),
                     "white", p.fen().contains(" w "), "progress", actions.getProgress());
         });
     }

@@ -68,6 +68,7 @@ public final class Practice {
     void signal(Change next) { change = next; message = ""; emit(); }
 
     void close() {
+        recall.evaluation.search.stop();
         jobs.invalidate();
         change = Change.INITIALIZING;
         game.session.release();
@@ -75,7 +76,11 @@ public final class Practice {
 
     void foreground(boolean shown) {
         visible = shown;
-        if (change == Change.CARD_DRAWN) recall.clock(shown);
+        if (!shown) recall.evaluation.search.stop();
+        if (change == Change.CARD_DRAWN) {
+            recall.clock(shown);
+            if (shown) recall.evaluation.predict();
+        }
         if (shown && change == Change.MATCH_STARTED) game.reply();
     }
 

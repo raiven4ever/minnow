@@ -2,6 +2,7 @@
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Survival = require("@minnow/survival")
+local Config = require("./features/survival/config")
 local navigation = require("./features/navigation")
 local material = require("./features/play/material")
 local sources = require("./features/play/sources")
@@ -13,7 +14,7 @@ local function loading()
         UI.space()
     end
     UI.spinner()
-    if string.find(App.status().title, "Maia", 1, true) then
+    if App.status().title == "Finding a training position" or string.find(App.status().title, "Maia", 1, true) then
         UI.command("Cancel", Survival.open)
     end
     if not App.desktop then
@@ -29,6 +30,15 @@ local function failure()
     UI.copy(App.status().message, nil, "ink")
     if not App.desktop then
         UI.space()
+    end
+    local pending = Config.pending()
+    if pending.values then
+        UI.command("Change practice configuration", function()
+            pending.edit = true
+            Survival.open()
+        end, { primary = true })
+        UI.command("Home", App.refresh)
+        return
     end
     UI.command("Import PGN", function()
         App.pickFile(Survival.import)

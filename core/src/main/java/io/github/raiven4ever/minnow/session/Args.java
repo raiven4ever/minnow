@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 public final class Args {
-    private final Map<?, ?> fields;
+    final Map<?, ?> fields;
     Args(Map<?, ?> fields) { this.fields = Collections.unmodifiableMap(fields); }
     public String text(Object key) { return (String) fields.get(key.toString()); }
     public boolean flag(Object key) { return Boolean.TRUE.equals(fields.get(key.toString())); }

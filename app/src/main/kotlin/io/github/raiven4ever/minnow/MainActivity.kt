@@ -46,6 +46,17 @@ class MainActivity : ComponentActivity() {
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) reply(uri.toString())
     }
+    private val directory = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                reply(uri.toString())
+            } catch (denied: SecurityException) {
+                android.util.Log.w("Minnow", "Cannot retain read permission", denied)
+                reply("")
+            }
+        }
+    }
     private val camera = registerForActivityResult(ScanContract()) { result -> result.contents?.let(reply) }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { reply(it) }
 
@@ -87,6 +98,10 @@ class MainActivity : ComponentActivity() {
             getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("FEN", it.text(1)))
         }
         sdk.command("share") { share(it.list(1).joinToString("\n\n")) }
+        sdk.command("directory") {
+            reply = callback(sdk, it.n(1))
+            directory.launch(null)
+        }
         sdk.command("pick") {
             reply = callback(sdk, it.n(1))
             picker.launch(arrayOf("*/*"))

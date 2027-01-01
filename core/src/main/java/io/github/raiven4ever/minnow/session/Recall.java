@@ -2,24 +2,26 @@ package io.github.raiven4ever.minnow.session;
 
 import io.github.raiven4ever.minnow.chess.Chess;
 import io.github.raiven4ever.minnow.chess.Pgn;
-import io.github.raiven4ever.minnow.training.RecallAnswers;
 import io.github.raiven4ever.minnow.training.Schedule;
 import io.github.raiven4ever.minnow.training.RecallOptions;
 import java.util.*;
 import java.util.stream.Collectors;
 
 public final class Recall {
-    public record Progress(String title, String fen, int done, int total) {}
+    public record Selection(String title, String fen) {}
 
-    public record Card(long id, String fen, boolean bottom, String answer, boolean suspended,
+    public record Card(long id, String fen, boolean bottom, String origin, boolean suspended,
                        Schedule schedule, long version) {}
     public record Event(long id, long card, long session, String grade, long elapsed, boolean review,
                         long time, long due, boolean first, boolean interday, boolean leech) {}
     public record Stats(long session, int attempts, long reviews, long correct, long millis) {}
-    public record Source(long item, String title) {
-        static Source context(Cursor row) { return new Source(0, row.getString(1)); }
+    public record Source(long item, String title, String opening) {
+        static Source context(Cursor row, Source linked) {
+            return linked == null ? new Source(0, row.getString(1), row.getString(2))
+                    : new Source(linked.item, linked.title, row.getString(2));
+        }
         static Source read(Cursor row) {
-            return new Source(row.getLong(2), row.getString(1));
+            return new Source(row.getLong(2), row.getString(1), "");
         }
 
         public String caption(Card card, List<Library.Item> library) {
@@ -75,20 +77,63 @@ public final class Recall {
     private long session, elapsed, started, feedback, feedbackStart;
     private Card current;
     private Chess board, displayed;
-    private Optional<RecallAnswers> answers = Optional.empty();
+    final Evaluation evaluation;
+    private Attempt attempt = new Attempt();
+
+    private static final class Attempt {
+        Chess.Move best, waiting;
+        boolean submitted, unavailable;
+    }
+
+    final class Evaluation {
+        final ReviewSearch search;
+        private Set<Long> scope;
+
+        Evaluation(Practice practice) { search = ReviewSearch.create(practice); }
+
+        void restrict(Set<Long> ids) {
+            search.stop();
+            scope = ids;
+        }
+
+        void predict() {
+            var bot = host.bots.selected(Bots.Use.RECALL);
+            var keys = new ArrayList<ReviewSearch.Key>();
+            if (!graded) keys.add(new ReviewSearch.Key(current.id, current.version, current.fen, bot));
+            for (Card card : RecallQueue.forecast(deck, System.currentTimeMillis(), scope)) {
+                if (graded || card.id != current.id) keys.add(new ReviewSearch.Key(card.id, card.version, card.fen, bot));
+            }
+            search.plan(keys, graded || attempt.best != null ? null : this::ready);
+        }
+
+        private void ready(Chess.Move move) {
+            attempt.unavailable = move == null;
+            attempt.best = move;
+            if (attempt.submitted && !attempt.unavailable) answer(attempt.waiting);
+            else host.emit();
+        }
+
+        void retry() {
+            attempt.unavailable = false;
+            predict();
+            host.emit();
+        }
+    }
     private String response = "";
     private boolean correct, graded;
 
-    Recall(Practice host) { this.host = host; store = new DeckStore(host.store); }
+    Recall(Practice host) { this.host = host; evaluation = new Evaluation(host); store = new DeckStore(host.store); }
 
     public Deck getDeck() { return deck; }
 
     void open() {
+        evaluation.restrict(null);
         session = System.currentTimeMillis();
         refresh();
     }
 
     public void refresh() {
+        evaluation.search.stop();
         host.work(store::load, data -> {
             deck = data;
             host.signal(Practice.Change.DECK_LOADED);
@@ -112,22 +157,24 @@ public final class Recall {
     }
 
     public record View(Card card, TrainingController.Position position, boolean white, boolean promoting,
-                       String response, boolean correct, boolean graded, String best) {}
+                       String response, boolean correct, boolean graded, String best, Chess shown, boolean unavailable, boolean submitted, boolean pending) {}
+
 
     public View view() {
-        Chess.Move arrow = response.isEmpty() || correct ? null : answers.map(RecallAnswers::getTop).orElse(null);
+        Chess.Move arrow = response.isEmpty() || correct ? null : attempt.best;
         return new View(current, input.snapshot(displayed, arrow), board.isWhiteToMove(), input.promoting(),
-                response, correct, graded, answers.map(a -> board.san(a.getTop())).orElse(""));
+                response, correct, graded, attempt.best == null || response.isEmpty() ? "" : board.san(attempt.best),
+                displayed, attempt.unavailable, attempt.submitted, attempt.best == null && !attempt.unavailable);
     }
 
     public void next() {
         if (host.jobs.busy()) return;
-        Optional<Card> card = deck.queue(System.currentTimeMillis()).first();
+        Optional<Card> card = RecallQueue.build(deck, System.currentTimeMillis(), evaluation.scope).first();
         if (!card.isPresent()) { refresh(); return; }
         current = card.get();
         board = Chess.parse(current.fen);
         displayed = board;
-        answers = RecallAnswers.restore(board, current.answer);
+        attempt = new Attempt();
         input.orient(current.bottom);
         correct = false;
         graded = false;
@@ -135,16 +182,26 @@ public final class Recall {
         feedback = 0;
         feedbackStart = 0;
         started = 0;
-        response = answers.isPresent() ? "" : "Saved answer unavailable · ungraded";
+        response = "";
         clock(host.visible);
         host.signal(Practice.Change.CARD_DRAWN);
+        evaluation.predict();
     }
 
     private void answer(Chess.Move move) {
-        if (!response.isEmpty() || !answers.isPresent()) return;
+        if (!response.isEmpty()) return;
+        if (attempt.best == null) {
+            if (attempt.submitted) return;
+            attempt.submitted = true;
+            attempt.waiting = move;
+            clock(false);
+            host.emit();
+            return;
+        }
+        attempt.submitted = false;
         clock(false);
         input.clear();
-        correct = move != null && answers.get().accepts(move);
+        correct = attempt.best.equals(move);
         response = move == null ? "Gave up" : board.san(move);
         clock(host.visible);
         if (correct) displayed = board.play(move);
@@ -181,8 +238,9 @@ public final class Recall {
         Enrollment.Sides sides = Enrollment.Sides.BOTH;
         private String history = "";
         public List<Library.Item> getSelection() { return Collections.unmodifiableList(batch); }
-        private Progress status;
-        public Progress getStatus() { return status; }
+        List<String> destinations = List.of();
+        private Selection status;
+        public Selection getStatus() { return status; }
         private String progress = "";
 
         public String getProgress() { return progress; }
@@ -194,7 +252,7 @@ public final class Recall {
             host.parent.sessions.pause();
             progress = "";
             Library.Item first = items.get(0);
-            status = new Progress(first.title(), first.fen(), 0, 0);
+            status = new Selection(first.title(), first.fen());
             host.signal(Practice.Change.BATCH_SELECTED);
         }
 
@@ -202,7 +260,7 @@ public final class Recall {
             Library.Item item = new Library.Item(0, "Current position", false, source.fen(),
                     source.fen(), 0, Collections.emptyList(), 0);
             prepare(Collections.singletonList(item), white);
-            history = new io.github.raiven4ever.minnow.training.AnalysisSession(source).notation();
+            history = io.github.raiven4ever.minnow.chess.GameLine.pack(source);
         }
 
         void cancel() {
@@ -216,10 +274,8 @@ public final class Recall {
             List<Library.Item> work = batch;
             var selected = sides;
             String context = history;
-            host.jobs.work(ticket -> new Enrollment(host, store).add(work, selected, context, ticket, next -> {
-                status = next;
-                host.emit();
-            }),
+            var origins = destinations;
+            host.jobs.work(ticket -> new Enrollment(host, store).add(work, selected, context, ticket, origins),
                     count -> {
                         progress = count + " new · existing cards kept their schedules";
                         batch = Collections.emptyList();
@@ -229,7 +285,7 @@ public final class Recall {
         }
 
         public void tap(int square) {
-            if (!response.isEmpty()) return;
+            if (!response.isEmpty() || attempt.submitted) return;
             Chess.Move move = input.tap(board, square);
             if (move == null) host.emit();
             else answer(move);
@@ -244,18 +300,21 @@ public final class Recall {
         public void giveUp() { answer(null); }
 
         public void grade(Schedule.Grade grade) {
-            if (graded || response.isEmpty() || !answers.isPresent() || correct == (grade == Schedule.Grade.AGAIN)) return;
+            if (graded || response.isEmpty() || attempt.best == null || correct == (grade == Schedule.Grade.AGAIN)) return;
+            evaluation.search.hold();
             host.work(() -> {
                 store.grade(current, grade, session, elapsed);
                 return store.load();
             }, data -> {
                 deck = data;
                 graded = true;
+                evaluation.predict();
                 host.emit();
             });
         }
 
         public void undo() {
+            evaluation.search.stop();
             Event last = deck.events.get(0);
             host.work(() -> {
                 store.undo(last);
@@ -267,6 +326,7 @@ public final class Recall {
         }
 
         public void change(long id, boolean delete) {
+            evaluation.search.stop();
             host.work(() -> {
                 store.change(id, delete);
                 return store.load();

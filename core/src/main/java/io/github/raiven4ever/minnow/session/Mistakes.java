@@ -1,22 +1,21 @@
 package io.github.raiven4ever.minnow.session;
 
 import io.github.raiven4ever.minnow.chess.Chess;
+import io.github.raiven4ever.minnow.chess.GamePhase;
 import io.github.raiven4ever.minnow.chess.LibraryEntry;
 import io.github.raiven4ever.minnow.engine.Evaluation.Grade;
 import io.github.raiven4ever.minnow.training.AnalysisSession;
 import java.util.EnumSet;
 import java.util.Set;
 
-/** Durable work, independent of a screen ticket or an engine lifetime. */
+/** Enroll synchronously on the database worker before a graded move advances. */
 final class Mistakes {
     static final String ENABLED = "autoRecall";
     static final Set<Grade> GRADES = java.util.Collections.unmodifiableSet(
             EnumSet.of(Grade.Inaccuracy, Grade.Mistake, Grade.Blunder));
-    private static final String PENDING = "pending";
     private final Store store;
     private final Preferences options;
     private final java.util.Map<String,String> status = new java.util.concurrent.ConcurrentHashMap<>();
-    record Task(String key, String fen) {}
 
     Mistakes(Store store, Preferences options) {
         this.store = store;
@@ -38,53 +37,30 @@ final class Mistakes {
                 && options.getBoolean(ENABLED + grade, true);
     }
 
-    void capture(Chess before, Grade grade) {
+    static void live(Database db) {
+        db.execSQL("ALTER TABLE cards ADD COLUMN origin TEXT DEFAULT ''");
+        db.execSQL("UPDATE cards SET answer='' WHERE answer<>''");
+        db.execSQL("INSERT OR IGNORE INTO cards(identity,fen,bottom,answer) "
+                + "SELECT identity,fen,instr(fen,' w ')>0,'' FROM enrollment");
+        db.execSQL("INSERT OR IGNORE INTO card_context SELECT identity,history FROM enrollment WHERE history<>''");
+        db.execSQL("DROP TABLE enrollment");
+        db.execSQL("ALTER TABLE card_context ADD COLUMN opening TEXT DEFAULT ''");
+    }
+
+    void capture(Chess before, Grade grade, GamePhase mode) {
         if (!accepts(grade) || before.outcome() != null) return;
-        String identity = key(before);
-        if (known(identity)) return;
-        store.getWritableDatabase().execSQL("INSERT OR IGNORE INTO enrollment(identity,fen,history) VALUES(?,?,?)",
-                identity, before.fen(), new AnalysisSession(before).notation());
-        status.putIfAbsent(identity, PENDING);
+        String origin = (mode == null ? GamePhase.classify(before) : mode).name();
+        var deck = new DeckStore(store);
+        store.transaction(db -> deck.insert(db, before, 0, origin, new AnalysisSession(before).notation(),
+                io.github.raiven4ever.minnow.chess.Openings.identify(before)));
+        status.put(key(before), "added");
     }
 
     void refresh(Chess board) {
         String identity = key(board);
-        if (known(identity)) return;
-        try (Cursor c = store.getReadableDatabase().rawQuery("SELECT failed FROM enrollment WHERE identity=?",
-                new String[]{identity})) {
-            if (c.moveToNext()) status.put(identity, c.getInt(0) == 0 ? PENDING : "failed");
-            else status.remove(identity);
-        }
-    }
-
-    private boolean known(String identity) {
-        if (!new DeckStore(store).linked(identity, 0)) return false;
-        status.put(identity, "added");
-        return true;
+        if (new DeckStore(store).linked(identity, 0)) status.put(identity, "added");
+        else status.remove(identity);
     }
 
     String state(Chess board) { return status.getOrDefault(key(board), ""); }
-
-    Task next(long now) {
-        String query = "SELECT identity,fen FROM enrollment WHERE retry<=? ORDER BY retry,rowid LIMIT 1";
-        try (Cursor c = store.getReadableDatabase().rawQuery(query, new String[]{Long.toString(now)})) {
-            return c.moveToNext() ? new Task(c.getString(0), c.getString(1)) : null;
-        }
-    }
-
-    void failed(Task task, long now) {
-        store.getWritableDatabase().execSQL("UPDATE enrollment SET failed=1,retry=? WHERE identity=?",
-                now + 60_000, task.key());
-        status.put(task.key(), "failed");
-    }
-
-    void finish(String identity, String history) {
-        store.transaction(db -> {
-            db.execSQL("INSERT OR IGNORE INTO card_context SELECT identity,history FROM enrollment "
-                    + "WHERE identity=? AND history<>''", identity);
-            if (!history.isEmpty()) db.execSQL("INSERT OR IGNORE INTO card_context VALUES(?,?)", identity, history);
-            db.execSQL("DELETE FROM enrollment WHERE identity=?", identity);
-        });
-        status.put(identity, "added");
-    }
 }

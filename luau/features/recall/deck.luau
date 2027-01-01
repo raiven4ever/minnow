@@ -4,6 +4,7 @@ local Navigation = require("../navigation")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Recall = require("@minnow/recall")
+local manage = require("./manage")
 local settings = require("./settings/view")
 
 local function metric(label: string, value: number)
@@ -45,6 +46,7 @@ local function status(queue: Recall.Queue)
 end
 
 return function()
+    if manage.show() then return end
     local queue = Recall.queue()
     App.wake(queue.nextDue)
     UI.bar("Recall", App.back, function()
@@ -54,6 +56,15 @@ return function()
         end)
     end)
     summary(queue)
+    if queue.first then
+        UI.command("Review all", function()
+            manage.study("*", false)
+        end, { primary = true })
+    else
+        UI.command("Open library", Navigation.browse, { primary = true })
+    end
+    manage.resume()
+    manage.list(queue)
     UI.space()
     status(queue)
     UI.space()
@@ -62,10 +73,5 @@ return function()
     end, { detail = "History, suspension and deletion" })
     if queue.undo then
         UI.link("Undo last grade", Recall.undo)
-    end
-    if queue.first then
-        UI.command("Study now", Recall.next, { primary = true })
-    else
-        UI.command("Open library", Navigation.browse, { primary = true })
     end
 end

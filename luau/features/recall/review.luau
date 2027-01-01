@@ -7,7 +7,7 @@ local Recall = require("@minnow/recall")
 local function feedback(view: Recall.Review)
     local result = if view.correct then "Correct" else "Again"
     UI.title(`{result}  ·  {view.response}`)
-    UI.copy(`Patricia’s top move  ·  {view.best}`, 16, "ink")
+    UI.copy(`Best move  ·  {view.best}`, 16, "ink")
     UI.space()
     if view.graded then
         UI.copy("Review recorded. Undo to restore the schedule.", 15)
@@ -51,7 +51,13 @@ return function()
         movable = if view.white then "white" else "black",
     }))
     UI.space()
-    if view.response == "" then
+    if view.unavailable then
+        UI.notice("Your schedule is unchanged.", "Engine unavailable", true)
+        UI.command("Retry evaluation", Recall.retrySearch)
+    elseif view.submitted then
+        UI.copy("Checking your answer…")
+    elseif view.response == "" then
+        if view.pending then UI.copy("Evaluating…", 14) end
         UI.title("Find one move")
         UI.copy(`Play a {turn:lower()} piece.`, 15)
         UI.space()

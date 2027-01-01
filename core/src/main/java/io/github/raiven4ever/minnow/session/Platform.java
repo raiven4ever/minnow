@@ -8,6 +8,9 @@ import java.util.logging.Logger;
 
 interface PowerSource {
     default boolean charging() { return false; }
+    default DirectorySource directory() {
+        return (root, recursive) -> { throw new IOException("Directory access unavailable."); };
+    }
 }
 
 public interface Platform extends PowerSource {

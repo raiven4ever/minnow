@@ -10,7 +10,6 @@ import java.util.Optional;
 
 /** Controller-owned cursor. Played moves create new positions, leaving source history intact. */
 public final class AnalysisSession {
-    private static final int VISIBLE_PLIES = 6;
     private Line line;
     private Optional<Line> beforeTurnChange = Optional.empty();
 
@@ -69,17 +68,7 @@ public final class AnalysisSession {
         return "Return to " + line.source.get(line.split).san(line.source.get(line.split + 1).getLastMove());
     }
 
-    public String notation() {
-        StringBuilder text = new StringBuilder();
-        for (int i = Math.max(0, getIndex() - VISIBLE_PLIES); i < getIndex(); i++) {
-            Chess before = line.path.get(i);
-            if (text.length() > 0) text.append(' ');
-            if (before.isWhiteToMove()) text.append(before.getFullmoveNumber()).append(". ");
-            else if (text.length() == 0) text.append(before.getFullmoveNumber()).append("... ");
-            text.append(before.san(line.path.get(i + 1).getLastMove()));
-        }
-        return text.toString();
-    }
+    public String notation() { return RecentMoves.notation(line.path, getIndex()); }
 
     private static final class Line {
         private final List<Chess> source;

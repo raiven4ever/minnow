@@ -6,6 +6,7 @@ local Browser = require("./browser")
 local grid = require("./grid")
 local selection = require("./selection")
 local itemPage = require("./item")
+local Links = require("./links")
 local sort = require("./sort")
 local import = require("./import")
 
@@ -30,6 +31,18 @@ local function browse(browser: Browser.Browser)
         local tabs = { "Games", "Positions", "Collections" }
         UI.choices(tabs, table.find(tabs, browser.tab) or 1, function(index)
             browser.tab = tabs[index]
+        end)
+    end
+    if not browser.trash and not browser.selecting and (browser.tab == "Games" or browser.folder ~= "") then
+        local filters = { "", "Win", "Loss", "Draw", "WHITE", "BLACK" }
+        UI.field("Search games", browser.query, function(value) browser.query = value end, { inset = 20, fill = true })
+        UI.choices({ "All", "Wins", "Losses", "Draws" }, table.find({ "", "Win", "Loss", "Draw" }, browser.filter) or 1, function(i)
+            browser.filter = filters[i]
+        end)
+        UI.pair(if browser.filter == "WHITE" then "✓ White" else "As White", function()
+            browser.filter = if browser.filter == "WHITE" then "" else "WHITE"
+        end, if browser.filter == "BLACK" then "✓ Black" else "As Black", function()
+            browser.filter = if browser.filter == "BLACK" then "" else "BLACK"
         end)
     end
     if #browser.clip > 0 then
@@ -58,6 +71,8 @@ return function()
         UI.scroll(function()
             itemPage(browser, item)
         end)
+    elseif browser.linked then
+        UI.scroll(function() Links.view(function() browser.linked = false end, false) end)
     elseif browser.importing then
         UI.scroll(function()
             import(browser)

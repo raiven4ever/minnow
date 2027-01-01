@@ -8,6 +8,20 @@ import java.util.Map;
 import java.util.concurrent.*;
 
 public final class Windows implements Platform {
+    @Override public DirectorySource directory() {
+        return (folder, recursive) -> {
+            Path root = Path.of(folder);
+            if (!Files.isDirectory(root)) throw new IOException("Choose an accessible directory.");
+            try (var paths = Files.walk(root, recursive ? Integer.MAX_VALUE : 1)) {
+                return paths.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+                        && path.toString().toLowerCase(java.util.Locale.ROOT).endsWith(".pgn"))
+                        .map(path -> new DirectorySource.File(root.relativize(path).toString(),
+                                path.toFile().lastModified() + "/" + path.toFile().length(), () -> Files.newInputStream(path)))
+                        .toList();
+            }
+        };
+    }
+
     private interface Power extends com.sun.jna.win32.StdCallLibrary {
         Power API = com.sun.jna.Native.load("kernel32", Power.class);
         int GetSystemPowerStatus(byte[] status);

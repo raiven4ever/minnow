@@ -3,11 +3,13 @@ package io.github.raiven4ever.minnow.session;
 import static io.github.raiven4ever.minnow.session.Args.*;
 import io.github.raiven4ever.minnow.chess.BoardGeometry;
 import io.github.raiven4ever.minnow.chess.Chess;
+import io.github.raiven4ever.minnow.chess.Openings;
 import java.util.ArrayList;
 import java.util.List;
 
 final class BoardApi {
     BoardApi(Bindings sdk) {
+        sdk.query("board.phase", a -> io.github.raiven4ever.minnow.chess.GamePhase.classify(Chess.parse(a.text(1))).name());
         sdk.query("board.index", a -> BoardGeometry.index(a.text(1)));
         sdk.query("board.name", a -> Chess.square(BoardGeometry.display(a.n(1), true)));
         sdk.query("board.pieces", a -> BoardGeometry.placement(a.text(1)));
@@ -29,11 +31,16 @@ final class BoardApi {
                 "last", path(chess.getLastMove()), "moves", map(chess.legal(), BoardApi::path));
     }
 
-    static Object snapshot(TrainingController.Position p) {
+    static Object snapshot(TrainingController.Position p, Chess board) {
+        return snapshot(p, board, "");
+    }
+
+    static Object snapshot(TrainingController.Position p, Chess board, String fallback) {
+        String opening = Openings.identify(board);
         List<Integer> targets = new ArrayList<>();
         for (long bits = p.targets(); bits != 0; bits &= bits - 1)
             targets.add(Long.numberOfTrailingZeros(bits));
-        return dict("pieces", p.pieces(), "bottom", p.white(), "selected", p.selected(),
+        return dict("opening", opening.isEmpty() ? fallback : opening, "pieces", p.pieces(), "bottom", p.white(), "selected", p.selected(),
                 "targets", targets, "last", path(p.last()), "arrow", path(p.arrow()));
     }
 

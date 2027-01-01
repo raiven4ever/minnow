@@ -8,11 +8,11 @@ final class PhaseSelection {
     private PhaseSelection() {}
 
     static Entry select(PhasePool pool, boolean white, Random random) {
-        var eligible = pool.entries();
+        var eligible = pool.entries(true);
         eligible.removeIf(entry -> !pool.rules.accepts(entry.score(), white));
         if (eligible.isEmpty()) return null;
         int excluded = 0;
-        int limit = Math.min(Math.max(1, pool.rules.recent()), eligible.size() - 1);
+        int limit = Math.min(pool.rules.recent(), eligible.size() - 1);
         while (excluded < limit && eligible.get(excluded).played() != 0) excluded++;
         var chosen = weighted(eligible, excluded, random);
         pool.markPlayed(chosen);

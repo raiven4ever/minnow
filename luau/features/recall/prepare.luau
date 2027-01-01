@@ -4,18 +4,6 @@ local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Recall = require("@minnow/recall")
 
-local function progress(status: Recall.Status)
-    UI.title("Creating cards")
-    UI.copy("Patricia is checking the legal moves.", 15)
-    UI.space()
-    UI.progress(status.done / math.max(1, status.total), 20)
-    UI.move(`{status.done} of {status.total} positions ready`)
-    UI.space()
-    UI.notice("Each card saves the best move and other accepted moves. Reviews use these saved answers "
-        .. "without running Patricia.")
-    UI.link("Stop after current card", App.refresh)
-end
-
 local function failure(status: Recall.Status)
     UI.title(status.title)
     UI.copy(if status.white then "White to move" else "Black to move", 15)
@@ -34,7 +22,7 @@ return function()
     UI.preview(Board.still(status.fen), 190)
     UI.space()
     if App.status().busy then
-        progress(status)
+        UI.copy("Saving cards…")
     elseif App.status().message ~= "" then
         failure(status)
     else

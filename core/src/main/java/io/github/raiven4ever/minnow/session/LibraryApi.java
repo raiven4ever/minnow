@@ -22,7 +22,7 @@ final class LibraryApi {
         sdk.command("library.closeItem", a -> library.show(0));
         sdk.command("library.show", a -> library.show(a.id(1)));
         sdk.query("library.current", a -> item(data().find(screen().opened())));
-        sdk.query("library.query", a -> String.join(",", data().query(a.text(1), a.text(2), a.text(3))));
+        sdk.query("library.query", a -> String.join(",", data().query(a.text(1), a.text(2), a.text(3), a.text(4), a.text(5))));
         sdk.query("library.fetch", a -> map(ids(a), id -> item(data().find(id))));
         sdk.query("library.folders", a -> map(screen().data().collections(), name -> dict("name", name,
                 "count", data().items().stream().filter(i -> i.deleted() == 0 && i.collections().contains(name)).count())));
@@ -48,7 +48,7 @@ final class LibraryApi {
 
     static Object item(Library.Item item) {
         return item == null ? null : dict("id", Long.toString(item.id()), "title", item.title(),
-                "deleted", item.deleted() > 0, "game", item.game(), "collections", item.collections(),
+                "side", item.side(), "result", item.result(), "deleted", item.deleted() > 0, "game", item.game(), "collections", item.collections(),
                 "raw", item.raw(), FEN, item.fen(), "description", Screen.describe(item));
     }
 
@@ -67,7 +67,7 @@ final class LibraryApi {
             return fen.isEmpty() ? null : dict(FEN, fen, "white", Chess.parse(fen).isWhiteToMove());
         });
         sdk.command("library.save", a -> imports.save(a.flag(1), a.text(2), a.text(3), a.text(4),
-                LibraryController.ImportMode.valueOf(a.text(5).toUpperCase(Locale.ROOT))));
+                LibraryController.ImportMode.valueOf(a.text(5).toUpperCase(Locale.ROOT)), a.text(6)));
         sdk.query("library.duplicate", a -> item(data().find(screen().match())));
     }
 

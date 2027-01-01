@@ -17,6 +17,21 @@ public final class SettingsCheck {
         if (!ok) throw new AssertionError(message);
     }
 
+    static void enroll(DeckStore deck, String key, String fen, boolean bottom, long source) {
+        deck.store.transaction(db -> {
+            db.execSQL("INSERT INTO cards(identity,fen,bottom,answer) VALUES(?,?,?,'')", key, fen, bottom ? 1 : 0);
+            if (source != 0) deck.linked(key, source);
+        });
+    }
+
+    public static void seedCards(Platform host) {
+        try (var store = new Store(host)) {
+            Chess board = new Chess();
+            store.mistakes.capture(board, Evaluation.Grade.Blunder, GamePhase.OPENING);
+            store.mistakes.capture(board.play(board.resolve("d4")), Evaluation.Grade.Mistake, GamePhase.MIDDLEGAME);
+        }
+    }
+
     public static void seedQueue(Platform host) {
         try (var store = new Store(host)) {
             var library = new Library(store);
@@ -35,7 +50,7 @@ public final class SettingsCheck {
         check(bots.selected(Use.EVALUATION).kind() == Kind.TIME && bots.selected(Use.EVALUATION).budget() == 350, "legacy search");
         check(bots.require("maia3:Legacy", Use.PLAYER).maia(), "legacy bot");
         check(bots.choices(Use.RANDOM, false).stream().noneMatch(Bot::maia), "Chess960 compatibility");
-        check(bots.choices(Use.RECALL, false).stream().allMatch(Bot::prepares), "Recall compatibility");
+        check(bots.choices(Use.RECALL, false).stream().allMatch(bot -> !bot.maia()), "Recall compatibility");
         var quick = Bot.configured("quick", "Quick", Bot.Engine.STOCKFISH, 20, Kind.DEPTH, 4, 1, 16);
         bots.save(quick);
         bots.select(Use.ANALYST, quick.id());
@@ -49,6 +64,7 @@ public final class SettingsCheck {
         check(reopened.conflict("quick", null) != null, "in-use deletion");
         reopened.delete("maia3:Legacy");
         check(new Bots(host).find("maia3:Legacy") == null, "deleted legacy row");
+        CollectionCheck.run(host);
         windows(host);
         SurvivalQueueCheck.run(host);
         PhaseCheck.run(host);
@@ -88,6 +104,7 @@ public final class SettingsCheck {
     }
 
     public static void engines(Platform host) throws IOException {
+        LiveReviewCheck.run(host);
         PhaseEngineCheck.background(host);
         new PhaseEngineCheck(host).run();
         var bots = new Bots(host);
@@ -97,7 +114,7 @@ public final class SettingsCheck {
                 check(board.legal().contains(engines.move(board, bots.selected(role))), role.name());
         }
         try (var player = new PlayerEngine(host.executable("patricia"))) {
-            check(!player.prepare(board, bots.selected(Use.RECALL)).snapshot().isEmpty(), "Recall");
+            check(board.legal().contains(player.play(board, bots.require("starter-patricia", Use.RECALL))), "Patricia");
         }
     }
 }

@@ -261,6 +261,8 @@ end
 function ui.board(board: Board.Spec)
     frame.set("board", Board.withDrawing(board))
     emit("board", { primary = true })
+    local opening = board.position.opening
+    if opening and opening ~= "" then ui.copy(opening, 14, "muted") end
 end
 
 function ui.preview(board: Board.Spec, size: number?)

@@ -4,6 +4,7 @@ local frame = require("./frame")
 
 export type Path = { from: number, to: number, uci: string? }
 export type Position = {
+    opening: string?,
     pieces: string?,
     fen: string?,
     bottom: boolean?,
@@ -48,6 +49,7 @@ export type Spec = {
 }
 
 local board = {
+    phase = bridge.bind("board.phase") :: (string) -> string,
     index = bridge.bind("board.index") :: (string) -> number,
     name = bridge.bind("board.name") :: (number) -> string,
     pieces = bridge.bind("board.pieces") :: (string) -> string,

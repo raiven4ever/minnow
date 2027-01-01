@@ -34,7 +34,7 @@ public class SyncTest {
             long item = a.add(false, fen, "A", "White", 0);
             assertEquals(item, b.add(false, fen, "B", "Black", 0));
             DeckStore deck = new DeckStore(first.store);
-            deck.enroll("card", fen, true, "e2e4", item);
+            SettingsCheck.enroll(deck, "card", fen, true, item);
             deck.grade(deck.load().cards().get(0), Schedule.Grade.GOOD, 1, 50);
             first.send(second);
             second.send(first);
@@ -141,7 +141,7 @@ public class SyncTest {
             phone.store.training.resumeItem(id, true);
             DeckStore a = new DeckStore(phone.store);
             DeckStore b = new DeckStore(pc.store);
-            a.enroll("one", fen, true, "e2e4", id);
+            SettingsCheck.enroll(a, "one", fen, true, id);
             phone.send(pc);
             phone.store.getWritableDatabase().execSQL("UPDATE exercises SET outcome='Target reached'");
             a.grade(a.load().cards().get(0), Schedule.Grade.GOOD, 1, 400);

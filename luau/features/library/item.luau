@@ -33,11 +33,13 @@ local function actions(item: Library.Item, setup: () -> ())
     UI.pair("Analyze", function()
         Library.analyze(item.id)
     end, "Survive", setup)
+    if item.id:sub(1, 1) ~= "-" then
     UI.command(if item.game then "Play from a move" else "Play from here", function()
         App.prepare(function()
             Play.source(item.id, false, -1, "")
         end)
     end)
+    end
     UI.command(if item.game then "Add game to Recall" else "Add position to Recall", function()
         Recall.prepare({ item.id }, true)
     end)
@@ -62,7 +64,7 @@ return function(browser: Browser.Browser, item: Library.Item)
         if item.game then
             UI.export(item.raw)
         end
-        if not item.deleted then
+        if not item.deleted and item.id:sub(1, 1) ~= "-" then
             UI.link(if state.editing then "Done" else "Edit", function()
                 state.editing = not state.editing
             end)
@@ -72,6 +74,7 @@ return function(browser: Browser.Browser, item: Library.Item)
         edit(browser, item)
     end
     UI.preview(Board.still(item.fen), if item.game then 220 else 266)
+    if item.id:sub(1, 1) == "-" then UI.copy("Linked game · Read only. Survival retains a personal training copy.", 14) end
     local detail = item.description
     if item.deleted then
         UI.copy(detail)

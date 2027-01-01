@@ -26,7 +26,9 @@ public final class LibraryController {
             }
             if (!item.game()) return Chess.parse(item.fen()).isWhiteToMove() ? "White to move" : "Black to move";
             int moves = item.moves();
-            return moves + (moves == 1 ? " move" : " moves");
+            String side = "WHITE".equals(item.side()) ? "White" : "Black";
+            String result = item.result().isEmpty() ? "" : " · " + item.result();
+            return moves + (moves == 1 ? " move" : " moves") + (item.side().isEmpty() ? "" : " · " + side + result);
         }
     }
     private record Result(Library.Data data, long match, long opened, String input) {}
@@ -72,6 +74,10 @@ public final class LibraryController {
 
     void open(long id) {
         close();
+        if (id < 0) {
+            imports.linked(-id, false);
+            return;
+        }
         state = new Screen(CLOSED.data, "", "", 0, id, false);
         Optional<Document> opening = imports.queued;
         imports.queued = Optional.empty();
@@ -91,6 +97,25 @@ public final class LibraryController {
     enum ImportMode { CHECK, REUSE, COPY }
 
     public final class Imports {
+        void linked(long id, boolean copy) {
+            run(ticket -> {
+                var store = host.practice.store;
+                var rules = io.github.raiven4ever.minnow.chess.PlayerIdentity.rules(CatalogApi.read(store.workspace, "identities"));
+                var item = LinkCache.item(store.getReadableDatabase(), id, rules);
+                var data = storage.load();
+                if (copy) {
+                    long created = storage.add(true, item.raw(), item.title(), "", 0);
+                    return new Result(storage.load(), 0, created, "");
+                }
+                var items = new java.util.ArrayList<>(data.items());
+                items.add(item);
+                var setups = new java.util.concurrent.ConcurrentHashMap<>(data.setups());
+                long personal = storage.match(true, item.raw());
+                if (setups.containsKey(personal)) setups.put(item.id(), setups.get(personal));
+                return new Result(new Library.Data(items, data.collections(), setups), 0, item.id(), "");
+            });
+        }
+
         private boolean requested;
         private Imports() {}
         private Optional<Document> queued = Optional.empty();
@@ -112,12 +137,13 @@ public final class LibraryController {
             render(new Screen(state.data, "", "", state.match, state.opened, state.busy));
         }
 
-        void save(boolean game, String raw, String title, String collection, ImportMode mode) {
+        void save(boolean game, String raw, String title, String collection, ImportMode mode, String side) {
             long reuse = mode == ImportMode.REUSE ? state.match : 0;
             if (mode == ImportMode.REUSE && reuse == 0) throw new IllegalArgumentException("Missing duplicate");
             run(ticket -> {
                 long match = mode == ImportMode.CHECK ? storage.match(game, raw) : 0;
                 long id = match == 0 ? storage.add(game, raw, title, collection, reuse) : 0;
+                if (id > 0 && game && side != null && !side.isEmpty()) GameSources.choose(host.practice.store.getWritableDatabase(), id, side);
                 return new Result(storage.load(), match, id, "");
             });
         }
@@ -127,7 +153,7 @@ public final class LibraryController {
         render(new Screen(state.data, "", "", 0, item.id(), true));
         jobs.work(ticket -> item.game() ? new AnalysisSession(new Pgn(item.raw()))
                 : new AnalysisSession(Chess.parse(item.fen())),
-                session -> host.attempts.openStudy(session, item.id()));
+                session -> host.attempts.openStudy(session, item.id(), !"BLACK".equals(item.side())));
     }
 
     void update(Consumer<Library> action, long opened) {

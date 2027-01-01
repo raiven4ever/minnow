@@ -69,12 +69,6 @@ local function transition(tag: string): boolean
         else
             App.refresh()
         end
-    elseif tag == "pgn" then
-        local identified = Survival.players().identified
-        if identified == nil then
-            return false
-        end
-        Survival.analyze(identified, false)
     elseif tag == "finished" then
         App.refreshWithMessage(App.status().message)
     else

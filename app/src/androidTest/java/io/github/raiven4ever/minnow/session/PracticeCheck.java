@@ -113,11 +113,10 @@ final class PracticeCheck {
         Chess board = new Chess();
         String fen = board.fen();
         String key = LibraryEntry.parse(false, fen).key();
-        try (PlayerEngine engine = new PlayerEngine(context.getApplicationInfo().nativeLibraryDir + "/libpatricia.so")) {
-            deck.enroll(key, fen, false, engine.prepare(board).snapshot(), 0);
-        }
+        SettingsCheck.enroll(deck, key, fen, false, 0);
         Recall.Card first = deck.load().cards().get(0);
-        require(!first.bottom() && RecallAnswers.restore(board, first.answer()).isPresent(), "Invalid saved solution");
+        require(!first.bottom() && first.fen().equals(fen), "Invalid saved position");
+        verifyCard(context, board);
         deck.grade(first, Schedule.Grade.GOOD, 42, 500);
         Recall.Deck before = deck.load();
         Library library = new Library(store);
@@ -145,8 +144,10 @@ final class PracticeCheck {
 
     private static void verifyCard(Context context, Chess board) throws IOException {
         try (PlayerEngine engine = new PlayerEngine(context.getApplicationInfo().nativeLibraryDir + "/libpatricia.so")) {
-            String saved = engine.prepare(board).snapshot();
-            require(RecallAnswers.restore(board, saved).isPresent(), "Invalid PGN card");
+            var profile = io.github.raiven4ever.minnow.training.Bot.configured("test", "Patricia",
+                    io.github.raiven4ever.minnow.training.Bot.Engine.PATRICIA, 21,
+                    io.github.raiven4ever.minnow.engine.SearchLimit.Kind.DEPTH, 6, 1, 32);
+            require(board.legal().contains(engine.play(board, profile)), "Invalid live answer");
         }
     }
 

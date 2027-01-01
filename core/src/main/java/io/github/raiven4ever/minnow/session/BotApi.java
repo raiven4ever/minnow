@@ -15,6 +15,7 @@ final class BotApi {
         practice = sdk.practice;
         bots = practice.bots;
         sdk.query("bots.list", a -> list(Use.valueOf(a.text(1)), a.text(2), a.flag(3)));
+        sdk.query("bots.exists", a -> bots.find(a.text(1)) != null);
         sdk.query("bots.get", a -> bot(bots.require(a.text(1), Use.ALL)));
         sdk.query("bots.draft", a -> draft(bots.require(a.text(1), Use.ALL)));
         sdk.query("bots.error", a -> error(a));

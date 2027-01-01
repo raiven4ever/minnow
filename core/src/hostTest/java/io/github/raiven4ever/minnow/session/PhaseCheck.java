@@ -21,6 +21,7 @@ final class PhaseCheck {
     }
 
     static void run(Platform host) {
+        DerivedCheck.run(host);
         String path = "phase-" + java.util.UUID.randomUUID() + ".db";
         migrate(host, path);
         try (var store = new Store(host, path)) {
@@ -35,7 +36,7 @@ final class PhaseCheck {
             check(!resumed.practice().white() && resumed.phase() == Survival.Phase.PLAYER, "random side across restart");
             check(resumed.line().equals("e2e4"), "phase line persisted");
             var pool = store.pool(ENDGAME);
-            check(pool.locked() && pool.entries().size() == 1 && pool.entries().get(0).played() > 0, "history");
+            check(pool.locked() && pool.entries(false).size() == 1 && pool.entries(false).get(0).played() > 0, "history");
             recover(store);
         }
         try (var store = new Store(host, null)) {
@@ -69,7 +70,7 @@ final class PhaseCheck {
         try {
             pool.admit(position, MANUAL, 0);
             throw new AssertionError("locked insertion");
-        } catch (IllegalArgumentException expected) { check(pool.entries().isEmpty(), "locked"); }
+        } catch (IllegalArgumentException expected) { check(pool.entries(false).isEmpty(), "locked"); }
         check(!pool.admit(position, GENERATED, 151), "cap");
         check(pool.admit(position, GENERATED, 10), "automatic");
         check(!pool.admit(Chess.parse(END.replace("0 1", "4 19")), PLAYER, 0), "counter deduplication");
@@ -80,13 +81,13 @@ final class PhaseCheck {
         String first = PhaseSelection.select(pool, true, random).key();
         check(!first.equals(PhaseSelection.select(pool, true, random).key()), "recent exclusion");
         pool.remove(PoolSchema.key(position));
-        check(pool.entries().size() == 1, "manual removal");
+        check(pool.entries(false).size() == 1, "manual removal");
         pool.admit(position, MANUAL, 10);
         pool.lock(true);
-        for (var row : pool.entries()) {
+        for (var row : pool.entries(false)) {
             for (int i = 0; i < 3; i++) pool.record(row.key(), true);
         }
-        check(pool.entries().size() == 1 && pool.entries().get(0).origin() == MANUAL, "retirement");
+        check(pool.entries(false).size() == 1 && pool.entries(false).get(0).origin() == MANUAL, "retirement");
         check(PhaseSelection.select(pool, true, random) != null, "small pool relaxation");
     }
 
@@ -98,27 +99,22 @@ final class PhaseCheck {
         store.queue.options.edit().putBoolean("autoRecallInaccuracy", false).apply();
         check(!store.mistakes.accepts(Evaluation.Grade.Inaccuracy), "independent grade");
         store.queue.options.edit().putBoolean("autoRecall", false).apply();
-        store.mistakes.capture(board, Evaluation.Grade.Blunder);
-        check(store.mistakes.next(0) == null, "manual only");
+        store.mistakes.capture(board, Evaluation.Grade.Blunder, null);
+        check(new DeckStore(store).load().cards().isEmpty(), "manual only");
         store.queue.options.edit().putBoolean("autoRecall", true).putBoolean("autoRecallInaccuracy", true).apply();
-        store.mistakes.capture(board, Evaluation.Grade.Mistake);
-        store.mistakes.capture(board, Evaluation.Grade.Blunder);
-        var task = store.mistakes.next(0);
-        check(task.fen().equals(board.fen()) && task.fen().contains(" b KQkq e3 "), "exact pre-move FEN");
-        store.mistakes.failed(task, 0);
-        check(store.mistakes.next(1) == null, "retry delay");
+        store.mistakes.capture(board, Evaluation.Grade.Mistake, null);
+        store.mistakes.capture(board, Evaluation.Grade.Blunder, null);
+        var saved = new DeckStore(store).load().cards();
+        check(saved.size() == 1 && saved.get(0).fen().equals(board.fen()) && board.fen().contains(" b KQkq e3 "), "exact pre-move FEN");
     }
 
     private static void recover(Store store) {
-        var task = store.mistakes.next(61_000);
         var deck = new DeckStore(store);
-        deck.enroll(task.key(), task.fen(), false, "e7e5", 0);
-        store.mistakes.finish(task.key(), "");
         var card = deck.load().cards().get(0);
         deck.grade(card, Schedule.Grade.GOOD, 1, 10);
         var saved = deck.load().cards().get(0);
-        store.mistakes.capture(Chess.parse(task.fen()), Evaluation.Grade.Inaccuracy);
-        check(store.mistakes.next(Long.MAX_VALUE) == null, "no duplicate task");
+        store.mistakes.capture(Chess.parse(card.fen()), Evaluation.Grade.Inaccuracy, null);
+        check(deck.load().cards().size() == 1, "no duplicate task");
         check(saved.equals(deck.load().cards().get(0)), "schedule preserved");
         check(deck.load().sources().get(card.id()).title().contains("e4"), "context preserved");
     }
@@ -134,7 +130,7 @@ final class PhaseCheck {
         check(pool.rules.equals(small) && store.pool(MIDDLEGAME).rules.equals(PoolRules.DEFAULT), "independent settings");
         check(!pool.admit(Chess.parse(END), GENERATED, 10), "maximum");
         check(!pool.needsMaterial(), "full automatic pool");
-        pool.record(pool.entries().get(0).key(), true);
+        pool.record(pool.entries(false).get(0).key(), true);
         check(pool.needsMaterial(), "request fresh material on success");
         edit = prefs.edit().putBoolean("generate", true).putBoolean("charging", false);
         PoolRules.DEFAULT.save(edit, ENDGAME);
@@ -151,7 +147,7 @@ final class PhaseCheck {
         var move = start.resolve("a1a8");
         var failed = game.submit(move, new Evaluation(move, null, null, Evaluation.Grade.Mistake, 0));
         var source = new SelfPlay.Source() {
-            @Override public Chess.Move move(Chess board) { throw new AssertionError("Unexpected simulation"); }
+            @Override public Chess.Move move(Chess board, java.util.function.BooleanSupplier available) { throw new AssertionError("Unexpected simulation"); }
             @Override public Evaluation.Score evaluate(Chess board) { return new Evaluation.Score(false, 12); }
         };
         var worker = new SelfPlay(store, source);
@@ -160,21 +156,21 @@ final class PhaseCheck {
         var passed = game.submit(move, new Evaluation(move, null, null, Evaluation.Grade.Best, 100));
         store.phases.capture(game, passed);
         check(worker.contributed(ENDGAME, () -> true), "player candidate");
-        check(pool.entries().get(0).origin() == PLAYER, "player provenance");
+        check(pool.entries(false).get(0).origin() == PLAYER, "player provenance");
         check(pool.admit(Chess.parse(OTHER), GENERATED, 15), "automatic addition");
         pool.lock(false);
         pool.admit(Chess.parse(END), MANUAL, 0);
         var limit = new PoolRules(1, 1, 2, 5, 1, 150, PoolRules.Advantage.ANY);
         PoolSchema.reconcile(store.getWritableDatabase(), ENDGAME, limit);
-        check(pool.automatic() == 1 && pool.entries().size() == 2, "manual positions exempt");
+        check(pool.automatic() == 1 && pool.entries(false).size() == 2, "manual positions exempt");
         PoolSchema.reconcile(store.getWritableDatabase(), ENDGAME, PoolRules.DEFAULT);
-        check(pool.automatic() == 2 && pool.entries().size() == 3, "parked history restored");
+        check(pool.automatic() == 2 && pool.entries(false).size() == 3, "parked history restored");
     }
 
     private static void selfPlay(Store store) throws IOException {
         var moves = new Random(23);
         var source = new SelfPlay.Source() {
-            @Override public Chess.Move move(Chess board) {
+            @Override public Chess.Move move(Chess board, java.util.function.BooleanSupplier available) {
                 var legal = board.legal();
                 return legal.get(moves.nextInt(legal.size()));
             }
@@ -184,14 +180,14 @@ final class PhaseCheck {
         try {
             match.step(() -> false, null);
             throw new AssertionError("active training ignored");
-        } catch (CancellationException expected) { check(store.pool(MIDDLEGAME).entries().isEmpty(), "cancelled"); }
+        } catch (CancellationException expected) { check(store.pool(MIDDLEGAME).entries(false).isEmpty(), "cancelled"); }
         while (match.step(() -> true, null)) {
-            check(store.pool(MIDDLEGAME).entries().size() <= 1, "first transition only");
+            check(store.pool(MIDDLEGAME).entries(false).size() <= 1, "first transition only");
         }
         for (GamePhase phase : new GamePhase[]{MIDDLEGAME, ENDGAME}) {
             var pool = store.pool(phase);
-            check(pool.entries().size() == 1, "self-play " + phase);
-            check(GamePhase.classify(Chess.parse(pool.entries().get(0).fen())) == phase, "admission");
+            check(pool.entries(false).size() == 1, "self-play " + phase);
+            check(GamePhase.classify(Chess.parse(pool.entries(false).get(0).fen())) == phase, "admission");
         }
     }
 }

@@ -10,9 +10,9 @@ Choose a phase to practice without a streak target.
 
 | Mode | Start | Goal |
 | --- | --- | --- |
-| Opening | Standard starting position | Reach the middlegame |
-| Middlegame | Eligible saved middlegame | Reach the endgame |
-| Endgame | Eligible saved endgame | Win or draw |
+| Opening | Standard start or named opening | Reach the middlegame |
+| Middlegame | Generated or game-derived middlegame | Reach the endgame |
+| Endgame | Generated or game-derived endgame | Win or draw |
 
 Stockfish grades your move before a phase transition counts. Either player can cross a boundary. A game that ends early shows the actual chess result. A rejected move leaves the pre-move position available for review, **Analyze blunder**, and **Restart**. Your accepted move count is informational.
 
@@ -38,7 +38,7 @@ Balanced means within half a pawn. Winning means more than half a pawn ahead, Lo
 
 ## Material and resource use
 
-Two equally rated Maia players at 1800 use stochastic replies with temperature 1. The first entry into each phase is eligible once per simulated game. A single game can supply both pools. Successful phase crossings during your own Survival games also become candidates. On demand, Minnow checks waiting positions from your play before simulating a game. Stockfish checks candidates with a 12,000-node search before admission. Terminal boards, unsuitable scores, missing evaluations and duplicate positions are skipped.
+By default, two equally rated Maia players at 1800 use stochastic replies with temperature 1. The first entry into each phase is eligible once per simulated game. A single game can supply both pools. Successful phase crossings during your own Survival games also become candidates. On demand, Minnow checks waiting positions from your play before simulating a game. Stockfish checks candidates with a 12,000-node search before admission. Terminal boards, unsuitable scores, missing evaluations and duplicate positions are skipped.
 
 Background generation and **Only while charging** start enabled. The idle worker runs on Home while Minnow is visible, yielding between moves, and pauses for active play and analysis. It waits 350 ms between steps and rests for a minute after 480 steps. A simulated game stops after 240 plies at most. Opening an empty collection or requesting practice without an eligible position can run on demand even on battery. A request tries at most 12 games. Leave the screen to cancel. No service runs after you close Minnow.
 
@@ -46,7 +46,7 @@ Background generation and **Only while charging** start enabled. The idle worker
 
 **Settings → Survival / Recall** starts with automatic enrollment and all three grades enabled. Inaccuracies, mistakes and blunders are independent switches. These choices do not change the Survival move filter, grading or failure rules. Disable automatic enrollment to require manual additions for future mistakes.
 
-The queue stores the exact board before a graded human mistake, including side to move, castling, en passant and available move context. **Queued for Recall**, **Added to Recall** and a retry message report progress without a dialog. Patricia calculates solutions using the configured Recall profile. A canceled search stays queued. Failed searches retry after a delay when resources are available. Existing cards keep their answers, review dates and FSRS history.
+Minnow saves the pre-move board and available history immediately. Opening, Middlegame and Endgame mistakes use their training mode. Ordinary play uses board classification. The selected Recall profile evaluates the position during review. Existing schedules survive duplicate enrollment.
 
 **Add shown position to Recall** previews one board without a color picker. During blunder review this is the position before the rejected move. **Add game to Recall** accepts White, Black or Both and prepares each playable turn for the chosen sides. The original game move is not treated as the answer.
 
@@ -56,4 +56,4 @@ The shared strict Luau slices compose screens, search results, setup, navigation
 
 The Java SDK follows [Lichess scalachess Divider](https://github.com/lichess-org/scalachess/blob/master/core/src/main/scala/Divider.scala). GamePhase examines each ply. It counts knights, bishops, rooks and queens. At six or fewer the game is in the endgame. Otherwise the middlegame starts at ten or fewer, fewer than four friendly pieces on either home rank, or a mixedness score above 150. Mixedness sums the color and rank contributions of the 49 overlapping two-by-two regions. Once a phase starts the timeline cannot go backwards.
 
-Schema 9 extends existing games with local setup fields and adds phase membership, selection history, saved phase runs, candidate work, pending enrollments and card context. The existing sync protocol continues to exchange Library games and positions, completed Recall cards and review history. Phase material, local preferences, overrides, context and outstanding work stay on the device. Enrollment and self-play share the serial database and engine worker. The idle scheduler cancels Patricia on interruption and checks generation ownership between moves and searches.
+Schema 10 upgrades schema 9 phase runs and material, migrates pending enrollments and adds local collection caches. See [personal training](PERSONAL_TRAINING.md) for migration details.

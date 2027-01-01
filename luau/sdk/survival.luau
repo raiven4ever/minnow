@@ -1,8 +1,10 @@
 --!strict
 local Surface = require("./board")
-local bind = require("./bridge").bind
+local bridge = require("./bridge")
+local bind = bridge.bind
+local frame = require("./frame")
 
-type Players = { identified: boolean?, saved: string?, white: string, black: string }
+type Players = { raw: string, identified: boolean?, saved: string?, white: string, black: string }
 type Progress = { player: string, done: number, total: number }
 export type Entry = { id: string, title: string, white: boolean, pending: number, target: string }
 export type Session = {
@@ -36,9 +38,20 @@ export type Session = {
     source: string?,
 }
 
+export type Config = {
+    source: string, color: string, advantage: string, white: string, black: string,
+    position: string, specific: string, preference: string, collection: string, link: string, method: string,
+    strategy: string, inherit: boolean, grades: {[string]: boolean}, half: string, exclude: string,
+    generate: boolean, charging: boolean,
+}
+
 return {
+    configured = function(phase: string, values: Config, accepted: () -> ())
+        bridge.call("training.configured", phase, values, frame.register(accepted, true))
+    end,
     open = bind("training.open") :: () -> (),
     menu = bind("training.menu") :: () -> { saved: {string}, pending: number },
+    opening = bind("training.opening") :: (string, string) -> (),
     startPhase = bind("training.start") :: (string, string) -> (),
     resumePhase = bind("training.resume") :: (string) -> (),
     repeatPhase = bind("training.repeat") :: (boolean) -> (),
@@ -60,7 +73,7 @@ return {
     import = bind("survival.import") :: (string) -> (),
     players = bind("survival.players") :: () -> Players,
     progress = bind("survival.progress") :: () -> Progress,
-    analyze = bind("survival.analyze") :: (boolean, boolean) -> (),
+    analyze = bind("survival.analyze") :: (boolean, string) -> (),
     session = bind("survival.session") :: () -> Session,
     tap = bind("survival.tap") :: (number) -> (),
     promote = bind("survival.promote") :: (number) -> (),

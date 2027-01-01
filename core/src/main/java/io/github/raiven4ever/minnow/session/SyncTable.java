@@ -60,6 +60,7 @@ enum SyncTable {
             if (parent == null) row.put(column, value);
             else row.put(column, resolve(db, parent, value));
         }
+        if (this == cards) row.put("answer", "");
         if (this == games && values.get(2) != null && values.get(2).startsWith("library:"))
             row.put("identity", "library:" + row.get("item") + ":" + "1".equals(values.get(4)));
         return row;

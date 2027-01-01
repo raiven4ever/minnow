@@ -13,6 +13,7 @@ export type Draft = {
 
 local bots = {
     list = bind("bots.list") :: (Use, string, boolean) -> {Bot},
+    exists = bind("bots.exists") :: (string) -> boolean,
     get = bind("bots.get") :: (string) -> Bot,
     draft = bind("bots.draft") :: (string) -> Draft,
     error = bind("bots.error") :: (Draft, Use, {[string]: string}) -> string?,

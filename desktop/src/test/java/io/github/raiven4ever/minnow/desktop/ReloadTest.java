@@ -118,6 +118,123 @@ public class ReloadTest {
         }
     }
 
+    @Test public void deckHierarchyAndCardMoves() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        var platform = new Windows(temp.newFolder("decks").toPath(), Path.of("."));
+        SettingsCheck.seedCards(platform);
+        var active = new java.util.concurrent.atomic.AtomicReference<Workspace>();
+        var controller = new TrainingController(platform, state -> active.get().update(state));
+        try (var launcher = new Lute.Launcher();
+             var runtime = new Workspace(new Bindings(controller, true), launcher, frames::add, errors::add)) {
+            active.set(runtime);
+            var bundle = FeatureBundle.load(DesktopFeatures.packaged());
+            EventQueue.invokeAndWait(() -> {
+                runtime.update(new TrainingController.Home("", 0, controller.practice.recall.getDeck(), null, null));
+                runtime.load(bundle);
+            });
+            click(runtime, await("Play Standard"), "Recall");
+            var decks = await("Create deck");
+            for (var name : List.of("Opening", "Middlegame", "Endgame", "Games", "Review all"))
+                assertTrue(name, event(decks.data(), name) > 0);
+            var before = controller.practice.recall.getDeck();
+            click(runtime, decks, "Opening");
+            click(runtime, await("Create subdeck"), "Create subdeck");
+            var editor = await("Save deck");
+            EventQueue.invokeAndWait(() -> runtime.send(event(editor.data(), "Deck name"), "Sicilian"));
+            click(runtime, await("Sicilian"), "Save deck");
+            var tree = await("Collapse Opening");
+            assertTrue(tree.data().toString().contains("Sicilian"));
+            click(runtime, tree, "Opening");
+            click(runtime, await("Move deck"), "Move deck");
+            var picker = await("Top level");
+            assertFalse(picker.data().toString().contains("Sicilian"));
+            EventQueue.invokeAndWait(() -> runtime.send(((Number) picker.data().get("back")).intValue(), null));
+            click(runtime, await("Browse cards"), "Browse cards");
+            click(runtime, await("Move selected cards"), "Puzzle 1");
+            click(runtime, await("Selected"), "Move selected cards");
+            click(runtime, await("Choose deck"), "    Sicilian");
+            click(runtime, await("Collapse Opening"), "Opening");
+            assertTrue(event(await("Review with subdecks").data(), "Review with subdecks") > 0);
+            assertEquals(before.cards(), controller.practice.recall.getDeck().cards());
+            assertEquals(before.events(), controller.practice.recall.getDeck().events());
+            assertTrue(errors.toString(), errors.isEmpty());
+        } finally {
+            controller.close();
+            platform.shutdown();
+        }
+    }
+
+    @Test public void practiceSourceAndUnavailableGames() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        var platform = new Windows(temp.newFolder("config").toPath(), Path.of("."));
+        var active = new java.util.concurrent.atomic.AtomicReference<Workspace>();
+        var controller = new TrainingController(platform, state -> active.get().update(state));
+        try (var launcher = new Lute.Launcher();
+             var runtime = new Workspace(new Bindings(controller, true), launcher, frames::add, errors::add)) {
+            active.set(runtime);
+            var bundle = FeatureBundle.load(DesktopFeatures.packaged());
+            EventQueue.invokeAndWait(() -> {
+                runtime.update(new TrainingController.Home("", 0, controller.practice.recall.getDeck(), null, null));
+                runtime.load(bundle);
+            });
+            click(runtime, await("Play Standard"), "Survive");
+            click(runtime, await("Phase practice"), "Middlegame");
+            var config = await("White engine");
+            assertTrue(event(config.data(), "Black engine") > 0);
+            int source = event(config.data(), "From games");
+            EventQueue.invokeAndWait(() -> runtime.send(source, 2));
+            var from = await("Exclude recent games");
+            assertTrue(from.data().toString().contains("Original"));
+            click(runtime, from, "Start practice");
+            click(runtime, await("No playable game matches"), "Change practice configuration");
+            assertTrue(await("Exclude recent games").data().toString().contains("Phase transition"));
+            assertTrue(errors.toString(), errors.isEmpty());
+        } finally {
+            controller.close();
+            platform.shutdown();
+        }
+    }
+
+    @Test public void pinnedOpeningSurvivesProcessRestart() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        var path = temp.newFolder("pins").toPath();
+        pin(path, false);
+        frames.clear();
+        pin(path, true);
+    }
+
+    private void pin(Path path, boolean saved) throws Exception {
+        var platform = new Windows(path, Path.of("."));
+        var active = new java.util.concurrent.atomic.AtomicReference<Workspace>();
+        var controller = new TrainingController(platform, state -> active.get().update(state));
+        try (var launcher = new Lute.Launcher();
+             var runtime = new Workspace(new Bindings(controller, true), launcher, frames::add, errors::add)) {
+            active.set(runtime);
+            var bundle = FeatureBundle.load(DesktopFeatures.packaged());
+            EventQueue.invokeAndWait(() -> {
+                runtime.update(new TrainingController.Home("", 0, controller.practice.recall.getDeck(), null, null));
+                runtime.load(bundle);
+            });
+            click(runtime, await("Play Standard"), "Survive");
+            click(runtime, await("Phase practice"), "Opening");
+            var catalog = await("Standard starting position");
+            if (!saved) {
+                int field = event(catalog.data(), "Search openings, ECO or moves");
+                EventQueue.invokeAndWait(() -> runtime.send(field, "Italian Game"));
+                catalog = await("Italian Game");
+            } else {
+                assertTrue(catalog.data().toString().contains("Pinned"));
+            }
+            click(runtime, catalog, "Italian Game");
+            if (!saved) click(runtime, await("Pin opening"), "Pin opening");
+            assertTrue(await("Unpin").data().toString().contains("C50"));
+            assertTrue(errors.toString(), errors.isEmpty());
+        } finally {
+            controller.close();
+            platform.shutdown();
+        }
+    }
+
     @Test public void searchSettingsAndStartPhase() throws Exception {
         Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
         var platform = new Windows(temp.newFolder("phase").toPath(), Path.of("."));
@@ -149,6 +266,9 @@ public class ReloadTest {
             for (String option : List.of("From a game", "From a position", "Opening", "Middlegame", "Endgame"))
                 assertTrue(option, event(menu.data(), option) > 0);
             click(runtime, menu, "Opening");
+            var catalog = await("Standard starting position");
+            assertTrue(event(catalog.data(), "Search openings, ECO or moves") > 0);
+            click(runtime, catalog, "Standard starting position");
             var opening = await("Reach the middlegame");
             assertFalse(opening.data().toString().contains("Survival target"));
             click(runtime, opening, "Done");
@@ -323,7 +443,7 @@ public class ReloadTest {
 
     private static int event(Map<?,?> node, String label) {
         if (label.equals(node.get("second"))) return ((Number) node.get("other")).intValue();
-        if ("Frozen".equals(label) && node.get("options") instanceof List<?> options && options.contains(label)) return ((Number) node.get("event")).intValue();
+        if (("Frozen".equals(label) || "From games".equals(label)) && node.get("options") instanceof List<?> options && options.contains(label)) return ((Number) node.get("event")).intValue();
         if (label.equals(node.get("text")) && node.get("event") instanceof Number) return ((Number) node.get("event")).intValue();
         if (node.get("children") instanceof List<?> children) for (Object child : children) {
             int event = event((Map<?,?>) child, label);

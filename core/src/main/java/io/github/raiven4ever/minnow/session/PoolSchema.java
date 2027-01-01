@@ -26,6 +26,22 @@ final class PoolSchema {
                 rules.maximum(), phase.name());
     }
 
+    // Reuse compatible material first. Never evict manual positions or reactivate retired rows.
+    static void prioritize(Database db, GamePhase phase, PoolRules rules, String recipe) {
+        db.execSQL("UPDATE phase_positions SET active=CASE WHEN identity IN "
+                + "(SELECT identity FROM phase_positions WHERE phase=? AND active<>0 AND origin<>'MANUAL' "
+                + "AND abs(cp)<=? ORDER BY recipe=? DESC,active=1 DESC,played DESC,rowid DESC LIMIT ?) THEN 1 ELSE 2 END "
+                + "WHERE phase=? AND active<>0 AND origin<>'MANUAL'", phase.name(), rules.cap(), recipe,
+                rules.maximum(), phase.name());
+    }
+
+    static boolean reserve(Database db, GamePhase phase, String recipe) {
+        db.execSQL("UPDATE phase_positions SET active=2 WHERE identity=(SELECT identity FROM phase_positions "
+                + "WHERE phase=? AND active=1 AND origin='GENERATED' AND recipe<>? ORDER BY played,rowid LIMIT 1)",
+                phase.name(), recipe);
+        return DatabaseUtils.changed(db);
+    }
+
     static String key(Chess board) {
         String fen = board.fen();
         return fen.substring(0, fen.lastIndexOf(' ', fen.lastIndexOf(' ') - 1));

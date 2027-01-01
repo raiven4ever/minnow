@@ -4,6 +4,7 @@ local bind = bridge.bind
 local frame = require("./frame")
 
 export type Item = {
+    side: string, result: string,
     id: string,
     title: string,
     deleted: boolean,
@@ -39,8 +40,8 @@ local library = {
     closeItem = bind("library.closeItem") :: Action,
     show = bind("library.show") :: (string) -> (),
     current = bind("library.current") :: () -> Item?,
-    query = function(kind: "all" | "trash" | "games" | "positions" | "folder", order: string?, folder: string?): Ids
-        local ids: string = bridge.call("library.query", kind, order, folder)
+    query = function(kind: "all" | "trash" | "games" | "positions" | "folder", order: string?, folder: string?, filter: string?, text: string?): Ids
+        local ids: string = bridge.call("library.query", kind, order, folder, filter, text)
         return if ids == "" then {} else string.split(ids, ",")
     end,
     fetch = bind("library.fetch") :: (Ids) -> {Item},
@@ -60,7 +61,7 @@ local library = {
     clearInput = bind("library.clearInput") :: Action,
     incomplete = bind("library.incomplete") :: (string) -> boolean,
     preview = bind("library.preview") :: (boolean, string) -> { fen: string, white: boolean }?,
-    save = bind("library.save") :: (boolean, string, string, string, "check" | "reuse" | "copy") -> (),
+    save = bind("library.save") :: (boolean, string, string, string, "check" | "reuse" | "copy", string) -> (),
     duplicate = bind("library.duplicate") :: () -> Item?,
     create = bind("library.create") :: (string) -> (),
     rename = bind("library.rename") :: (string, string) -> (),

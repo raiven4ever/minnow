@@ -3,6 +3,7 @@ local Board = require("@minnow/board")
 local Navigation = require("../navigation")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
+local Config = require("./config")
 local Survival = require("@minnow/survival")
 local Library = require("@minnow/library")
 local Recall = require("@minnow/recall")
@@ -69,7 +70,10 @@ end
 
 local function completed(game: Survival.Session)
     if game.objective then
-        local function another() Survival.repeatPhase(true) end
+        local phase = game.objective
+        local function another()
+            if phase == "OPENING" then Survival.repeatPhase(true) else Config.repeatSession(phase) end
+        end
         UI.command("Practice another", another, { primary = true })
         UI.command("Play again", function() Survival.repeatPhase(false) end)
         UI.command("Done", Survival.done)
@@ -107,10 +111,7 @@ local function controls(game: Survival.Session)
     if not game.grading and game.phase ~= "opponent" then
         if game.recall == "added" then
             UI.copy("Added to Recall", 15, "green")
-        elseif game.recall == "pending" then
-            UI.copy("Queued for Recall", 15)
         else
-            if game.recall == "failed" then UI.copy("Recall will retry automatically.", 15) end
             UI.link("Add shown position to Recall", function()
                 Recall.position("survival")
             end)

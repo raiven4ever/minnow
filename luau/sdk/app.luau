@@ -72,6 +72,10 @@ function app.onDrop(callback: File)
     frame.set("drop", frame.register(callback))
 end
 
+function app.pickDirectory(callback: File)
+    bridge.call("directory", frame.register(callback, true))
+end
+
 function app.pickFile(callback: File)
     bridge.call("pick", frame.register(callback, true))
 end

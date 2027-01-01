@@ -24,7 +24,7 @@ function setup.item(item: Library.Item, close: () -> ())
     local draft = App.remember("survivalSetup/" .. item.id, function()
         local saved = Library.setup(item.id)
         local preference = setup.preference()
-        local color = if preference.explicit then preference.color else saved.color or "RANDOM"
+        local color = if preference.explicit then preference.color else saved.color or (if item.side ~= "" then item.side else "RANDOM")
         preference.explicit = false
         return { saved = saved, color = color }
     end)

@@ -5,6 +5,7 @@ local UI = require("@minnow/ui")
 local Survival = require("@minnow/survival")
 local Library = require("@minnow/library")
 local Browser = require("./browser")
+local Links = require("./links")
 local selection = require("./selection")
 
 local function empty(browser: Browser.Browser, centered: boolean)
@@ -67,6 +68,9 @@ local function collections(browser: Browser.Browser)
             browser.folder = group.name
         end)
     end
+    UI.span(function()
+        Links.list(function() browser.linked = true end)
+    end)
     folder("Trash", Library.trashCount(), function()
         browser.trash = true
     end)

@@ -3,6 +3,11 @@ local UI = require("@minnow/ui")
 local App = require("@minnow/app")
 local Play = require("@minnow/play")
 local Bots = require("@minnow/bots")
+local Links = require("../library/links")
+local Identities = require("../library/identities")
+local Survival = require("@minnow/survival")
+local Config = require("../survival/config")
+local Storage = require("@minnow/storage")
 local Catalog = require("./catalog")
 local selector = require("../bots/selector")
 
@@ -47,8 +52,18 @@ end
 
 return function()
     local state = App.remember("settings", function()
-        return { search = { query = "", focus = "", collapsed = {} } :: Catalog.Search, draft = Play.settings(), panel = nil :: Bots.Use?, title = "" }
+        local draft = Play.settings()
+        local configs = { MIDDLEGAME = Config.load("MIDDLEGAME", draft.training), ENDGAME = Config.load("ENDGAME", draft.training) }
+        return { opening = Storage.load("openingColor", "RANDOM"), linked = false, phase = "", configs = configs :: {[string]: Survival.Config}, identity = false, rules = Identities.read(), search = { query = "", focus = "", collapsed = {} } :: Catalog.Search, draft = draft, panel = nil :: Bots.Use?, title = "" }
     end)
+    if state.linked then
+        Links.view(function() state.linked = false end, true)
+        return
+    end
+    if state.identity then
+        Identities.edit(state.rules, function() state.identity = false end)
+        return
+    end
     local draft = state.draft
     local function close()
         if App.page() == "modeSettings" then
@@ -59,6 +74,16 @@ return function()
     end
     local function open(use: Bots.Use, title: string)
         state.panel, state.title = use, title
+    end
+    if state.phase ~= "" then
+        local key = state.phase
+        local pool = if key == "MIDDLEGAME" then draft.training.middle else draft.training.ending
+        state.configs[key].advantage = pool.advantage
+        Config.view(key, function() state.phase = "" end, state.configs[key], function(values)
+            state.configs[key] = values
+            pool.advantage = values.advantage
+        end)
+        return
     end
     local role = state.panel
     if role then
@@ -79,6 +104,9 @@ return function()
     end
     App.onBack(close)
     local function save()
+        for key, values in state.configs do Config.save(key, values) end
+        Storage.save("openingColor", state.opening)
+        Identities.save(state.rules)
         Play.saveSettings(draft)
         close()
     end
@@ -96,6 +124,12 @@ return function()
     end)
     add("Survival", "Evaluation engine", "", "analysis grade", function(title) choose("EVALUATION", title) end)
     add("Survival", "Opponent engine", "", "reply bot", function(title) choose("OPPONENT", title) end)
+    add("Library", "Linked collections", "Manage refresh preferences and offline caches.", "chess.com lichess github directory", function(title)
+        UI.menu(title, function() state.linked = true end)
+    end)
+    add("Library", "My identities", "Recognize your side and result in imported and linked games.", "player names alias PGN site event", function(title)
+        UI.menu(title, function() state.identity = true end)
+    end)
     training(add, draft)
     local queue = "Survival / Queue playback"
     add(queue, "Shuffle positions", "Play in random order without repeating a position during a pass.", "", function(title)
@@ -104,8 +138,21 @@ return function()
     add(queue, "Loop queue", "Continue automatically and repeat the queue until you tap Done.", "playlist", function(title)
         UI.checkbox(title, draft.loop, function(value) draft.loop = value end)
     end)
-    Catalog.training(add, draft.training)
-    add("Recall", "Solution engine", "Applies only to new answers. Saved solutions stay unchanged.", "Patricia", function(title)
+    add("Survival / Opening", "Default color", "Choose your side for standard and named openings.", "play as white random black pinned variation", function(title)
+        local colors = { "WHITE", "RANDOM", "BLACK" }
+        UI.text(title)
+        UI.choices({ "White", "Random", "Black" }, table.find(colors, state.opening) or 2, function(index)
+            state.opening = colors[index]
+        end)
+    end)
+    for _, name in { "Middlegame", "Endgame" } do
+        add("Survival / " .. name, "Configuration", "Generated positions or games from a collection.",
+            "white black generation engines starting position source specific remember last recency half-life classification original resource charging background weighted latest random exclude recent games FEN PGN opening advantage filter",
+            function(title) UI.menu(title, function() state.phase = string.upper(name) end, { detail = name }) end)
+        Catalog.pool(add, name, if name == "Middlegame" then draft.training.middle else draft.training.ending)
+    end
+    Catalog.training(add, draft.training, state.configs)
+    add("Recall / Engine", "Solution engine", "Find the exact best move for each review.", "Stockfish Patricia live evaluation", function(title)
         choose("RECALL", title)
     end)
     local savingHint = if draft.automatic then "Every finished game appears in Games."

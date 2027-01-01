@@ -25,7 +25,7 @@ final class DeviceCheck {
             games.begin(start);
             games.commit(start, start.advance(board.resolve("e4")), false);
             DeckStore deck = new DeckStore(store);
-            deck.enroll("test", board.fen(), true, "e2e4", 0);
+            SettingsCheck.enroll(deck, "test", board.fen(), true, 0);
             deck.grade(deck.load().cards().get(0), Schedule.Grade.GOOD, 4, 234);
             client.setForeground(true);
             client.pair(invitation);

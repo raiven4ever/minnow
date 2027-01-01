@@ -1,13 +1,14 @@
 package io.github.raiven4ever.minnow.session;
 
 import io.github.raiven4ever.minnow.training.Schedule;
+import io.github.raiven4ever.minnow.chess.Chess;
 import io.github.raiven4ever.minnow.training.RecallOptions;
 import io.github.raiven4ever.minnow.training.RecallOptions.Key;
 import java.util.ArrayList;
 import java.util.List;
 
 final class DeckStore {
-    private final Store store;
+    final Store store;
     DeckStore(Store store) { this.store = store; }
 
     boolean linked(String key, long source) {
@@ -23,12 +24,16 @@ final class DeckStore {
         if (source != 0) db.execSQL("INSERT OR IGNORE INTO card_sources VALUES(?,?)", new Object[]{id, source});
     }
 
-    void enroll(String key, String fen, boolean bottom, String answer, long source) {
-        store.transaction(db -> {
-            db.execSQL("INSERT INTO cards(identity,fen,bottom,answer) VALUES(?,?,?,?)",
-                    new Object[]{key, fen, bottom, answer});
+    boolean insert(Database db, Chess board, long source, String origin, String history, String opening) {
+        String key = Mistakes.key(board);
+        boolean added = !linked(key, source);
+        if (added) {
+            db.execSQL("INSERT INTO cards(identity,fen,bottom,answer,origin) VALUES(?,?,?,'',?)",
+                    key, board.fen(), board.isWhiteToMove() ? 1 : 0, origin);
             link(db, DatabaseUtils.longForQuery(db, "SELECT last_insert_rowid()", null), source);
-        });
+        }
+        if (!history.isEmpty() || !opening.isEmpty()) db.execSQL("INSERT OR IGNORE INTO card_context VALUES(?,?,?)", key, history, opening);
+        return added;
     }
 
     void save(RecallOptions options) {
@@ -41,7 +46,7 @@ final class DeckStore {
         Database db = store.getReadableDatabase();
         List<Recall.Card> cards = new ArrayList<>();
         RecallOptions options = RecallStorage.read(db);
-        String prefix = dashboard ? "SELECT c.id,'',c.bottom,''," : "SELECT c.id,c.fen,c.bottom,c.answer,";
+        String prefix = dashboard ? "SELECT c.id,'',c.bottom,''," : "SELECT c.id,c.fen,c.bottom,c.origin,";
         String sql = prefix + "c.suspended,g.stability,g.difficulty,g.time,g.due,"
                 + "g.step,ifnull(g.id,0),g.relearning FROM cards c LEFT JOIN grades g ON g.id="
                 + "(SELECT max(id) FROM grades WHERE card=c.id) ORDER BY coalesce(g.due,9223372036854775807),c.id";
@@ -59,8 +64,8 @@ final class DeckStore {
                 + "WHERE l.deleted=0 ORDER BY s.item", null)) {
             while (c.moveToNext()) sources.putIfAbsent(c.getLong(0), Recall.Source.read(c));
         }
-        try (Cursor c = db.rawQuery("SELECT c.id,h.history FROM cards c JOIN card_context h ON h.identity=c.identity", null)) {
-            while (c.moveToNext()) sources.putIfAbsent(c.getLong(0), Recall.Source.context(c));
+        try (Cursor c = db.rawQuery("SELECT c.id,h.history,h.opening FROM cards c JOIN card_context h ON h.identity=c.identity", null)) {
+            while (c.moveToNext()) sources.put(c.getLong(0), Recall.Source.context(c, sources.get(c.getLong(0))));
         }
         return new Recall.Deck(cards, events, sources, options);
     }

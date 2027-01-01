@@ -32,6 +32,17 @@ private class DesktopSession(val platform: Windows, launcher: Lute.Launcher) : A
         sdk.document = java.util.function.Function { DesktopFiles.document(Path.of(it)) }
         sdk.command("share") { DesktopFiles.copy(it.list(1).joinToString("\n\n")) }
         sdk.command("copy") { DesktopFiles.copy(it.text(1)) }
+        sdk.command("directory") {
+            val target = sdk.deliver
+            val event = it.n(1)
+            EventQueue.invokeLater {
+                val directory = javax.swing.JFileChooser()
+                directory.fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+                if (directory.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) {
+                    target.accept(event, directory.selectedFile.absolutePath)
+                }
+            }
+        }
         sdk.command("pick") {
             val target = sdk.deliver
             pick = { path -> target.accept(it.n(1), path) }

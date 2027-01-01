@@ -1,6 +1,6 @@
 # Semantic ownership review
 
-Reviewed production SHA-256 36e569cfc28e80e1cc213542d9d617b6acf1b5fcbb6cb87777151d458469289a
+Reviewed production SHA-256 58e2b58997903e3b5c605eba7eb28dd1297f5d04ba32288dfdc5172aa0b7db3b
 
 The digest covers production sources in the verification roots. Review changed responsibilities before replacing it. A passing source scan alone cannot tell whether a new SDK method hides a workflow. Trace from user input through the binding to the resulting state, including cancellation and asynchronous completion.
 
@@ -57,3 +57,11 @@ The shared Survival slice defines the five mode choices, Library setup, managed 
 Traced setup and restoration through ExerciseSetup, SurvivalQueue, PhaseSessions and Survival. Java owns validation, side assignment, chess rules and persistent state. GamePhase computes boundaries. PhaseSelection and PoolRules implement admission and selection policy. SelfPlay and TrainingIdle coordinate engines and limit resource use. Mistakes records pre-move positions independently from the Survival grade filter. Enrollment and DeckStore preserve existing cards and schedules. Schema 9 adds local data alongside the existing sync fields.
 
 The host power adapters use Android BatteryManager and Windows GetSystemPowerStatus. Both hosts use shared SDK and workspace modules. Reviewed the shipping routes and module names for demos. The controller, SQLite, engine and reload fixtures live under host or test sources.
+
+## Personalized training review
+
+Traced Recall from the shared landing screen through manage and decks. The tree, names, collapse state, enrollment choices, membership overrides and descendant traversal live under luau/features/recall. Java accepts opaque destinations and card IDs. RecallQueue applies scheduling limits. ReviewSearch owns process lifetime and request validation. Submitted moves wait for the active search, and DeckStore checks the grade version inside a transaction. Enrollment inserts positions without invoking engines. RecentMoves formats bounded move context for enrollment and analysis. No legacy answer lookup remains in the shipping review path.
+
+Traced the shared opening picker through catalog paging, name-based pins and selection. The build compiles the vendored opening data and the chess package indexes normalized positions. The same board snapshot binding provides identification on both hosts. Middlegame and Endgame use one configuration view. The workspace selects collection, source, profile IDs, filters and starting line and saves the successful session. The SDK validates complete positions, extracts playable plies, orders games and coordinates self-play.
+
+Traced Library actions through identities, imports, linked browsing and scoped training. Luau manages preferences, manual import choices and controls. The practice form loads the collection catalog asynchronously when selecting From games. Java matches headers and provides paged reads, versioned provider retrieval, staged SQLite updates and cancellation. Directory access uses a read-only Android document tree or a Windows directory selected by the host. No provider login or write path was added. Android and Windows share the feature modules and SDK storage. The new engine, provider, migration and reload fixtures are in test sources.

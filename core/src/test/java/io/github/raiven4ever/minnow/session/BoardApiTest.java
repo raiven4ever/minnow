@@ -10,7 +10,7 @@ public class BoardApiTest {
     @Test public void snapshotPreservesHighBitsAndIndependentOverlays() {
         var p = new TrainingController.Position(new Chess().getBoard(), false, 63,
                 Long.MIN_VALUE | 1L, new Chess.Move(52, 36, '.'), new Chess.Move(12, 28, '.'));
-        var data = (Map<?, ?>) BoardApi.snapshot(p);
+        var data = (Map<?, ?>) BoardApi.snapshot(p, new Chess());
         assertEquals(List.of(0, 63), data.get("targets"));
         assertEquals(false, data.get("bottom"));
         assertEquals(63, data.get("selected"));

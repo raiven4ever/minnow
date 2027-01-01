@@ -33,7 +33,7 @@ final class SurvivalFilterCheck {
             Map<Integer, Evaluation> moves = Exercises.analyze(game, true, (board, move) ->
                     new Evaluation(move, new Evaluation.Score(false, 0), new Evaluation.Score(false, 0),
                             Grade.values()[board.getFullmoveNumber() - 1], 100), (i, n) -> {});
-            store.add(game, true, moves);
+            store.add(game, true, moves, "");
             require(store.pending() == 2, "Expected only Mistake and Blunder");
             Survival first = store.resume();
             require(first.start().fen().equals(game.getPositions().get(8).fen()), "Expected Mistake first");

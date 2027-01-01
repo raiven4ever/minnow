@@ -24,7 +24,7 @@ final class SurvivalApi {
         sdk.command("survival.import", a -> host.imports.read(sdk.document.apply(a.text(1))));
         sdk.query("survival.players", a -> players((Choose) sdk.state));
         sdk.query("survival.progress", a -> progress((Importing) sdk.state));
-        sdk.command("survival.analyze", a -> host.imports.analyze(((Choose) sdk.state).game(), a.flag(1), a.flag(2)));
+        sdk.command("survival.analyze", a -> host.imports.analyze(((Choose) sdk.state).game(), a.flag(1), a.text(2)));
         sdk.query("survival.session", a -> session((Playing) sdk.state, sdk.practice, host.sourceId));
         sdk.command("survival.tap", a -> host.game().tap(a.n(1)));
         sdk.command("survival.promote", a -> host.game().promote(a.n(1)));
@@ -40,6 +40,11 @@ final class SurvivalApi {
         sdk.command("training.open", a -> playback.menu(null));
         sdk.command("training.discard", a -> playback.menu(GamePhase.valueOf(a.text(1))));
         sdk.command("training.resume", a -> playback.resume(GamePhase.valueOf(a.text(1)), null));
+        sdk.command("training.configured", a -> {
+            var deliver = sdk.deliver;
+            playback.configured(GamePhase.valueOf(a.text(1)), a.object(2), () -> deliver.accept(a.n(3), null));
+        });
+        sdk.command("training.opening", a -> playback.opening(a.text(1), Survival.Color.valueOf(a.text(2))));
         sdk.command("training.start", a -> playback.startPhase(GamePhase.valueOf(a.text(1)), Survival.Color.valueOf(a.text(2))));
         sdk.command("training.repeat", a -> playback.repeatPhase(a.flag(1)));
         sdk.query("training.menu", a -> {
@@ -56,7 +61,7 @@ final class SurvivalApi {
     }
 
     private static Object players(Choose s) {
-        return dict("identified", s.game().identify(s.saved()), "saved", s.saved(), "white", s.game().white, "black", s.game().black);
+        return dict("raw", s.game().raw, "identified", s.game().identify(s.saved()), "saved", s.saved(), "white", s.game().white, "black", s.game().black);
     }
 
     private static Object progress(Importing s) {
@@ -66,7 +71,7 @@ final class SurvivalApi {
     private static Object session(Playing s, Practice practice, long source) {
         var bots = practice.bots;
         var game = s.session();
-        return dict("position", BoardApi.snapshot(s.position()), "status", s.status(), "history", new AnalysisSession(game.board()).notation(),
+        return dict("position", BoardApi.snapshot(s.position(), game.board()), "status", s.status(), "history", new AnalysisSession(game.board()).notation(),
                 "id", Long.toString(game.id()), "lastInGame", s.lastInGame(),
                 "objective", game.practice().objective() == null ? null : game.practice().objective().name(),
                 "recall", practice.store.mistakes.state(game.board()), "success", game.succeeded(),

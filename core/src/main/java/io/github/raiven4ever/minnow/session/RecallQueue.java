@@ -24,9 +24,44 @@ public record RecallQueue(int fresh, int learning, int due, int ready, int hidde
     }
 
     static RecallQueue build(Recall.Deck deck, long now) {
+        return build(deck, now, null);
+    }
+
+    static RecallQueue build(Recall.Deck deck, long now, Set<Long> scope) {
         Builder builder = new Builder(deck.options(), now);
-        for (Card card : deck.cards()) if (!card.suspended()) builder.collect(card);
+        for (Card card : deck.cards()) if (eligible(card, scope)) builder.collect(card);
         return builder.finish(Counts.today(deck.events(), builder.day));
+    }
+
+    private static boolean eligible(Card card, Set<Long> scope) {
+        return !card.suspended() && (scope == null || scope.contains(card.id()));
+    }
+
+    static List<Card> forecast(Recall.Deck deck, long now, Set<Long> scope) {
+        var result = new ArrayList<Card>();
+        var day = deck.options().day(now);
+        Counts used = Counts.today(deck.events(), day);
+        while (result.size() < ReviewSearch.LIMIT) {
+            var next = upcoming(deck, now, scope, result, used);
+            if (next.isEmpty()) break;
+            Card card = next.get();
+            result.add(card);
+            used = after(used, card, day);
+        }
+        return result;
+    }
+
+    private static Optional<Card> upcoming(Recall.Deck deck, long now, Set<Long> scope, List<Card> result, Counts used) {
+        Builder builder = new Builder(deck.options(), now);
+        for (Card card : deck.cards()) if (eligible(card, scope) && !result.contains(card)) builder.collect(card);
+        return builder.finish(used).first();
+    }
+
+    private static Counts after(Counts used, Card card, StudyDay day) {
+        if (card.version() == 0) return new Counts(used.introductions + 1, used.reviews, used.overnight);
+        if (!card.schedule().learning()) return new Counts(used.introductions, used.reviews + 1, used.overnight);
+        if (card.schedule().last() < day.start()) return new Counts(used.introductions, used.reviews, used.overnight + 1);
+        return used;
     }
 
     private static final class Builder {

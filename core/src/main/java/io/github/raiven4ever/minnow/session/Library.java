@@ -1,6 +1,7 @@
 package io.github.raiven4ever.minnow.session;
 
 import io.github.raiven4ever.minnow.chess.LibraryEntry;
+import io.github.raiven4ever.minnow.chess.PlayerIdentity;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -11,10 +12,26 @@ import java.util.function.LongSupplier;
 /** All calls are made on the serial database worker. IDs are independent of content keys. */
 public final class Library {
     public record Item(long id, String title, boolean game, String raw, String fen, long deleted,
-                       List<String> collections, int moves) {
+                       List<String> collections, int moves, String side, String result) {
+        public Item(long id, String title, boolean game, String raw, String fen, long deleted,
+                    List<String> collections, int moves) {
+            this(id, title, game, raw, fen, deleted, collections, moves, "", "");
+        }
+
+        Item personalize(List<PlayerIdentity> rules) {
+            return personalize(rules, null);
+        }
+
+        Item personalize(List<PlayerIdentity> rules, String choice) {
+            if (!game || rules.isEmpty() && choice == null) return this;
+            var tags = PlayerIdentity.headers(raw);
+            String color = choice == null ? PlayerIdentity.identify(tags, rules) : choice;
+            return new Item(id, title, game, raw, fen, deleted, collections, moves, color, tags.resultFor(color));
+        }
         public Item { collections = Collections.unmodifiableList(new ArrayList<>(collections)); }
 
         boolean matches(String kind, String folder) {
+            if (id < 0) return false;
             if (deleted > 0) return "trash".equals(kind);
             return switch (kind) {
                 case "folder" -> collections.contains(folder);
@@ -32,7 +49,17 @@ public final class Library {
 
         private static final String NAME = "Name";
         List<String> query(String kind, String order, String folder) {
+            return query(kind, order, folder, null, null);
+        }
+
+        List<String> query(String kind, String order, String folder, String filter, String text) {
             var result = items.stream().filter(row -> row.matches(kind, folder));
+            if (filter != null && !filter.isEmpty())
+                result = result.filter(item -> filter.equals(item.side) || filter.equals(item.result));
+            if (text != null && !text.isBlank()) {
+                String term = text.trim().toLowerCase(java.util.Locale.ROOT);
+                result = result.filter(item -> item.title.toLowerCase(java.util.Locale.ROOT).contains(term));
+            }
             if (NAME.equals(order)) result = result.sorted(Comparator.comparing(Item::title, String.CASE_INSENSITIVE_ORDER));
             return result.map(row -> Long.toString(row.id())).collect(java.util.stream.Collectors.toList());
         }
@@ -69,7 +96,11 @@ public final class Library {
 
     Data load() {
         Database db = store.getWritableDatabase();
-        return new Data(LibraryRows.list(db, clock.getAsLong()), LibraryRows.names(db), ExerciseSetup.load(db));
+        var rules = PlayerIdentity.rules(CatalogApi.read(store.workspace, "identities"));
+        var items = LibraryRows.list(db, clock.getAsLong());
+        var choices = GameSources.choices(db);
+        items.replaceAll(item -> item.personalize(rules, choices.get(item.id())));
+        return new Data(items, LibraryRows.names(db), ExerciseSetup.load(db));
     }
 
     long match(boolean game, String raw) {

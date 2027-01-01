@@ -8,6 +8,8 @@ import io.github.raiven4ever.minnow.session.*;
 import java.io.*;
 
 public final class Mobile implements Platform {
+    @Override public DirectorySource directory() { return new MobileTree(context.getContentResolver()); }
+
     @Override public boolean charging() {
         var battery = context.getSystemService(android.os.BatteryManager.class);
         return battery != null && battery.isCharging();

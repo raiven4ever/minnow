@@ -32,37 +32,27 @@ final class PhaseEngineCheck {
     }
 
     private static void enrollment(TrainingController controller, Store store) throws IOException {
-        var done = new java.util.concurrent.CountDownLatch(1);
-        try {
-            var root = new Chess();
-            var board = root.play(root.resolve("e4"));
-            store.mistakes.capture(board, Evaluation.Grade.Mistake);
-            controller.idle.foreground(true);
-            controller.idle.begin(false, done::countDown);
-            check(done.await(45, java.util.concurrent.TimeUnit.SECONDS), "automatic Recall timeout");
-            controller.idle.pause();
-            var deck = new DeckStore(store).load();
-            check(deck.cards().size() == 1, "one automatic Patricia card");
-            var card = deck.cards().get(0);
-            check(card.fen().equals(board.fen()) && !card.bottom(), "black to move");
-            check(io.github.raiven4ever.minnow.training.RecallAnswers.restore(board, card.answer()).isPresent(), "Patricia");
-            check(store.mistakes.state(board).equals("added"), "feedback");
-            var library = new Library(store);
-            var raw = "[White \"A\"]\n[Black \"B\"]\n1. e4 e5 2. Nf3 Nc6 *";
-            long id = library.add(true, raw, "test", "", 0);
-            var selection = java.util.List.of(library.load().find(id));
-            var enroll = new Enrollment(controller.practice, new DeckStore(store));
-            check(enroll.add(selection, Enrollment.Sides.BLACK, "", 0, progress -> {}) == 1, "black only, duplicate");
-            check(enroll.add(selection, Enrollment.Sides.WHITE, "", 0, progress -> {}) == 3, "white only");
-            check(enroll.add(selection, Enrollment.Sides.BOTH, "", 0, progress -> {}) == 0, "both deduped");
-            try (var engines = new Engines(controller.context)) {
-                var source = SelfPlay.engines(engines);
-                check(root.legal().contains(source.move(root)), "stochastic Maia move");
-                check(!source.evaluate(root).mate(), "Stockfish admission evaluation");
-            }
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new AssertionError(interrupted);
+        var root = new Chess();
+        var board = root.play(root.resolve("e4"));
+        store.mistakes.capture(board, Evaluation.Grade.Mistake, null);
+        var deck = new DeckStore(store).load();
+        check(deck.cards().size() == 1, "one immediate card");
+        var card = deck.cards().get(0);
+        check(card.fen().equals(board.fen()) && !card.bottom(), "black to move");
+        check(card.origin().equals("OPENING"), "phase destination");
+        check(store.mistakes.state(board).equals("added"), "feedback");
+        var library = new Library(store);
+        var raw = "[White \"A\"]\n[Black \"B\"]\n1. e4 e5 2. Nf3 Nc6 *";
+        long id = library.add(true, raw, "test", "", 0);
+        var selection = java.util.List.of(library.load().find(id));
+        var enroll = new Enrollment(controller.practice, new DeckStore(store));
+        check(enroll.add(selection, Enrollment.Sides.BLACK, "", 0, java.util.List.of("GAMES")) == 1, "black only, duplicate");
+        check(enroll.add(selection, Enrollment.Sides.WHITE, "", 0, java.util.List.of("GAMES")) == 3, "white only");
+        check(enroll.add(selection, Enrollment.Sides.BOTH, "", 0, java.util.List.of("GAMES")) == 0, "both deduped");
+        try (var engines = new Engines(controller.context)) {
+            var source = SelfPlay.engines(engines);
+            check(root.legal().contains(source.move(root, () -> true)), "stochastic Maia move");
+            check(!source.evaluate(root).mate(), "Stockfish admission evaluation");
         }
     }
 
@@ -93,7 +83,6 @@ final class PhaseEngineCheck {
         var review = await(Survival.Phase.REVIEW);
         if (!before.fen().equals(review.session().board().fen())) throw new AssertionError("Review changed position");
         var mistakes = controller.practice.store.mistakes;
-        while ("pending".equals(mistakes.state(before))) await(Survival.Phase.REVIEW);
         if (!"added".equals(mistakes.state(before))) throw new AssertionError("Failed to enroll g4");
         var cards = new DeckStore(controller.practice.store).load().cards();
         if (cards.size() != 1 || !cards.get(0).fen().equals(before.fen())) throw new AssertionError("Wrong puzzle");
@@ -103,7 +92,8 @@ final class PhaseEngineCheck {
         try {
             while (true) {
                 var playing = events.poll(35, TimeUnit.SECONDS);
-                if (playing == null || playing.retry()) throw new AssertionError("Expected turn " + phase);
+                if (playing == null) throw new AssertionError("No controller response while waiting for " + phase);
+                if (playing.retry()) throw new AssertionError("Engine error during " + phase + " " + playing.status());
                 if (playing.session().phase() == phase) return playing;
             }
         } catch (InterruptedException interrupted) {

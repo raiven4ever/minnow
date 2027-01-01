@@ -17,3 +17,20 @@ dependencies {
     testImplementation 'com.microsoft.onnxruntime:onnxruntime:1.20.0'
     testImplementation 'junit:junit:4.13.2'
 }
+
+sourceSets {
+    catalog {
+        java.srcDir 'src/catalog/java'
+        compileClasspath += sourceSets.main.output.classesDirs
+    }
+}
+def openingResources = layout.buildDirectory.dir('generated/openings')
+def openingIndex = tasks.register('openingIndex', JavaExec) {
+    dependsOn compileJava, compileCatalogJava
+    inputs.dir('openings')
+    outputs.dir(openingResources)
+    classpath = sourceSets.catalog.output.classesDirs + sourceSets.main.output.classesDirs
+    mainClass = 'CompileOpenings'
+    args file('openings'), openingResources.get().file('openings.bin').asFile
+}
+processResources { from(openingIndex) }

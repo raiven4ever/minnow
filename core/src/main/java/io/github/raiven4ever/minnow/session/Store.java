@@ -16,6 +16,7 @@ final class Store implements AutoCloseable {
     Database getReadableDatabase() { return connection.open(); }
     @Override public void close() { connection.close(); }
 
+    final Preferences workspace;
     final GameSettings settings;
     final SurvivalQueue queue;
     final Mistakes mistakes;
@@ -28,13 +29,14 @@ final class Store implements AutoCloseable {
 
     Store(Platform context, String database, GameSettings settings) {
         connection = context.database(database, StoreSchema.VERSION, new StoreSchema());
+        workspace = context.preferences("workspace");
         this.settings = settings;
         queue = new SurvivalQueue(this, context.preferences("survival_queue"));
         mistakes = new Mistakes(this, queue.options);
     }
 
     PhasePool pool(io.github.raiven4ever.minnow.chess.GamePhase phase) {
-        return new PhasePool(getWritableDatabase(), phase, PoolRules.read(queue.options, phase));
+        return new PhasePool(getWritableDatabase(), phase, PoolRules.read(queue.options, phase), "");
     }
 
     int pending() {
@@ -75,10 +77,11 @@ final class Store implements AutoCloseable {
         }
     }
 
-    void add(Pgn pgn, boolean white, Map<Integer,Evaluation> found) {
+    void add(Pgn pgn, boolean white, Map<Integer,Evaluation> found, String manual) {
         transaction(db -> {
             LibraryEntry entry = LibraryEntry.from(pgn);
             long item = LibraryRows.insert(db, entry, entry.title());
+            if (!manual.isEmpty()) GameSources.choose(db, item, manual);
             LibraryTraining.insertTraining(db, item, pgn, white, found, pgn.key(white));
         });
     }

@@ -9,6 +9,8 @@ export type View = {
 }
 
 export type Browser = {
+    linked: boolean,
+    filter: string, query: string,
     tab: string,
     folder: string,
     trash: boolean,
@@ -25,6 +27,7 @@ export type Browser = {
 
 local function initial(): Browser
     return {
+        linked = false, filter = "", query = "",
         tab = "Games",
         folder = "",
         trash = false,
@@ -92,11 +95,12 @@ local function entries(browser: Browser, sort: string?): {string}
     end
     local order = sort or view(browser).order
     if browser.folder ~= "" then
-        return Library.query("folder", order, browser.folder)
+        return Library.query("folder", order, browser.folder, browser.filter, browser.query)
     elseif browser.tab == "Collections" then
         return {}
     end
-    return Library.query(if browser.tab == "Games" then "games" else "positions", order)
+    if browser.tab == "Games" then return Library.query("games", order, nil, browser.filter, browser.query) end
+    return Library.query("positions", order)
 end
 
 return {

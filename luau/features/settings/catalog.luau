@@ -1,5 +1,6 @@
 --!strict
 local UI = require("@minnow/ui")
+local Survival = require("@minnow/survival")
 local Play = require("@minnow/play")
 
 type Render = (string) -> ()
@@ -33,9 +34,9 @@ local function pool(add: Register, name: string, values: Play.Pool)
     end)
 end
 
-local function training(add: Register, draft: Play.Training)
+local function training(add: Register, draft: Play.Training, configs: {[string]: Survival.Config})
     local path = "Survival / Recall"
-    add(path, "Automatically add mistakes to Recall", "Patricia finds the answer independently.", "spaced repetition puzzles", function(title)
+    add(path, "Automatically add mistakes to Recall", "Answers are evaluated when you review.", "spaced repetition puzzles", function(title)
         UI.checkbox(title, draft.autoRecall, function(value) draft.autoRecall = value end)
     end)
     for _, grade in { "Inaccuracy", "Mistake", "Blunder" } do
@@ -45,15 +46,19 @@ local function training(add: Register, draft: Play.Training)
         end)
     end
     path = "Survival / Generation"
-    add(path, "Background generation", "Let Maia play while Minnow is idle. Empty collections can also generate on demand.",
+    add(path, "Background generation", "Set both phases together. Each phase can override this in Configuration.",
         "self-play automatic refill", function(title)
-            UI.checkbox(title, draft.generate, function(value) draft.generate = value end)
+            UI.checkbox(title, draft.generate, function(value)
+                draft.generate = value
+                for _, config in configs do config.generate = value end
+            end)
         end)
     add(path, "Only while charging", "Limit background generation to external power.", "battery energy", function(title)
-        UI.checkbox(title, draft.charging, function(value) draft.charging = value end)
+        UI.checkbox(title, draft.charging, function(value)
+            draft.charging = value
+            for _, config in configs do config.charging = value end
+        end)
     end)
-    pool(add, "Middlegames", draft.middle)
-    pool(add, "Endgames", draft.ending)
 end
 
 local function search(state: Search, fields: {Field})
@@ -100,4 +105,4 @@ local function search(state: Search, fields: {Field})
     end
 end
 
-return { training = training, search = search }
+return { pool = pool, training = training, search = search }

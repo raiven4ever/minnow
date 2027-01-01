@@ -70,8 +70,11 @@ public final class EngineSmoke {
             Survival attempt = Survival.begin(1, start, 100, 7).submit(error.best(), best);
             Chess.Move reply = maia.reply(attempt.board());
             if (!attempt.board().legal().contains(reply)) throw new AssertionError("Illegal Maia reply");
-            if (patricia.prepare(start).snapshot().isEmpty()) throw new AssertionError("No Recall solution");
-            System.out.println("Stockfish graded g4 as a blunder. Maia replied " + reply.uci() + ". Patricia prepared Recall.");
+            var profile = io.github.raiven4ever.minnow.training.Bot.configured("test", "Patricia",
+                    io.github.raiven4ever.minnow.training.Bot.Engine.PATRICIA, 21,
+                    io.github.raiven4ever.minnow.engine.SearchLimit.Kind.DEPTH, 6, 1, 32);
+            if (!start.legal().contains(patricia.play(start, profile))) throw new AssertionError("No Recall solution");
+            System.out.println("Stockfish graded g4 as a blunder. Maia replied " + reply.uci() + ". Patricia evaluated a live position.");
         }
     }
 }

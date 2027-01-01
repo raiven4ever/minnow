@@ -22,7 +22,7 @@ public final class Bots {
             return switch (this) {
                 case RANDOM -> !bot.maia();
                 case EVALUATION -> bot.evaluator();
-                case RECALL -> bot.prepares();
+                case RECALL -> !bot.maia();
                 default -> true;
             };
         }
@@ -45,8 +45,8 @@ public final class Bots {
                 Engine.STOCKFISH, 20, Kind.DEPTH, Kind.DEPTH.initial, 1, 16));
         defaults.put(Use.OPPONENT, Bot.configured("starter-maia", "Maia 3 - 2000",
                 Engine.MAIA, 2000, Kind.NODES, 1, 1, 0));
-        defaults.put(Use.RECALL, Bot.configured("starter-patricia", "Patricia - Recall",
-                Engine.PATRICIA, 21, Kind.DEPTH, 6, 1, 32));
+        defaults.put(Use.RECALL, Bot.configured("starter-recall", "Stockfish - Recall",
+                Engine.STOCKFISH, 20, Kind.DEPTH, 16, 1, 16));
     }
 
     List<Bot> choices(Use use, boolean calibrated) {
@@ -168,6 +168,10 @@ public final class Bots {
         // so sync updates one record. An empty value propagates a deletion.
         private Map<String,Bot> read() {
             Map<String,Bot> result = new java.util.concurrent.ConcurrentSkipListMap<>();
+            result.put("starter-generation", Bot.configured("starter-generation", "Maia 3 - 1800",
+                    Engine.MAIA, 1800, Kind.NODES, 1, 1, 0));
+            result.put("starter-patricia", Bot.configured("starter-patricia", "Patricia - Recall",
+                    Engine.PATRICIA, 21, Kind.DEPTH, 6, 1, 32));
             for (Bot bot : defaults.values()) result.put(bot.id(), bot);
             for (var entry : rows.getAll().entrySet()) {
                 String row = entry.getValue().toString();

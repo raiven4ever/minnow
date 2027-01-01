@@ -82,7 +82,7 @@ public record Bot(String id, String name, int level, double budget, Double estim
 
     public boolean maia() { return engine == Engine.MAIA; }
     public boolean evaluator() { return engine == Engine.STOCKFISH && level == engine.maximum; }
-    public boolean prepares() { return engine == Engine.PATRICIA && level == engine.maximum && kind == Kind.DEPTH; }
+
 
     public SearchLimit limit() {
         if (maia()) throw new IllegalStateException("Maia uses temperature");

@@ -1,31 +1,18 @@
 --!strict
 local UI = require("@minnow/ui")
 local App = require("@minnow/app")
+local Identities = require("../library/identities")
 local Survival = require("@minnow/survival")
 
 local function choose()
     local players = Survival.players()
-    local choice = App.remember("player", function()
-        return { save = players.saved == nil }
-    end)
     UI.heading("Import PGN")
     UI.title("Which player are you?")
-    if players.saved then
-        UI.copy(`Neither player matches {players.saved}. Choose your side for this game.`)
-        UI.checkbox("Remember this player instead", choice.save, function(save)
-            choice.save = save
-        end)
-    else
-        UI.copy("We’ll remember your choice for future imports.")
-    end
-    UI.space()
-    UI.command(`White   ·   {players.white}`, function()
-        Survival.analyze(true, choice.save)
-    end)
-    UI.command(`Black   ·   {players.black}`, function()
-        Survival.analyze(false, choice.save)
-    end)
-    UI.space()
+    local side, remember, manual = Identities.choose(players.raw, players.identified)
+    UI.command("Start Survival", function()
+        remember()
+        Survival.analyze(side == 1, manual)
+    end, { primary = true, enabled = side == 1 or side == 2 })
     UI.command("Cancel", App.refresh)
 end
 

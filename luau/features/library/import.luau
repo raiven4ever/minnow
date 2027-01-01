@@ -3,6 +3,7 @@ local Board = require("@minnow/board")
 local App = require("@minnow/app")
 local UI = require("@minnow/ui")
 local Library = require("@minnow/library")
+local Identities = require("./identities")
 local Browser = require("./browser")
 
 type Draft = {
@@ -11,6 +12,7 @@ type Draft = {
     folder: string,
     raw: string,
     expanded: boolean,
+    override: string,
 }
 
 local function duplicate(item: Library.Item, draft: Draft, cancel: () -> ())
@@ -26,10 +28,10 @@ local function duplicate(item: Library.Item, draft: Draft, cancel: () -> ())
     UI.copy("Reuse keeps the original sources and your progress. Keep both starts a new record.", 16)
     UI.flex()
     UI.command(`Reuse existing {kind}`, function()
-        Library.save(draft.game, draft.raw, draft.title, draft.folder, "reuse")
+        Library.save(draft.game, draft.raw, draft.title, draft.folder, "reuse", draft.override)
     end, { primary = true, enabled = not App.status().busy })
     UI.command("Keep both", function()
-        Library.save(draft.game, draft.raw, draft.title, draft.folder, "copy")
+        Library.save(draft.game, draft.raw, draft.title, draft.folder, "copy", draft.override)
     end, { enabled = not App.status().busy })
     UI.link("Skip import", cancel, not App.status().busy)
 end
@@ -86,7 +88,7 @@ end
 
 return function(browser: Browser.Browser)
     local draft = App.remember("import", function(): Draft
-        return { game = browser.tab ~= "Positions", folder = browser.folder, raw = "", title = "", expanded = false }
+        return { game = browser.tab ~= "Positions", folder = browser.folder, raw = "", title = "", expanded = false, override = "" }
     end)
     local function cancel()
         if not App.status().busy then
@@ -116,6 +118,12 @@ return function(browser: Browser.Browser)
         end
     end)
     file(draft, incomplete)
+    local remember: () -> () = function() end
+    if draft.game and draft.raw ~= "" then
+        local _, apply, chosen = Identities.choose(draft.raw, nil)
+        draft.override = chosen
+        remember = apply
+    end
     if incomplete then
         UI.notice("Include the side to move, castling rights, en passant target and both counters.",
             "Incomplete FEN", true)
@@ -130,6 +138,7 @@ return function(browser: Browser.Browser)
         UI.copy("Saving leaves your review queue unchanged.", 14)
     end
     UI.command(if draft.game then "Save game" else "Save position", function()
-        Library.save(draft.game, draft.raw, draft.title, draft.folder, "check")
+        remember()
+        Library.save(draft.game, draft.raw, draft.title, draft.folder, "check", if draft.game then draft.override else "")
     end, { primary = true, enabled = not incomplete and not App.status().busy and draft.raw:find("%S") ~= nil })
 end

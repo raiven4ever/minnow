@@ -52,6 +52,7 @@ public final class TrainingController {
     private final Engines engines;
     private final PhasePractice phases;
     final TrainingIdle idle;
+    final LinkRefresh refresh;
     public final Imports imports = new Imports();
     private Optional<Game> active = Optional.empty();
     private boolean foreground;
@@ -71,6 +72,7 @@ public final class TrainingController {
         library = new LibraryController(this, store, publish);
         practice = new Practice(this, engines, store, publish);
         idle = new TrainingIdle(practice);
+        refresh = new LinkRefresh(context, store);
         study = new StudyController(engines, practice.bots, publish);
     }
 
@@ -103,6 +105,7 @@ public final class TrainingController {
     }
 
     public void close() {
+        refresh.cancel();
         idle.pause();
         active.ifPresent(Game::stopAnalysis);
         study.close();
@@ -150,7 +153,7 @@ public final class TrainingController {
             return new Dashboard(home, Bookmarks.read(store.getReadableDatabase()));
         }, data -> {
             practice.links = data.links();
-            idle.begin(true, () -> home(""));
+            idle.begin();
             publish.accept(data.home());
         });
     }
@@ -208,7 +211,7 @@ public final class TrainingController {
         void resumeGame() {
             Game game = active.orElseThrow();
             game.showBoard();
-            if (game.session.phase() == Survival.Phase.REVIEW) idle.begin(false, game::emit);
+            if (game.session.phase() == Survival.Phase.REVIEW) idle.pause();
             else game.resumeTurn();
         }
 
@@ -243,6 +246,26 @@ public final class TrainingController {
             });
         }
 
+        void configured(GamePhase phase, Args values, Runnable started) {
+            sourceId = 0;
+            page(new Loading("Finding a training position"));
+            jobs.work(ticket -> phases.configured(phase, values, () -> jobs.current(ticket)), next -> {
+                started.run();
+                new Game(next, null).activate();
+            });
+        }
+
+        void opening(String moves, Survival.Color preference) {
+            sourceId = 0;
+            page(LOADING_SURVIVAL);
+            jobs.work(ticket -> {
+                var line = io.github.raiven4ever.minnow.chess.Openings.lines().stream()
+                        .filter(row -> row.moves().equals(moves) && row.phase() == GamePhase.OPENING)
+                        .findFirst().orElseThrow();
+                return store.phases.begin(line.replay(), new Survival.Practice(preference.choose(), preference, GamePhase.OPENING, 0));
+            }, next -> new Game(next, null).activate());
+        }
+
         void startPhase(GamePhase phase, Survival.Color preference) {
             sourceId = 0;
             page(new Loading(phase == GamePhase.OPENING ? "Opening" : "Finding a position · Maia self-play"));
@@ -261,7 +284,11 @@ public final class TrainingController {
         void repeatPhase(boolean fresh) {
             Survival current = active.orElseThrow().session;
             var config = current.practice();
-            if (fresh) startPhase(config.objective(), config.preference());
+            if (fresh && config.objective() == GamePhase.OPENING) {
+                page(LOADING_SURVIVAL);
+                var next = new Survival.Practice(config.preference().choose(), config.preference(), GamePhase.OPENING, 0);
+                jobs.work(ticket -> store.phases.begin(current.start(), next), game -> new Game(game, null).activate());
+            } else if (fresh) startPhase(config.objective(), config.preference());
             else {
                 page(LOADING_SURVIVAL);
                 jobs.work(ticket -> store.phases.begin(current.start(), config), next -> new Game(next, null).activate());
@@ -319,13 +346,13 @@ public final class TrainingController {
             new Game(Survival.begin(-1, board, window, mode.target(window)), null).activate();
         }
 
-        void openStudy(AnalysisSession line, long id) {
+        void openStudy(AnalysisSession line, long id, boolean white) {
             sessions.suspended = false;
             sessions.snapshot = Optional.empty();
             sessions.studyItem = id;
             study.close();
             study.setForeground(foreground);
-            study.open(line, true);
+            study.open(line, white);
         }
 
         public void inspect() {
@@ -354,20 +381,30 @@ public final class TrainingController {
         }
     }
 
+    private record Opened(long id, Survival session) {}
+
     void startItem(Library.Item item, boolean white, ExerciseSetup setup) {
         page(LOADING_SURVIVAL);
         sourceId = item.id();
         sourceWhite = white;
         jobs.work(ticket -> {
-            if (item.game() && !store.training.trained(item.id(), white)) {
+            long trainingId = item.id();
+            if (trainingId < 0) {
+                var personal = new Library(store);
+                trainingId = personal.match(true, item.raw());
+                if (trainingId == 0) trainingId = personal.add(true, item.raw(), item.title(), "", 0);
+            }
+            if (item.game() && !store.training.trained(trainingId, white)) {
                 Pgn pgn = new Pgn(item.raw());
                 Map<Integer,Evaluation> found = Exercises.analyze(pgn, white,
                         (c, m) -> engines.evaluate(c, m, Stockfish.Mode.IMPORT),
                         (i, n) -> imports.progress(ticket, item.title(), i, n));
-                if (jobs.current(ticket)) store.training.train(item.id(), pgn, white, found);
+                if (jobs.current(ticket)) store.training.train(trainingId, pgn, white, found);
             }
-            return store.queue.open(item.id(), white, setup);
-        }, session -> {
+            return new Opened(trainingId, store.queue.open(trainingId, white, setup));
+        }, opened -> {
+            sourceId = opened.id();
+            Survival session = opened.session();
             if (session == null) { publish.accept(new Finished("No pending positions match your Survival filter for this side.")); return; }
             new Game(session, null).activate();
         });
@@ -389,17 +426,16 @@ public final class TrainingController {
             jobs.post(ticket, () -> publish.accept(new Importing(player, done, total)));
         }
 
-        public void analyze(Pgn pgn, boolean white, boolean remember) {
+        public void analyze(Pgn pgn, boolean white, String manual) {
             String name = white ? pgn.white : pgn.black;
             String player = name + (white ? " · White" : " · Black");
             page(new Importing(player, 0, 0));
             jobs.work(ticket -> {
-                if (remember) store.remember(name);
                 if (store.contains(pgn.key(white))) return "This game has already been imported.";
                 Map<Integer,Evaluation> found = Exercises.analyze(pgn, white,
                         (c, m) -> engines.evaluate(c, m, Stockfish.Mode.IMPORT),
                         (i, n) -> progress(ticket, player, i, n));
-                if (jobs.current(ticket)) store.add(pgn, white, found);
+                if (jobs.current(ticket)) store.add(pgn, white, found, manual);
                 var selected = store.settings.getSurvivalGrades();
                 long count = found.values().stream().filter(move -> selected.contains(move.grade())).count();
                 return count == 0 ? "No moves match your Survival filter."
@@ -482,7 +518,7 @@ public final class TrainingController {
                 Evaluation grade = turn.grade();
                 Platform.debug("Minnow", "Grade readyAtSubmit=" + ready + " latency="
                         + (Platform.millis() - start) + " ms");
-                store.mistakes.capture(before.board(), grade.grade());
+                store.mistakes.capture(before.board(), grade.grade(), before.practice().objective());
                 return before.submit(move, grade, store.settings.window().frozen());
             });
             jobs.later(() -> {
@@ -538,11 +574,9 @@ public final class TrainingController {
                 jobs.work(ticket -> store.queue.completed(s.id()), result -> {
                     remaining = result.remaining();
                     lastInGame = result.lastInGame();
-                    idle.begin(false, this::emit);
                     emit();
                 });
-            } else if (s.phase() == Survival.Phase.REVIEW) idle.begin(false, this::emit);
-            else resumeTurn();
+            } else if (s.phase() != Survival.Phase.REVIEW) resumeTurn();
         }
     }
 }

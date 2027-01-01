@@ -1,6 +1,7 @@
 package io.github.raiven4ever.minnow.session;
 
 import io.github.raiven4ever.minnow.chess.Chess;
+import io.github.raiven4ever.minnow.chess.GameLine;
 import io.github.raiven4ever.minnow.chess.GamePhase;
 import io.github.raiven4ever.minnow.engine.Evaluation;
 import io.github.raiven4ever.minnow.training.Survival;
@@ -12,11 +13,6 @@ final class PhaseSessions {
     private final Store store;
     PhaseSessions(Store store) { this.store = store; }
 
-    static void install(Database db) {
-        db.execSQL("CREATE TABLE phase_runs(phase TEXT PRIMARY KEY,fen TEXT,white INTEGER,color TEXT,line TEXT,"
-                + "streak INTEGER,attempted TEXT,grade TEXT,accuracy REAL,recommendation TEXT)");
-    }
-
     List<String> saved() {
         var result = new ArrayList<String>();
         try (Cursor c = store.getReadableDatabase().rawQuery("SELECT phase FROM phase_runs", null)) {
@@ -26,10 +22,10 @@ final class PhaseSessions {
     }
 
     Survival restore(GamePhase phase) {
-        String query = "SELECT fen,white,color,line,streak,attempted,grade,accuracy,recommendation FROM phase_runs WHERE phase=?";
+        String query = "SELECT coalesce(history,fen),white,color,line,streak,attempted,grade,accuracy,recommendation FROM phase_runs WHERE phase=?";
         try (Cursor c = store.getReadableDatabase().rawQuery(query, new String[]{phase.name()})) {
             if (!c.moveToFirst()) return null;
-            Chess start = Chess.parse(c.getString(0));
+            Chess start = GameLine.unpack(c.getString(0));
             var practice = new Survival.Practice(c.getInt(1) != 0, Survival.Color.valueOf(c.getString(2)), phase, 0);
             Chess current = Survival.replay(start, c.getString(3));
             store.mistakes.refresh(current);
@@ -44,15 +40,26 @@ final class PhaseSessions {
         if (phase != GamePhase.OPENING) {
             var entry = PhaseSelection.select(store.pool(phase), white, ThreadLocalRandom.current());
             if (entry == null) return null;
-            board = Chess.parse(entry.fen());
+            return managed(entry, new Survival.Practice(white, color, phase, 0));
         }
         return begin(board, new Survival.Practice(white, color, phase, 0));
     }
 
+    Survival managed(PhasePool.Entry entry, Survival.Practice practice) {
+        return begin(GameLine.unpack(entry.fen()), practice, entry.key());
+    }
+
     Survival begin(Chess board, Survival.Practice practice) {
+        return begin(board, practice, null);
+    }
+
+    private Survival begin(Chess board, Survival.Practice practice, String identity) {
         Survival game = Survival.begin(-2, board, GameSettings.DEFAULT_SIZE, 0, practice);
         store.mistakes.refresh(board);
-        save(game);
+        store.transaction(db -> {
+            persist(db, game, practice.objective());
+            db.execSQL("UPDATE phase_runs SET managed=? WHERE phase=?", identity, practice.objective().name());
+        });
         return game;
     }
 
@@ -63,19 +70,23 @@ final class PhaseSessions {
     void save(Survival game) {
         store.transaction(db -> {
             GamePhase phase = game.practice().objective();
-            if (phase != GamePhase.OPENING && (game.outcome() != null || game.recommendation() != null))
-                store.pool(phase).record(PoolSchema.key(game.start()), game.succeeded());
+            if (phase != GamePhase.OPENING && (game.outcome() != null || game.recommendation() != null)) {
+                try (var row = db.rawQuery("SELECT managed FROM phase_runs WHERE phase=? AND managed IS NOT NULL",
+                        new String[]{phase.name()})) {
+                    if (row.moveToFirst()) store.pool(phase).record(row.getString(0), game.succeeded());
+                }
+            }
             if (game.outcome() != null) discard(phase);
             else persist(db, game, phase);
         });
     }
 
     private static void persist(Database db, Survival game, GamePhase phase) {
-        db.execSQL("INSERT OR REPLACE INTO phase_runs VALUES(?,?,?,?,?,?,?,?,?,?)",
+        db.execSQL("INSERT OR REPLACE INTO phase_runs VALUES(?,?,?,?,?,?,?,?,?,?,?,(SELECT managed FROM phase_runs WHERE phase=?))",
                     phase.name(), game.start().fen(), game.practice().white() ? 1 : 0,
                     game.practice().preference().name(), game.line(), game.streak(), game.attempted(),
                     game.grade() == null ? null : game.grade().name(), game.accuracy(),
-                    game.recommendation() == null ? null : game.recommendation().uci());
+                    game.recommendation() == null ? null : game.recommendation().uci(), GameLine.pack(game.start()), phase.name());
     }
 
     void capture(Survival previous, Survival next) {

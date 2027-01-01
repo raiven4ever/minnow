@@ -4,7 +4,7 @@ import java.util.*;
 import java.util.regex.*;
 
 public final class Pgn {
-    private static final Pattern TAG = Pattern.compile("\\[([\\w]+)\\s+\"((?:[^\"\\\\]++|\\\\.)*+)\"\\s*]");
+    static final Pattern TAG = Pattern.compile("\\[([\\w]+)\\s+\"((?:[^\"\\\\]++|\\\\.)*+)\"\\s*]");
     static final Pattern TOKEN = Pattern.compile("\\s+|\\{[^}]*\\}|;[^\\n\\r]*|\\(|\\)|\\d+\\.+|\\$\\d+|[^\\s{}();$]+");
     private static final char OPEN = '(', CLOSE = ')';
     private static final int MAX_TOKEN = 20, MAX_PLIES = 2048, MAX_NAME = 128;

@@ -15,8 +15,6 @@ export type Settings = {[Key]: string}
 export type Grade = "Again" | "Hard" | "Good" | "Easy"
 export type Task = "evaluate" | "optimize" | "simulate"
 export type Status = {
-    done: number,
-    total: number,
     title: string,
     fen: string,
     white: boolean,
@@ -42,6 +40,7 @@ export type Queue = {
     nextDue: number,
 }
 export type Review = {
+    unavailable: boolean, pending: boolean, submitted: boolean,
     position: Surface.Position,
     card: string,
     white: boolean,
@@ -67,14 +66,17 @@ local recall = {
     open = bind("recall.open") :: Action,
     due = bind("recall.due") :: () -> number,
     refresh = bind("recall.refresh") :: Action,
-    queue = bind("recall.queue") :: () -> Queue,
-    cards = bind("recall.cards") :: () -> {Card},
+    queue = bind("recall.queue") :: ({string}?) -> Queue,
+    members = bind("recall.members") :: () -> {{id: string, origin: string, state: string}},
+    cards = bind("recall.cards") :: ({string}?) -> {Card},
     events = bind("recall.events") :: (string) -> {Event},
     sessions = bind("recall.sessions") :: (number) -> {Session},
     caption = bind("recall.caption") :: (string) -> string,
     suspend = bind("recall.suspend") :: (string, boolean) -> (),
     delete = bind("recall.delete") :: (string) -> (),
     review = bind("recall.review") :: () -> Review,
+    scope = bind("recall.scope") :: ({string}?) -> (),
+    retrySearch = bind("recall.retrySearch") :: Action,
     next = bind("recall.next") :: Action,
     undo = bind("recall.undo") :: Action,
     giveUp = bind("recall.giveUp") :: Action,
@@ -85,7 +87,7 @@ local recall = {
     selection = bind("recall.selection") :: () -> Selection,
     position = bind("recall.position") :: ("survival" | "study") -> (),
     prepare = bind("recall.prepare") :: ({string}, boolean) -> (),
-    create = bind("recall.create") :: (string) -> (),
+    create = bind("recall.create") :: (string, {string}) -> (),
     retry = bind("recall.retry") :: Action,
     status = bind("recall.status") :: () -> Status,
     cancel = bind("recall.cancel") :: Action,

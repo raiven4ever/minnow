@@ -22,7 +22,7 @@ end
 
 local hints: {[string]: string} = {
     EVALUATION = "Survival scoring requires Stockfish at skill 20.",
-    RECALL = "New solutions require full-strength Patricia with a depth limit.",
+    RECALL = "Choose Stockfish or Patricia for live review.",
     RANDOM = "Only engines supporting Chess960 are shown.",
     ANALYST = "Full-strength Stockfish gives scores. Other profiles suggest moves.",
 }

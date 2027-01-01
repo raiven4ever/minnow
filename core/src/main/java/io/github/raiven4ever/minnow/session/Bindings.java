@@ -46,6 +46,9 @@ public final class Bindings implements Interpreter.Endpoint {
                     "shared", launch.document() != null);
         });
         command("refresh", a -> controller.home(Objects.requireNonNullElse(a.text(1), "")));
+        new CatalogApi(this, controller.context.preferences("workspace"));
+        new LinkApi(this);
+        new LineApi(this);
         new BoardApi(this);
         new RecallApi(this, new LibraryApi(this));
         new StudyApi(this);
